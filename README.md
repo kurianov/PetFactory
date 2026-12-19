@@ -22,12 +22,6 @@ Roblox-игра «Pet Factory»: карта из 10 личных участко�
 | `PlotService.lua` | `ServerScriptService/PlotService` | ModuleScript |
 | `MapClientFX.client.lua` | `StarterPlayer/StarterPlayerScripts/MapClientFX` | LocalScript |
 
-| Папка | Роль |
-|------|------|
-| `ReplicatedStorage/Shared` | Folder с ModuleScript: `MapConfig`, `MapBuilder`, `PlotBuilder` |
-| `ServerScriptService` | Script `ServerMain` + ModuleScript `PlotService` |
-| `StarterPlayer/StarterPlayerScripts` | LocalScript `MapClientFX` |
-
 ### Запуск
 
 `ServerMain` при старте:
@@ -82,9 +76,10 @@ current/v6.0/                читаемые исходники v6.0 (6 фай�
 history/v5.0/                читаемые исходники v5.0
 history/v4.0/                читаемые исходники v4.0
 s_shot*.jpg, v5_*.jpg        скриншоты из Studio (лежат в корне)
+Igra/                        исходные материалы проекта с рабочего стола (см. ниже)
 ```
 
-Версии 2.0–3.0 доступны в архиве `PetFactory_history_v2-v3.zip` (история `history/v2.0`, `history/v2.1`, `history/v3.0`).
+Версии 2.0–3.0 доступны в архиве `PetFactory_history_v2-v3.zip`.
 
 ### Скриншоты
 
@@ -114,6 +109,26 @@ s_shot*.jpg, v5_*.jpg        скриншоты из Studio (лежат в ко�
 | **v3.0** | compact | Компактная планировка: `RingRadius = 326`, кольцевая `R = 238`, участок 158×158, хаб 96, все 10 участков на одном списке. |
 | **v2.1** | (fixes) | Точечные исправления после v2.0 (5 файлов; `MapBuilder` в поставке v2.1 не обновлялся). |
 | **v2.0** | (первая карта) | Первая рабочая версия: 10 участков, кольцевая, хаб, общественные здания, базовая `PlotService`. |
+
+---
+
+## Папка `Igra` (исходные материалы проекта с рабочего стола)
+
+Содержимое `C:\Users\Кирилл\Desktop\Игра` добавлено в репозиторий как папка [`Igra/`](Igra). Из-за ограничений загрузки через браузер крупные каталоги лежат архивами:
+
+| Путь | Что это |
+|------|---------|
+| `Igra/Концепция.txt`, `Igra/index.txt` | концепция игры и индекс файлов |
+| `Igra/PetFactory_GOOD_20261215.rbxl`, `Igra/_backup_autosave_0115.rbxl` | места Pet Factory (рабочая и автосохранение) |
+| `Igra/*.py`, `Igra/_tmp_capture.ps1` | вспомогательные скрипты разбора/сбора |
+| `Igra/Истории сессий/Желтая фабрика`, `Синяя фабрика`, `Фиолетовая фабрика` | истории сессий и концепции фабрик (целиком, файлами) |
+| `Igra/screenshots/` | 58 скриншотов (.png), загружены по файлам |
+| `Igra/_archive.zip` | папка `_archive` (154 файла) |
+| `Igra/_en_sync.zip`, `Igra/_rebuild.zip`, `Igra/_recover.zip`, `Igra/_sync.zip`, `Igra/_work.zip` | соответствующие рабочие папки |
+| `Igra/docs_part1.zip` … `Igra/docs_part7.zip` | папка `docs` (2334 файла), разбита на 7 частей; распаковать в `Igra/docs/` |
+
+`Игра.zip` (97 МБ) не загружен — это архив той же папки, превышающий лимит загрузки через браузер.
+
 
 ---
 
