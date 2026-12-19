@@ -1,0 +1,1321 @@
+--!nonstrict
+--[[
+	PlotBuilder v6.1 «фабрики Igra»
+	Путь: ReplicatedStorage/Shared/PlotBuilder (ModuleScript)
+	Зависимости: MapConfig, MapBuilder
+
+	Что нового в v6.1:
+	  • оболочка цехов переведена на стиль Igra: тёмная панельная обшивка
+	    (Shell0…Shell4), вертикальные рёбра с неоновыми «жилами», горизонтальные
+	    световые швы, потолочные планки со световыми полосами, 4 подвесных
+	    дисковых светильника и 2 напольных световых кольца;
+	  • широкий фасад с голубыми пилястрами и крупной английской вывеской;
+	  • интерьеры собираются из декларативной таблицы
+	    MapConfig.Plots.Labs[key].props — той же, которую считает
+	    MapConfig.validate(); руками в коде не описана ни одна деталь;
+	  • места питомцев — тёмные площадки-пады с неоновым кольцом:
+	    первые OpenCount открыты, остальные закрыты полупрозрачной
+	    «призрачной» плитой с кристаллом-замком;
+	  • runtime-аудит проверяет AABB фактически построенных BasePart
+	    (интерьер, слоты, стены, пол, потолок, проход, ячейки слотов).
+
+	Ни одного PointLight в цехах: свет — только Neon-материал и Pulse-анимации.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
+local MapBuilder = require(ReplicatedStorage.Shared.MapBuilder)
+
+local PlotBuilder = {}
+
+local part = MapBuilder.part
+local cyl = MapBuilder.cyl
+local ball = MapBuilder.ball
+local slope = MapBuilder.slope
+local LEVELS = MapConfig.SurfaceLevels
+
+local WALL_T = MapConfig.Plots.WallThickness
+local DOOR_W = MapConfig.Plots.DoorWidth
+local DOOR_TOP = MapConfig.Plots.DoorTop
+local FLOOR_TOP = LEVELS.LabFloorTop
+
+local function darken(c: Color3, k: number): Color3
+	return c:Lerp(Color3.new(0, 0, 0), k)
+end
+
+local function lighten(c: Color3, k: number): Color3
+	return c:Lerp(Color3.new(1, 1, 1), k)
+end
+
+local function localPoint(cf: CFrame, x: number, y: number, z: number): Vector3
+	return (cf * CFrame.new(x, y, z)).Position
+end
+
+local function surfacePart(cf: CFrame, x: number, z: number, size: Vector3, topY: number, color: Color3, material: Enum.Material, name: string, parent: Instance, collide: boolean?)
+	return part({
+		pos = cf * CFrame.new(x, topY - size.Y / 2, z),
+		size = size,
+		color = color,
+		material = material,
+		name = name,
+		collide = collide == true,
+		shadow = true,
+		parent = parent,
+	})
+end
+
+local function topDisc(cf: CFrame, x: number, z: number, diameter: number, thickness: number, topY: number, color: Color3, material: Enum.Material, name: string, parent: Instance)
+	local center = localPoint(cf, x, topY - thickness / 2, z)
+	local d = MapBuilder.disc(center, diameter, color, material, parent, thickness)
+	d.Name = name
+	return d
+end
+
+local function addTextFace(prt: BasePart, face: Enum.NormalId, text: string, color: Color3, name: string, font: Enum.Font?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = name .. "Gui"
+	gui.Face = face
+	gui.CanvasSize = Vector2.new(768, 192)
+	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 32
+	gui.Parent = prt
+
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = font or Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.TextColor3 = color
+	label.TextStrokeColor3 = Color3.fromHex("#0A0D15")
+	label.TextStrokeTransparency = 0.35
+	label.Text = text
+	label.Parent = gui
+	return label, gui
+end
+
+local function doubleSidedText(prt: BasePart, text: string, color: Color3, name: string)
+	addTextFace(prt, Enum.NormalId.Front, text, color, name .. "Front")
+	addTextFace(prt, Enum.NormalId.Back, text, color, name .. "Back")
+end
+
+-- Тема цеха: тёмная оболочка + неон своей темы + приглушённый металл.
+local function labTheme(L)
+	return {
+		wall = Color3.fromHex(L.wall or "#161D2C"),
+		accent = Color3.fromHex(L.accent or "#FFC642"),
+		accent2 = Color3.fromHex(L.accent2 or "#C08A1E"),
+	}
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  КОРПУС ЦЕХА (стиль Igra): тёмный пол, панельные стены, рёбра
+--  с неоновыми жилами, потолочные планки и подвесные диски.
+--  В local space дверь всегда на −Z.
+-- ═══════════════════════════════════════════════════════════════
+local function buildShell(m: Model, cf: CFrame, L, config)
+	local X, H, Z = L.size.X, L.size.Y, L.size.Z
+	local hx, hz = X / 2, Z / 2
+	local theme = labTheme(L)
+	local d0 = config.color("Shell0")
+	local d1 = config.color("Shell1")
+	local d2 = config.color("Shell2")
+	local d3 = config.color("Shell3")
+	local accent = theme.accent
+	local wallTop = H + 0.65
+	local wallHeight = wallTop - FLOOR_TOP
+	local roofTop = wallTop + 0.34
+	local sideW = (X - 2 * WALL_T - DOOR_W) / 2
+
+	-- Пол: тёмное основание + 2×3 панельной плитки со швами.
+	local floorW = X - 2 * WALL_T - 0.16
+	local floorD = Z - 2 * WALL_T - 0.16
+	local substrateTop = FLOOR_TOP - LEVELS.MinGap
+	local substrateBottom = LEVELS.PlotFloorTop
+	part({
+		pos = cf * CFrame.new(0, (substrateTop + substrateBottom) / 2, 0),
+		size = Vector3.new(floorW, substrateTop - substrateBottom, floorD),
+		color = d0,
+		material = Enum.Material.Concrete,
+		name = "FloorSubstrate",
+		collide = true,
+		shadow = true,
+		parent = m,
+	})
+	local tileGap = 0.10
+	local tileCols, tileRows = 2, 3
+	local tileW = (floorW - tileGap * (tileCols - 1)) / tileCols
+	local tileD = (floorD - tileGap * (tileRows - 1)) / tileRows
+	for r = 0, tileRows - 1 do
+		for c = 0, tileCols - 1 do
+			local x = -floorW / 2 + tileW / 2 + c * (tileW + tileGap)
+			local z = -floorD / 2 + tileD / 2 + r * (tileD + tileGap)
+			surfacePart(
+				cf, x, z, Vector3.new(tileW, LEVELS.MinGap, tileD), FLOOR_TOP,
+				if (r + c) % 2 == 0 then d1 else d0, Enum.Material.Metal, "FloorPanel", m, true
+			)
+		end
+	end
+
+	-- Стены: 4 неперекрывающиеся плоскости + перемычка над входом.
+	local function wall(localPos: CFrame, size: Vector3, name: string)
+		return part({
+			pos = cf * localPos,
+			size = size,
+			color = theme.wall,
+			material = Enum.Material.SmoothPlastic,
+			name = name,
+			collide = true,
+			shadow = true,
+			parent = m,
+		})
+	end
+	local wallCenterY = FLOOR_TOP + wallHeight / 2
+	wall(CFrame.new(0, wallCenterY, hz - WALL_T / 2), Vector3.new(X - 2 * WALL_T, wallHeight, WALL_T), "WallBack")
+	for _, sx in { -1, 1 } do
+		wall(CFrame.new(sx * (hx - WALL_T / 2), wallCenterY, 0), Vector3.new(WALL_T, wallHeight, Z - 2 * WALL_T), "WallSide")
+		wall(
+			CFrame.new(sx * (DOOR_W / 2 + sideW / 2), wallCenterY, -(hz - WALL_T / 2)),
+			Vector3.new(sideW, wallHeight, WALL_T),
+			"WallFront"
+		)
+	end
+	local lintelH = wallTop - DOOR_TOP
+	wall(CFrame.new(0, DOOR_TOP + lintelH / 2, -(hz - WALL_T / 2)), Vector3.new(DOOR_W, lintelH, WALL_T), "WallLintel")
+
+	-- Панельная обшивка по низу стен.
+	local cladH = 4.2
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.06), FLOOR_TOP + cladH / 2, 0),
+			size = Vector3.new(0.12, cladH, Z - 2 * WALL_T - 0.6),
+			color = d2, material = Enum.Material.Metal,
+			name = "WallCladding", shadow = true, parent = m,
+		})
+	end
+	part({
+		pos = cf * CFrame.new(0, FLOOR_TOP + cladH / 2, hz - WALL_T - 0.06),
+		size = Vector3.new(X - 2 * WALL_T - 0.6, cladH, 0.12),
+		color = d2, material = Enum.Material.Metal,
+		name = "WallCladding", shadow = true, parent = m,
+	})
+
+	-- Вертикальные рёбра и неоновые «жилы» на них.
+	for _, sx in { -1, 1 } do
+		for _, z in { -11.0, 0.0, 11.0 } do
+			part({
+				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.17), FLOOR_TOP + (wallHeight - 0.8) / 2, z),
+				size = Vector3.new(0.34, wallHeight - 0.8, 0.70),
+				color = d3, material = Enum.Material.Metal,
+				name = "WallRib", shadow = true, parent = m,
+			})
+			local vein = part({
+				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.40), FLOOR_TOP + (wallHeight - 2.0) / 2, z),
+				size = Vector3.new(0.10, wallHeight - 2.0, 0.24),
+				color = accent, material = Enum.Material.Neon,
+				name = "WallVein", parent = m,
+			})
+			vein.CanCollide = false
+		end
+	end
+
+	-- Плинтус и карниз.
+	local skirtY = FLOOR_TOP + 0.25
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.13), skirtY, 0),
+			size = Vector3.new(0.26, 0.50, Z - 2 * WALL_T - 0.4),
+			color = theme.accent2, material = Enum.Material.Metal,
+			name = "WallBaseboard", shadow = true, parent = m,
+		})
+	end
+	part({
+		pos = cf * CFrame.new(0, skirtY, hz - WALL_T - 0.13),
+		size = Vector3.new(X - 2 * WALL_T - 0.4, 0.50, 0.26),
+		color = theme.accent2, material = Enum.Material.Metal,
+		name = "WallBaseboard", shadow = true, parent = m,
+	})
+	local corniceY = wallTop - 0.40
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.17), corniceY, 0),
+			size = Vector3.new(0.34, 0.34, Z - 2 * WALL_T - 0.4),
+			color = d3, material = Enum.Material.Metal,
+			name = "WallCornice", shadow = true, parent = m,
+		})
+	end
+	part({
+		pos = cf * CFrame.new(0, corniceY, hz - WALL_T - 0.17),
+		size = Vector3.new(X - 2 * WALL_T - 0.4, 0.34, 0.34),
+		color = d3, material = Enum.Material.Metal,
+		name = "WallCornice", shadow = true, parent = m,
+	})
+
+	-- Горизонтальные световые швы на панелях.
+	for _, sx in { -1, 1 } do
+		local seam = part({
+			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.05), FLOOR_TOP + 6.4, 0),
+			size = Vector3.new(0.08, 0.16, Z - 2 * WALL_T - 1.0),
+			color = accent, material = Enum.Material.Neon,
+			name = "WallLightSeam", parent = m,
+		})
+		seam.CanCollide = false
+	end
+
+	-- Потолок: поперечные планки и световые полосы между ними.
+	for _, z in { -10.5, -3.5, 3.5, 10.5 } do
+		part({
+			pos = cf * CFrame.new(0, wallTop - 0.22, z),
+			size = Vector3.new(X - 2 * WALL_T - 1.6, 0.22, 1.0),
+			color = d2, material = Enum.Material.Metal,
+			name = "CeilingSlat", shadow = true, parent = m,
+		})
+	end
+	for _, z in { -7.0, 0.0, 7.0 } do
+		local strip = part({
+			pos = cf * CFrame.new(0, wallTop - 0.42, z),
+			size = Vector3.new(X - 2 * WALL_T - 2.0, 0.10, 0.28),
+			color = accent, material = Enum.Material.Neon,
+			name = "CeilingLightStrip", parent = m,
+		})
+		strip.CanCollide = false
+	end
+
+	-- 4 подвесных дисковых светильника: тёмный корпус + неоновое кольцо.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local lx, lz = sx * 16.0, sz * 8.0
+			cyl({
+				pos = cf * CFrame.new(lx, wallTop - 0.50, lz), diameter = 2.8, height = 0.34,
+				color = d3, material = Enum.Material.Metal,
+				name = "CeilingLampBody", shadow = true, parent = m,
+			})
+			local ring = cyl({
+				pos = cf * CFrame.new(lx, wallTop - 0.72, lz), diameter = 3.1, height = 0.12,
+				color = accent, material = Enum.Material.Neon,
+				name = "CeilingLampRing", parent = m,
+			})
+			ring.CanCollide = false
+		end
+	end
+
+	-- 2 напольных световых кольца по краям прохода.
+	for _, sx in { -1, 1 } do
+		local ring = cyl({
+			pos = cf * CFrame.new(sx * 5.6, FLOOR_TOP + 0.04, -13.0), diameter = 3.6, height = 0.08,
+			color = accent, material = Enum.Material.Neon,
+			name = "FloorLightRing", parent = m,
+		})
+		ring.CanCollide = false
+	end
+
+	-- Сплошная плита-крыша (у банка её роль играют скаты двускатной кровли).
+	if L.key ~= "Money" then
+		part({
+			pos = cf * CFrame.new(0, wallTop + 0.17, 0),
+			size = Vector3.new(X + 0.4, 0.34, Z + 0.4),
+			color = d2, material = Enum.Material.Metal,
+			name = "RoofDeck", collide = true, shadow = true, parent = m,
+		})
+	end
+
+	-- Тонкий наружный цоколь.
+	local bandY = FLOOR_TOP + 0.40
+	local bandH = 0.56
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx + 0.16), bandY, 0),
+			size = Vector3.new(0.32, bandH, Z - 2.0),
+			color = d0, material = Enum.Material.SmoothPlastic,
+			name = "BaseCourse", shadow = true, parent = m,
+		})
+	end
+	for _, sz in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(0, bandY, sz * (hz + 0.16)),
+			size = Vector3.new(X - 2.0, bandH, 0.32),
+			color = d0, material = Enum.Material.SmoothPlastic,
+			name = "BaseCourse", shadow = true, parent = m,
+		})
+	end
+
+	m:SetAttribute("LabKey", L.key)
+	m:SetAttribute("WallTop", wallTop)
+	m:SetAttribute("RoofTop", roofTop)
+	return accent, d0, wallTop, roofTop
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ФАСАД И ВХОДНАЯ ГРУППА: широкий фасад с голубыми пилястрами,
+--  крупная английская вывеска, портал, навес, ступени и болларды.
+-- ═══════════════════════════════════════════════════════════════
+local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, plotIndex: number)
+	local X, Z = L.size.X, L.size.Z
+	local hx, hz = X / 2, Z / 2
+	local frameColor = config.color("Shell4")
+	local pilasterColor = config.color("Pilaster")
+	local frontFace = -(hz + 0.42)
+
+	-- Портал двери.
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (DOOR_W / 2 + 0.35), (FLOOR_TOP + DOOR_TOP) / 2, frontFace),
+			size = Vector3.new(0.50, DOOR_TOP - FLOOR_TOP, 0.28),
+			color = frameColor, material = Enum.Material.Metal,
+			name = "DoorJamb", shadow = true, parent = m,
+		})
+	end
+	part({
+		pos = cf * CFrame.new(0, DOOR_TOP + 0.40, frontFace),
+		size = Vector3.new(DOOR_W + 1.0, 0.32, 0.28),
+		color = frameColor, material = Enum.Material.Metal,
+		name = "DoorLintelTrim", shadow = true, parent = m,
+	})
+	part({
+		pos = cf * CFrame.new(0, FLOOR_TOP + 0.10, -(hz + 0.72)),
+		size = Vector3.new(DOOR_W - 0.20, 0.20, 1.00),
+		color = config.color("Shell3"), material = Enum.Material.Metal,
+		name = "Threshold", collide = true, shadow = true, parent = m,
+	})
+
+	-- Пилястры: широкий фасад расчленён на четыре вертикальных поля.
+	for _, sx in { -1, 1 } do
+		for _, dx in { 4.0, 11.0 } do
+			local px = sx * (DOOR_W / 2 + dx)
+			part({
+				pos = cf * CFrame.new(px, FLOOR_TOP + (DOOR_TOP - FLOOR_TOP) / 2 + 0.6, -(hz + 0.30)),
+				size = Vector3.new(1.5, DOOR_TOP - FLOOR_TOP + 1.2, 0.55),
+				color = pilasterColor, material = Enum.Material.Marble,
+				name = "FacadePilaster", shadow = true, parent = m,
+			})
+			part({
+				pos = cf * CFrame.new(px, DOOR_TOP + 1.35, -(hz + 0.30)),
+				size = Vector3.new(1.9, 0.45, 0.70),
+				color = accent, material = Enum.Material.Metal,
+				name = "FacadePilasterCap", shadow = true, parent = m,
+			})
+		end
+	end
+
+	-- Крупная вывеска: английское имя цеха и русский номер.
+	local signText = string.format("%s\n%s  ·  №%02d", L.signEn or "PET FACTORY", L.label, plotIndex)
+	local sign = part({
+		pos = cf * CFrame.new(0, DOOR_TOP + 1.90, frontFace),
+		size = Vector3.new(math.min(X * 0.44, 22), 2.60, 0.50),
+		color = Color3.fromHex("#0E131E"), material = Enum.Material.Metal,
+		name = "LabSign", shadow = true, parent = m,
+	})
+	doubleSidedText(sign, signText, accent, "LabSignText")
+
+	-- Неоновая полоса над дверью.
+	local doorNeon = part({
+		pos = cf * CFrame.new(0, DOOR_TOP + 0.30, -(hz + 0.84)),
+		size = Vector3.new(DOOR_W + 1.2, 0.14, 0.14),
+		color = accent, material = Enum.Material.Neon,
+		name = "DoorNeon", parent = m,
+	})
+	doorNeon.CanCollide = false
+
+	-- Две ступени: внешняя кромка точно совпадает с дорожкой.
+	local stepOuterOffset = config.Plots.EntryStepOuterOffset
+	local stepOuterDepth = config.Plots.EntryStepOuterDepth
+	surfacePart(
+		cf, 0, -(hz + stepOuterOffset), Vector3.new(DOOR_W + 4.0, 0.16, stepOuterDepth),
+		LEVELS.PlotPathTop, config.color("Border"), Enum.Material.Cobblestone, "EntryStepOuter", m, true
+	)
+	surfacePart(
+		cf, 0, -(hz + 1.36), Vector3.new(DOOR_W + 2.4, 0.16, 1.25),
+		FLOOR_TOP, config.color("Stone"), Enum.Material.Cobblestone, "EntryStepInner", m, true
+	)
+
+	-- Навес над дверью.
+	local canopyY = DOOR_TOP + 3.85
+	local canopyZ = -(hz + 2.50)
+	part({
+		pos = cf * CFrame.new(0, canopyY, canopyZ),
+		size = Vector3.new(DOOR_W + 10.0, 0.40, 5.00),
+		color = config.color("Shell3"), material = Enum.Material.Metal,
+		name = "EntryCanopy", shadow = true, parent = m,
+	})
+	part({
+		pos = cf * CFrame.new(0, canopyY + 0.36, canopyZ),
+		size = Vector3.new(DOOR_W + 9.0, 0.16, 4.80),
+		color = accent, material = Enum.Material.SmoothPlastic,
+		name = "CanopyCoping", shadow = true, parent = m,
+	})
+
+	-- Фонари по сторонам входа (Neon-рассеиватель, без PointLight).
+	for _, sx in { -1, 1 } do
+		MapBuilder.lamp(localPoint(cf, sx * 11.8, LEVELS.PlotFloorTop, -(hz + 1.35)), accent, m, 5.2)
+	end
+
+	-- Технические болларды вместо клумб.
+	for _, sx in { -1, 1 } do
+		local px = sx * (DOOR_W / 2 + 4.5)
+		local pz = -(hz + 4.4)
+		part({
+			pos = cf * CFrame.new(px, LEVELS.PlotFloorTop + 0.55, pz),
+			size = Vector3.new(0.5, 1.1, 0.5),
+			color = config.color("Shell3"), material = Enum.Material.Metal,
+			name = "Bollard", collide = true, shadow = true, parent = m,
+		})
+		local cap = part({
+			pos = cf * CFrame.new(px, LEVELS.PlotFloorTop + 1.18, pz),
+			size = Vector3.new(0.42, 0.16, 0.42),
+			color = accent, material = Enum.Material.Neon,
+			name = "BollardCap", parent = m,
+		})
+		cap.CanCollide = false
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  СИЛУЭТЫ: двускатная кровля банка, купол лаборатории,
+--  башня-перегонка с неоновым кольцом.
+-- ═══════════════════════════════════════════════════════════════
+local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallTop: number)
+	local X, Z = L.size.X, L.size.Z
+	local hx, hz = X / 2, Z / 2
+	local d2 = config.color("Shell2")
+	local d3 = config.color("Shell3")
+	local angle = math.rad(16)
+	local run = hx + 0.45
+	local rise = run * math.tan(angle)
+	local slopeLen = math.sqrt(run * run + rise * rise)
+	local ridgeY = wallTop + rise
+	local roofDepth = Z + 0.70
+
+	for _, sx in { -1, 1 } do
+		local tilt = -16 * sx
+		slope({
+			pos = cf * CFrame.new(sx * run / 2, wallTop + rise / 2 + 0.16, 0),
+			size = Vector3.new(slopeLen, 0.24, roofDepth),
+			tilt = tilt, tiltAxis = "Z",
+			color = d2, material = Enum.Material.Metal,
+			name = "RoofSlope", shadow = true, parent = m,
+		})
+		local x = sx * run * 0.58
+		local y = wallTop + (run - math.abs(x)) * math.tan(angle) + 0.42
+		local seam = part({
+			pos = cf * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.rad(tilt)),
+			size = Vector3.new(0.16, 0.08, Z + 0.40),
+			color = accent, material = Enum.Material.Neon,
+			name = "RoofSeam", parent = m,
+		})
+		seam.CanCollide = false
+	end
+
+	part({
+		pos = cf * CFrame.new(0, ridgeY + 0.34, 0),
+		size = Vector3.new(1.30, 0.36, Z + 1.0),
+		color = d3, material = Enum.Material.Metal,
+		name = "RoofRidge", shadow = true, parent = m,
+	})
+
+	-- Торцы: два треугольных фронтона.
+	for _, sz in { -1, 1 } do
+		local z = sz * (hz + 0.60)
+		for _, sx in { -1, 1 } do
+			part({
+				pos = cf * CFrame.new(sx * run / 2, wallTop + rise / 2, z) * CFrame.Angles(0, math.rad(if sx < 0 then 90 else -90), 0),
+				size = Vector3.new(0.24, rise, run),
+				shape = Enum.PartType.Wedge,
+				color = d2, material = Enum.Material.Metal,
+				name = "GableInfill", shadow = true, parent = m,
+			})
+		end
+		MapBuilder.beam(
+			localPoint(cf, -run, wallTop + 0.16, z), localPoint(cf, 0, ridgeY + 0.16, z),
+			0.22, 0.22,
+			{ color = accent, material = Enum.Material.Neon, name = "GableFascia", parent = m }
+		)
+		MapBuilder.beam(
+			localPoint(cf, 0, ridgeY + 0.16, z), localPoint(cf, run, wallTop + 0.16, z),
+			0.22, 0.22,
+			{ color = accent, material = Enum.Material.Neon, name = "GableFascia", parent = m }
+		)
+	end
+
+	-- Эмблема-монетa над коньком.
+	part({
+		pos = cf * CFrame.new(0, ridgeY + 1.10, 0),
+		size = Vector3.new(0.55, 1.50, 0.55),
+		color = d3, material = Enum.Material.Metal,
+		name = "CoinStand", shadow = true, parent = m,
+	})
+	cyl({
+		pos = cf * CFrame.new(0, ridgeY + 2.60, 0), diameter = 6.0, height = 0.35, axis = "Z",
+		color = d3, material = Enum.Material.Metal,
+		name = "CoinEmblem", shadow = true, parent = m,
+	})
+	local face = part({
+		pos = cf * CFrame.new(0, ridgeY + 2.60, -0.26),
+		size = Vector3.new(4.6, 4.6, 0.12),
+		color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic,
+		name = "CoinEmblemFace", parent = m,
+	})
+	doubleSidedText(face, "$", accent, "CoinEmblemText")
+end
+
+local function dressResearch(m: Model, cf: CFrame, L, config, accent: Color3, roofTop: number)
+	local X, Z = L.size.X, L.size.Z
+	local hx, hz = X / 2, Z / 2
+	local d2 = config.color("Shell2")
+	local d3 = config.color("Shell3")
+
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx - 0.65), roofTop + 0.62, 0),
+			size = Vector3.new(0.9, 1.24, Z - 1.3),
+			color = d3, material = Enum.Material.Metal,
+			name = "RoofParapet", shadow = true, parent = m,
+		})
+	end
+	for _, sz in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(0, roofTop + 0.62, sz * (hz - 0.65)),
+			size = Vector3.new(X - 1.3, 1.24, 0.9),
+			color = d3, material = Enum.Material.Metal,
+			name = "RoofParapet", shadow = true, parent = m,
+		})
+	end
+
+	cyl({
+		pos = cf * CFrame.new(0, roofTop + 0.48, 0), diameter = 19, height = 0.8,
+		color = d2, material = Enum.Material.Metal,
+		name = "DomeBase", shadow = true, parent = m,
+	})
+	local dome = ball({
+		pos = cf * CFrame.new(0, roofTop + 5.15, 0),
+		size = Vector3.new(18, 10.2, 18),
+		color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.42,
+		name = "Dome", shadow = true, parent = m,
+	})
+	dome.CanCollide = false
+	local domeCore = ball({
+		pos = cf * CFrame.new(0, roofTop + 3.3, 0), diameter = 4.2,
+		color = accent, material = Enum.Material.Neon,
+		name = "DomeCore", parent = m,
+	})
+	MapBuilder.tag(domeCore, "Pulse")
+	domeCore:SetAttribute("PulseAmount", 0.05)
+
+	for i = 0, 3 do
+		local a = math.rad(i * 90)
+		MapBuilder.beam(
+			localPoint(cf, math.cos(a) * 8.6, roofTop + 0.82, math.sin(a) * 8.6),
+			localPoint(cf, math.cos(a) * 1.1, roofTop + 9.8, math.sin(a) * 1.1),
+			0.22, 0.22,
+			{ color = accent, material = Enum.Material.Neon, name = "DomeRib", parent = m }
+		)
+	end
+	cyl({
+		pos = cf * CFrame.new(0, roofTop + 9.9, 0), diameter = 2.8, height = 0.38,
+		color = d3, material = Enum.Material.Metal,
+		name = "DomeCrown", shadow = true, parent = m,
+	})
+end
+
+local function dressUpgrade(m: Model, cf: CFrame, L, config, accent: Color3, roofTop: number)
+	local X, Z = L.size.X, L.size.Z
+	local hx, hz = X / 2, Z / 2
+	local d3 = config.color("Shell3")
+
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx - 0.55), roofTop + 0.58, 0),
+			size = Vector3.new(0.8, 1.16, Z - 1.1),
+			color = d3, material = Enum.Material.Metal,
+			name = "RoofParapet", shadow = true, parent = m,
+		})
+	end
+	for _, sz in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(0, roofTop + 0.58, sz * (hz - 0.55)),
+			size = Vector3.new(X - 1.1, 1.16, 0.8),
+			color = d3, material = Enum.Material.Metal,
+			name = "RoofParapet", shadow = true, parent = m,
+		})
+	end
+
+	-- Неоновое кольцо-эмблема «молекулы» и шпиль с маяком.
+	cyl({
+		pos = cf * CFrame.new(0, roofTop + 1.40, 0), diameter = 10.2, height = 0.18,
+		color = d3, material = Enum.Material.Metal,
+		name = "TowerEmblemBase", shadow = true, parent = m,
+	})
+	local ring = cyl({
+		pos = cf * CFrame.new(0, roofTop + 1.40, 0), diameter = 9.0, height = 0.24,
+		color = accent, material = Enum.Material.Neon,
+		name = "TowerEmblemRing", parent = m,
+	})
+	ring.CanCollide = false
+	cyl({
+		pos = cf * CFrame.new(0, roofTop + 3.20, 0), diameter = 0.42, height = 3.4,
+		color = d3, material = Enum.Material.Metal,
+		name = "TowerMast", shadow = true, parent = m,
+	})
+	local tip = ball({
+		pos = cf * CFrame.new(0, roofTop + 5.10, 0), diameter = 1.3,
+		color = accent, material = Enum.Material.Neon,
+		name = "TowerBeacon", parent = m,
+	})
+	MapBuilder.tag(tip, "Pulse")
+	tip:SetAttribute("PulseAmount", 0.12)
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ИНТЕРЬЕР: детали берутся из декларативной таблицы
+--  MapConfig.Plots.Labs[key].props. Геометрия детали считается
+--  ровно так же, как в MapConfig.propBox, поэтому аудит таблицы
+--  и аудит собранных BasePart дают один и тот же результат.
+-- ═══════════════════════════════════════════════════════════════
+-- Рамка и размер детали берутся из MapConfig.propFrame / MapConfig.propSize —
+-- это ровно та же формула, что использует validate(), поэтому таблица
+-- и фактически построенная геометрия всегда совпадают.
+local function buildPropPart(m: Model, cf: CFrame, prop): BasePart
+	local size = prop.size
+	local shape = Enum.PartType.Block
+	local frame = cf * MapConfig.propFrame(prop)
+	local partSize = MapConfig.propSize(prop)
+	if prop.kind == "ball" then
+		shape = Enum.PartType.Ball
+	elseif prop.kind == "cyl" then
+		shape = Enum.PartType.Cylinder
+	end
+	return part({
+		pos = frame,
+		size = partSize,
+		shape = shape,
+		color = prop.color,
+		material = prop.material,
+		transparency = prop.transparency or 0,
+		collide = prop.collide == true,
+		shadow = prop.shadow == true,
+		name = prop.name,
+		parent = m,
+	})
+end
+
+local function buildInterior(m: Model, cf: CFrame, L, config)
+	local currentGroup, currentAllowDoor = "", false
+	local previousCallback = MapBuilder.onPartCreated
+	MapBuilder.onPartCreated = function(created)
+		if previousCallback then previousCallback(created) end
+		created:SetAttribute("InteriorPart", true)
+		created:SetAttribute("InteriorGroup", currentGroup)
+		created:SetAttribute("InteriorAllowDoor", currentAllowDoor)
+	end
+	local ok, err = pcall(function()
+		for _, prop in L.props do
+			currentGroup = prop.group
+			currentAllowDoor = prop.allowDoor == true
+			local p = buildPropPart(m, cf, prop)
+			if prop.text then
+				addTextFace(p, Enum.NormalId[prop.textFace] or Enum.NormalId.Front, prop.text, prop.textColor, prop.name .. "Text")
+			end
+			if prop.pulse then
+				MapBuilder.tag(p, "Pulse")
+				p:SetAttribute("PulseAmount", prop.pulse)
+			end
+		end
+	end)
+	MapBuilder.onPartCreated = previousCallback
+	if not ok then error(err) end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  RUNTIME-АУДИТ ИНТЕРЬЕРОВ
+--  Проверяются фактически построенные BasePart: стены, пол, потолок,
+--  проход, ячейки слотов, нахлёст деталей разных групп и то, что
+--  детали из таблицы совпадают с тем, что реально построено.
+-- ═══════════════════════════════════════════════════════════════
+function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
+	local checks, problems, intentionalPairs = 0, {}, 0
+	local EPS = 0.05
+	local perLab = { Money = 0, Research = 0, Upgrade = 0 }
+	local totalInteriorParts = 0
+
+	local function chk(name: string, penetration: number)
+		checks += 1
+		if penetration > EPS then
+			table.insert(problems, string.format("%s: пересечение %.2f студ.", name, penetration))
+		end
+	end
+	local function overlap(a, b)
+		local px = math.min(a.x1, b.x1) - math.max(a.x0, b.x0)
+		local py = math.min(a.y1, b.y1) - math.max(a.y0, b.y0)
+		local pz = math.min(a.z1, b.z1) - math.max(a.z0, b.z0)
+		return math.min(px, py, pz)
+	end
+	local function contains(outer, inner)
+		return inner.x0 >= outer.x0 - EPS and inner.x1 <= outer.x1 + EPS
+			and inner.y0 >= outer.y0 - EPS and inner.y1 <= outer.y1 + EPS
+			and inner.z0 >= outer.z0 - EPS and inner.z1 <= outer.z1 + EPS
+	end
+	local function partBox(factoryFrame: CFrame, item: BasePart)
+		local itemFrame = factoryFrame:ToObjectSpace(item.CFrame)
+		local half = item.Size / 2
+		local right, up, look = itemFrame.RightVector, itemFrame.UpVector, itemFrame.LookVector
+		local ex = math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z
+		local ey = math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z
+		local ez = math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+		local center = itemFrame.Position
+		return {
+			x0 = center.X - ex, x1 = center.X + ex,
+			y0 = center.Y - ey, y1 = center.Y + ey,
+			z0 = center.Z - ez, z1 = center.Z + ez,
+		}
+	end
+
+	local P = config.Plots
+	for _, plot in plotModels do
+		for _, factory in plot:GetDescendants() do
+			local key = factory:IsA("Model") and factory:GetAttribute("LabKey")
+			local L = key and P.Labs[key]
+			local frameReference = L and factory:FindFirstChild("InteriorReferenceFrame")
+			if L and frameReference and frameReference:IsA("CFrameValue") then
+				local factoryFrame = frameReference.Value
+				local halfX, halfZ = L.size.X / 2, L.size.Z / 2
+				local innerX = halfX - P.WallThickness - config.SurfaceLevels.MinGap
+				local innerZ = halfZ - P.WallThickness - config.SurfaceLevels.MinGap
+				local floorY = config.SurfaceLevels.LabFloorTop
+				local ceilingY = L.size.Y + 0.65 - config.SurfaceLevels.MinGap
+
+				-- Ячейки слотов: каждое место — своя ячейка с запасом.
+				local cells = {}
+				for i, cell in L.slots do
+					table.insert(cells, {
+						index = i,
+						x0 = cell.x - config.Slots.CellHalf, x1 = cell.x + config.Slots.CellHalf,
+						y0 = config.SurfaceLevels.SlotPadBottom, y1 = config.SurfaceLevels.SlotLockTop,
+						z0 = cell.z - config.Slots.CellHalf, z1 = cell.z + config.Slots.CellHalf,
+					})
+				end
+
+				-- Проход, который обязан остаться чистым.
+				local a = L.aisle
+				local aisle = { x0 = a.x0, x1 = a.x1, y0 = a.y0, y1 = a.y1, z0 = a.z0, z1 = a.z1 }
+
+				-- 1. Совпадение таблицы и построенных деталей.
+				local builtByName = {}
+				for _, item in factory:GetDescendants() do
+					if item:IsA("BasePart") and item:GetAttribute("InteriorPart") then
+						builtByName[item.Name] = item
+					end
+				end
+				for _, prop in L.props do
+					local item = builtByName[prop.name]
+					if not item then
+						table.insert(problems, string.format("Plot %02d/%s: деталь %s не построена", plot:GetAttribute("PlotIndex") or 0, key, prop.name))
+					else
+						local declared = MapConfig.propBox(prop)
+						local actual = partBox(factoryFrame, item)
+						local diff = math.max(
+							math.abs(declared.x0 - actual.x0), math.abs(declared.x1 - actual.x1),
+							math.abs(declared.y0 - actual.y0), math.abs(declared.y1 - actual.y1),
+							math.abs(declared.z0 - actual.z0), math.abs(declared.z1 - actual.z1)
+						)
+						checks += 1
+						if diff > 0.01 then
+							table.insert(problems, string.format("Plot %02d/%s/%s: AABB детали отличается от таблицы на %.3f", plot:GetAttribute("PlotIndex") or 0, key, prop.name, diff))
+						end
+					end
+				end
+
+				-- 2. Проверка фактических деталей.
+				local interiorParts = {}
+				for _, item in factory:GetDescendants() do
+					if item:IsA("PointLight") then
+						table.insert(problems, string.format("Plot %02d/%s содержит запрещённый PointLight", plot:GetAttribute("PlotIndex") or 0, key))
+					end
+					if item:IsA("BasePart") and item:GetAttribute("InteriorPart") then
+						local b = partBox(factoryFrame, item)
+						table.insert(interiorParts, { item = item, box = b })
+						local name = string.format("Plot %02d/%s/%s", plot:GetAttribute("PlotIndex") or 0, key, item.Name)
+						chk(name .. " × левая стена", -innerX - b.x0)
+						chk(name .. " × правая стена", b.x1 - innerX)
+						chk(name .. " × передняя стена", -innerZ - b.z0)
+						chk(name .. " × задняя стена", b.z1 - innerZ)
+						chk(name .. " × пол", floorY - b.y0)
+						chk(name .. " × потолок", b.y1 - ceilingY)
+						if not item:GetAttribute("InteriorAllowDoor") then
+							chk(name .. " × проход", overlap(b, aisle))
+						end
+						for _, cell in cells do
+							chk(name .. " × ячейка слота " .. cell.index, overlap(b, cell))
+						end
+					end
+				end
+
+				-- 3. Sweep-and-prune по локальной X: нахлёсты только между
+				--    разными группами; внутри группы детали собраны специально.
+				table.sort(interiorParts, function(p, q)
+					if p.box.x0 == q.box.x0 then return p.box.x1 < q.box.x1 end
+					return p.box.x0 < q.box.x0
+				end)
+				for i = 1, #interiorParts do
+					local pa = interiorParts[i]
+					for j = i + 1, #interiorParts do
+						local pb = interiorParts[j]
+						if pb.box.x0 >= pa.box.x1 - EPS then break end
+						local groupA = pa.item:GetAttribute("InteriorGroup")
+						local groupB = pb.item:GetAttribute("InteriorGroup")
+						if groupA and groupA == groupB then
+							intentionalPairs += 1
+						else
+							local nameA = string.format("Plot %02d/%s/%s", plot:GetAttribute("PlotIndex") or 0, key, pa.item.Name)
+							local nameB = string.format("Plot %02d/%s/%s", plot:GetAttribute("PlotIndex") or 0, key, pb.item.Name)
+							chk(nameA .. " × " .. nameB, overlap(pa.box, pb.box))
+						end
+					end
+				end
+				perLab[key] += #interiorParts
+				totalInteriorParts += #interiorParts
+
+				-- 4. Площадки слотов: каждая деталь должна лежать в своей ячейке.
+				for _, cell in cells do
+					local slotModel = factory:FindFirstChild("Slots") and factory.Slots:FindFirstChild(string.format("PetSlot_%02d", cell.index))
+					if slotModel and slotModel:IsA("Model") then
+						for _, item in slotModel:GetDescendants() do
+							if item:IsA("BasePart") then
+								local b = partBox(factoryFrame, item)
+								checks += 1
+								if not contains(cell, b) then
+									table.insert(problems, string.format("Plot %02d/%s: деталь слота %s выходит за свою ячейку", plot:GetAttribute("PlotIndex") or 0, key, item.Name))
+								end
+							end
+						end
+					else
+						table.insert(problems, string.format("Plot %02d/%s: не найдено место слота %d", plot:GetAttribute("PlotIndex") or 0, key, cell.index))
+					end
+				end
+			end
+		end
+	end
+
+	if #problems == 0 then
+		print(string.format(
+			"[PlotBuilder] v6 interior audit: OK · %d проверок 3D AABB · parts M/R/U=%d/%d/%d (всего %d) · %d пар внутри помеченных групп разрешены",
+			checks, perLab.Money, perLab.Research, perLab.Upgrade, totalInteriorParts, intentionalPairs
+		))
+		return true
+	end
+	warn(string.format("[PlotBuilder] v6 interior audit: %d проблем из %d проверок · interior BasePart M/R/U=%d/%d/%d (всего %d) · %d составных пар разрешены:", #problems, checks, perLab.Money, perLab.Research, perLab.Upgrade, totalInteriorParts, intentionalPairs))
+	for _, problem in problems do warn("   • " .. problem) end
+	return false
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  СБОРКА ОДНОГО ЦЕХА
+-- ═══════════════════════════════════════════════════════════════
+function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): Model
+	local m = MapBuilder.model(L.key .. "Lab", nil, Enum.ModelStreamingMode.Nonatomic)
+	local accent, floorColor, wallTop, roofTop = buildShell(m, labFrame, L, config)
+
+	if L.silhouette == "stepped" then
+		dressMoney(m, labFrame, L, config, accent, wallTop)
+	elseif L.silhouette == "dome" then
+		dressResearch(m, labFrame, L, config, accent, roofTop)
+	else
+		dressUpgrade(m, labFrame, L, config, accent, roofTop)
+	end
+
+	buildEntrance(m, labFrame, L, config, accent, plotIndex)
+	buildInterior(m, labFrame, L, config)
+
+	-- 10 мест питомцев: 3 открыты, 7 закрыты «призрачной» плитой с замком.
+	local slots = MapBuilder.model("Slots", m)
+	for i, cell in L.slots do
+		MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots)
+	end
+
+	local frameReference = Instance.new("CFrameValue")
+	frameReference.Name = "InteriorReferenceFrame"
+	frameReference.Value = labFrame
+	frameReference.Parent = m
+	m:SetAttribute("LabKey", L.key)
+	m:SetAttribute("PlotIndex", plotIndex)
+	m:SetAttribute("Number", plotIndex)
+	return m
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ТОТЕМ ВЛАДЕЛЬЦА
+-- ═══════════════════════════════════════════════════════════════
+local function addAnimalMark(parent: Instance, cf: CFrame, accent: Color3)
+	local head = ball({
+		pos = cf * CFrame.new(-5.2, 0, 0), size = Vector3.new(2.6, 1.85, 0.38),
+		color = accent, material = Enum.Material.SmoothPlastic, name = "AnimalHead", parent = parent,
+	})
+	head.CanCollide = false
+	for _, sx in { -1, 1 } do
+		local ear = ball({
+			pos = cf * CFrame.new(-5.2 + sx * 0.78, 1.05, 0), size = Vector3.new(0.78, 1.05, 0.35),
+			color = darken(accent, 0.05), material = Enum.Material.SmoothPlastic, name = "AnimalEar", parent = parent,
+		})
+		ear.CanCollide = false
+		local eye = ball({
+			pos = cf * CFrame.new(-5.2 + sx * 0.46, 0.18, -0.24), size = Vector3.new(0.22, 0.22, 0.12),
+			color = Color3.fromHex("#141826"), material = Enum.Material.SmoothPlastic, name = "AnimalEye", parent = parent,
+		})
+		eye.CanCollide = false
+	end
+	local nose = ball({
+		pos = cf * CFrame.new(-5.2, -0.28, -0.27), size = Vector3.new(0.38, 0.24, 0.12),
+		color = Color3.fromHex("#FFF5E5"), material = Enum.Material.SmoothPlastic, name = "AnimalNose", parent = parent,
+	})
+	nose.CanCollide = false
+end
+
+function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Instance): Model
+	local m = MapBuilder.model("Totem", parent)
+	local accent = config.Plots.accent(index)
+
+	topDisc(plotFrame, 0, 0, 17, 0.34, 1.52, config.color("Stone"), Enum.Material.Cobblestone, "TotemBase", m)
+	local ring = topDisc(plotFrame, 0, 0, 12, 0.16, 1.68, accent.color, Enum.Material.Neon, "TotemRing", m)
+	ring.CanCollide = false
+	MapBuilder.tag(ring, "Pulse")
+	ring:SetAttribute("PulseAmount", 0.12)
+
+	part({
+		pos = plotFrame * CFrame.new(0, 4.48, 0), size = Vector3.new(4.2, 5.6, 4.2),
+		color = darken(accent.color, 0.16), material = Enum.Material.SmoothPlastic,
+		name = "TotemPillar", collide = true, shadow = true, parent = m,
+	})
+	part({
+		pos = plotFrame * CFrame.new(0, 8.4, -1.8), size = Vector3.new(17.2, 1.0, 4.8),
+		color = darken(accent.color, 0.28), material = Enum.Material.Metal,
+		name = "TotemShoulder", shadow = true, parent = m,
+	})
+	part({
+		pos = plotFrame * CFrame.new(0, 10.9, -2.8), size = Vector3.new(16.5, 8.0, 0.62),
+		color = darken(accent.color, 0.28), material = Enum.Material.SmoothPlastic,
+		name = "TotemFrame", shadow = true, parent = m,
+	})
+	local board = part({
+		pos = plotFrame * CFrame.new(0, 10.9, -3.18), size = Vector3.new(15.6, 7.15, 0.28),
+		color = Color3.fromHex("#0E131E"), material = Enum.Material.SmoothPlastic,
+		name = "TotemBoard", parent = m,
+	})
+	local title, gui = addTextFace(board, Enum.NormalId.Front, "СВОБОДНЫЙ УЧАСТОК", Color3.new(1, 1, 1), "OwnerName")
+	title.Position = UDim2.fromScale(0.18, 0.06)
+	title.Size = UDim2.fromScale(0.80, 0.35)
+	local backTitle = addTextFace(board, Enum.NormalId.Back, "СВОБОДНЫЙ УЧАСТОК", Color3.new(1, 1, 1), "OwnerNameBack")
+	backTitle.Position = UDim2.fromScale(0.02, 0.06)
+	backTitle.Size = UDim2.fromScale(0.96, 0.35)
+
+	local sub = Instance.new("TextLabel")
+	sub.Name = "PlotLabel"
+	sub.Size = UDim2.fromScale(0.82, 0.25)
+	sub.Position = UDim2.fromScale(0.16, 0.45)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.FredokaOne
+	sub.TextScaled = true
+	sub.TextColor3 = accent.color
+	sub.TextStrokeColor3 = Color3.fromHex("#0A0D15")
+	sub.TextStrokeTransparency = 0.35
+	sub.Text = string.format("%s · №%02d", accent.name, index)
+	sub.Parent = gui
+
+	local prod = Instance.new("TextLabel")
+	prod.Name = "ProdLabel"
+	prod.Size = UDim2.fromScale(0.82, 0.2)
+	prod.Position = UDim2.fromScale(0.16, 0.73)
+	prod.BackgroundTransparency = 1
+	prod.Font = Enum.Font.FredokaOne
+	prod.TextScaled = true
+	prod.TextColor3 = Color3.fromHex("#CFD4E8")
+	prod.Text = "0 / мин"
+	prod.Parent = gui
+	addAnimalMark(m, plotFrame * CFrame.new(0, 10.9, -3.38), accent.color)
+
+	-- Луч-маяк только косметический и не блокирует камеру.
+	local beacon = part({
+		pos = plotFrame * CFrame.new(0, 28, 0), size = Vector3.new(0.8, 48, 0.8),
+		color = accent.color, material = Enum.Material.Neon, transparency = 0.88,
+		name = "PlotBeacon", parent = m,
+	})
+	beacon.CanCollide = false
+	beacon.CanQuery = false
+
+	local pad = part({
+		pos = plotFrame * CFrame.new(0, 1.66, -5.4), size = Vector3.new(5.5, 0.28, 5.5),
+		color = accent.color, material = Enum.Material.Neon, name = "CollectPad", parent = m,
+	})
+	local prompt = MapBuilder.prompt(pad, "Собрать всё", "Пульт участка", Enum.KeyCode.R, 0.1)
+	prompt.MaxActivationDistance = 11
+	MapBuilder.tag(pad, "CollectAll")
+
+	m:SetAttribute("PlotIndex", index)
+	return m
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ДЕКОР УЧАСТКА: процедурные деревья и кусты, без внешних шаблонов.
+-- ═══════════════════════════════════════════════════════════════
+local function buildTree(cf: CFrame, parent: Instance, scale: number, color: Color3)
+	local model = MapBuilder.model("PlotTree", parent)
+	cyl({
+		pos = cf * CFrame.new(0, 2.2 * scale, 0), diameter = 1.1 * scale, height = 4.4 * scale,
+		color = MapConfig.color("WoodDark"), material = Enum.Material.Wood,
+		name = "Trunk", shadow = true, parent = model,
+	})
+	for layer = 1, 3 do
+		local crown = ball({
+			pos = cf * CFrame.new(0, (3.4 + layer * 2.4) * scale, 0),
+			diameter = (7.5 - layer * 1.55) * scale,
+			color = color:Lerp(MapConfig.color("FoliageAlt"), layer * 0.12),
+			material = Enum.Material.SmoothPlastic,
+			name = "Crown", shadow = true, parent = model,
+		})
+		crown.CanCollide = false
+	end
+	MapBuilder.tag(model, "Decor")
+	return model
+end
+
+local function buildBush(cf: CFrame, parent: Instance, scale: number, color: Color3)
+	local model = MapBuilder.model("PlotBush", parent)
+	for i = -1, 1 do
+		local bush = ball({
+			pos = cf * CFrame.new(i * 1.55 * scale, 1.25 * scale + (math.abs(i) == 1 and 0 or 0.35), 0),
+			diameter = (3.6 - math.abs(i) * 0.45) * scale,
+			color = color:Lerp(MapConfig.color("FoliageAlt"), (i + 1) * 0.1),
+			material = Enum.Material.SmoothPlastic, name = "BushCanopy", parent = model,
+		})
+		bush.CanCollide = false
+	end
+	MapBuilder.tag(model, "Decor")
+	return model
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ПОЛНЫЙ УЧАСТОК 158×158
+-- ═══════════════════════════════════════════════════════════════
+function PlotBuilder.build(index: number, config): Model
+	local P = config.Plots
+	local frame = P.frame(index)
+	local accent = P.accent(index)
+	local model = MapBuilder.model(string.format("Plot_%02d", index), nil, Enum.ModelStreamingMode.Atomic)
+	model:SetAttribute("PlotIndex", index)
+	model:SetAttribute("Accent", accent.color)
+
+	local half = P.Size.X / 2
+	local ft = P.FenceThickness
+	local gateHalf = P.GateWidth / 2
+	local postW = 1.6
+	local floorTop = config.SurfaceLevels.PlotFloorTop
+	local borderTop = config.SurfaceLevels.PlotBorderTop
+	local pathTop = config.SurfaceLevels.PlotPathTop
+	local borderC = config.color("Border")
+	local pathC = config.color("Path")
+
+	-- 1. Спокойное однотонное покрытие вместо рябящей Grass-текстуры.
+	part({
+		pos = frame * CFrame.new(0, floorTop / 2, 0),
+		size = Vector3.new(P.Size.X, floorTop, P.Size.Y),
+		color = config.color("GroundLight"), material = Enum.Material.SmoothPlastic,
+		name = "PlotFloor", collide = true, shadow = true, parent = model,
+	})
+
+	-- 2. Отмостка собрана из 8 стыкуемых плит; углы не перекрывают друг друга.
+	local bw = P.BorderWidth
+	local inset = half - bw / 2
+	for _, sz in { -1, 1 } do
+		surfacePart(frame, 0, sz * inset, Vector3.new(P.Size.X - 2 * bw, 0.16, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
+	end
+	for _, sx in { -1, 1 } do
+		surfacePart(frame, sx * inset, 0, Vector3.new(bw, 0.16, P.Size.Y - 2 * bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
+	end
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			surfacePart(frame, sx * (half - bw / 2), sz * (half - bw / 2), Vector3.new(bw, 0.16, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorderCorner", model)
+		end
+	end
+
+	-- 3. Цельный вид забора: секции приходят в столбы, но не пересекают их.
+	local fenceBottom = floorTop
+	local fenceH = P.FenceHeight
+	local fenceY = fenceBottom + fenceH / 2
+	local fenceColor = darken(accent.color, 0.08)
+	local function fence(x: number, z: number, size: Vector3, name: string?)
+		return part({
+			pos = frame * CFrame.new(x, fenceY, z), size = size,
+			color = fenceColor, material = Enum.Material.SmoothPlastic,
+			name = name or "FencePanel", collide = true, shadow = true, parent = model,
+		})
+	end
+
+	fence(0, half - ft / 2, Vector3.new(P.Size.X - 2 * postW, fenceH, ft))
+	for _, sx in { -1, 1 } do
+		fence(sx * (half - ft / 2), 0, Vector3.new(ft, fenceH, P.Size.Y - 2 * postW))
+	end
+	local gatePostCenter = gateHalf + 1.25 + 0.08
+	local leftEnd = -(gatePostCenter + 1.25)
+	local leftStart = -half + postW
+	local frontW = leftEnd - leftStart
+	for _, sx in { -1, 1 } do
+		local cx = sx < 0 and (leftStart + leftEnd) / 2 or -((leftStart + leftEnd) / 2)
+		fence(cx, -(half - ft / 2), Vector3.new(frontW, fenceH, ft))
+	end
+
+	-- Четыре угловые колонны и шапки вместо крестообразного нахлёста.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local x, z = sx * (half - postW / 2), sz * (half - postW / 2)
+			part({
+				pos = frame * CFrame.new(x, fenceBottom + (fenceH + 0.55) / 2, z),
+				size = Vector3.new(postW, fenceH + 0.55, postW),
+				color = darken(accent.color, 0.22), material = Enum.Material.SmoothPlastic,
+				name = "FencePost", collide = true, shadow = true, parent = model,
+			})
+			part({
+				pos = frame * CFrame.new(x, fenceBottom + fenceH + 0.72, z),
+				size = Vector3.new(1.9, 0.30, 1.9),
+				color = accent.color, material = Enum.Material.Metal,
+				name = "FenceCap", shadow = true, parent = model,
+			})
+		end
+	end
+
+	-- 4. Ворота: симметричные колонны, ровная перемычка, двусторонняя вывеска.
+	local gateZ = -(half - 1.5)
+	for _, sx in { -1, 1 } do
+		local gx = sx * gatePostCenter
+		part({
+			pos = frame * CFrame.new(gx, 4.20, gateZ), size = Vector3.new(2.5, 6.4, 2.5),
+			color = darken(accent.color, 0.24), material = Enum.Material.SmoothPlastic,
+			name = "GatePost", collide = true, shadow = true, parent = model,
+		})
+		part({
+			pos = frame * CFrame.new(gx, 7.57, gateZ), size = Vector3.new(3.0, 0.34, 3.0),
+			color = accent.color, material = Enum.Material.Metal,
+			name = "GatePostCap", shadow = true, parent = model,
+		})
+	end
+	part({
+		pos = frame * CFrame.new(0, 8.0, gateZ), size = Vector3.new(P.GateWidth + 5.0, 1.0, 1.2),
+		color = accent.color, material = Enum.Material.Metal,
+		name = "GateArch", shadow = true, parent = model,
+	})
+	local emblem = part({
+		pos = frame * CFrame.new(0, 10.15, gateZ - 0.15), size = Vector3.new(18.0, 3.0, 0.62),
+		color = Color3.fromHex("#0E131E"), material = Enum.Material.SmoothPlastic,
+		name = "GateEmblem", shadow = true, parent = model,
+	})
+	local signText = string.format("УЧАСТОК №%02d · %s", index, accent.name:upper())
+	doubleSidedText(emblem, signText, accent.color, "EmblemText")
+	addAnimalMark(model, frame * CFrame.new(0, 10.15, gateZ - 0.48), accent.color)
+
+	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
+	for _, path in P.Paths do
+		local cx = (path.x0 + path.x1) / 2
+		local cz = (path.z0 + path.z1) / 2
+		local dx = math.abs(path.x1 - path.x0)
+		local dz = math.abs(path.z1 - path.z0)
+		surfacePart(frame, cx, cz, Vector3.new(dx, 0.16, dz), pathTop, pathC, Enum.Material.SmoothPlastic, path.name, model, true)
+		if path.name == "PathMain" then
+			local alongX = dx >= dz
+			if alongX then
+				for _, sz in { -1, 1 } do
+					surfacePart(frame, cx, cz + sz * (dz / 2 + 0.22), Vector3.new(dx, 0.12, 0.32), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
+				end
+			else
+				for _, sx in { -1, 1 } do
+					surfacePart(frame, cx + sx * (dx / 2 + 0.22), cz, Vector3.new(0.32, 0.12, dz), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
+				end
+			end
+		end
+	end
+
+	-- 6. Площадь: уровни 1.24 → 1.32 → 1.40 (по 0.08 студа между верхами).
+	topDisc(frame, 0, 0, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, pathC, Enum.Material.Concrete, "PlazaTrim", model)
+	topDisc(frame, 0, 0, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
+	topDisc(frame, 0, 0, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, config.color("HubMosaic"), Enum.Material.Cobblestone, "PlazaInlay", model)
+	for i = 0, 3 do
+		local a = math.rad(i * 90)
+		local x, z = math.cos(a) * 8.4, math.sin(a) * 8.4
+		local tile = surfacePart(frame, x, z, Vector3.new(3.0, 0.10, 0.8), 1.48, if i % 2 == 0 then accent.color else config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaMosaicRay", model)
+		tile.CanCollide = false
+		tile.CFrame = frame * CFrame.new(x, 1.43, z) * CFrame.Angles(0, -a, 0)
+	end
+
+	-- 7. Три фабрики на одинаковом фундаментном модуле.
+	for _, key in { "Money", "Research", "Upgrade" } do
+		local L = P.Labs[key]
+		local labFrame = frame * CFrame.new(L.offset) * CFrame.Angles(0, math.rad(L.rotY), 0)
+		local lab = PlotBuilder.buildLab(labFrame, L, config, index)
+		lab.Parent = model
+	end
+
+	-- 8. Тотем, указатели, процедурные деревья и фонари.
+	local totem = PlotBuilder.totem(frame, index, config, model)
+	totem.Parent = model
+	for i, dpos in P.Decor do
+		local origin = frame * CFrame.new(dpos.X, LEVELS.PlotFloorTop, dpos.Y)
+		if i % 2 == 0 then
+			buildTree(origin, model, 0.85 + (i % 3) * 0.12, config.color("Foliage"))
+		else
+			buildBush(origin, model, 0.92 + (i % 2) * 0.12, config.color("Foliage"))
+		end
+	end
+	for _, lpos in P.Lamps do
+		MapBuilder.lamp((frame * CFrame.new(lpos.X, LEVELS.PlotFloorTop, lpos.Y)).Position, accent.color, model, 7.0)
+	end
+
+	-- 9. Невидимая точка возрождения: нижняя грань касается настила.
+	local spawnPart = Instance.new("SpawnLocation")
+	spawnPart.Name = "PlotSpawn"
+	spawnPart.Anchored = true
+	spawnPart.CanCollide = false
+	spawnPart.CanTouch = false
+	spawnPart.CanQuery = false
+	spawnPart.Transparency = 1
+	spawnPart.Size = Vector3.new(8, 1, 8)
+	spawnPart.Neutral = false
+	spawnPart.AllowTeamChangeOnTouch = false
+	spawnPart.Enabled = true
+	spawnPart.Duration = 0
+	local spawnPos = P.SpawnPos
+	local spawnCenterY = config.SurfaceLevels.PlotFloorTop + spawnPart.Size.Y / 2
+	spawnPart.CFrame = frame * CFrame.new(spawnPos.X, spawnCenterY, spawnPos.Z)
+	spawnPart.Parent = model
+
+	MapBuilder.tag(model, "Plot")
+	return model
+end
+
+function PlotBuilder.buildAll(config, parent: Instance): { Model }
+	MapBuilder.reset(config.Budgets.YieldEveryNParts)
+	local out = {}
+	for i = 1, config.Plots.Count do
+		local plot = PlotBuilder.build(i, config)
+		plot.Parent = parent
+		out[i] = plot
+	end
+	return out
+end
+
+-- Подпись владельца на двустороннем табло тотема.
+function PlotBuilder.setSign(plot: Model, info: { name: string?, emblem: string?, online: boolean? })
+	local totem = plot:FindFirstChild("Totem")
+	local board = totem and totem:FindFirstChild("TotemBoard")
+	if not board then return end
+	for _, gui in board:GetChildren() do
+		if gui:IsA("SurfaceGui") then
+			local title = gui:FindFirstChild("OwnerName") or gui:FindFirstChild("OwnerNameBack")
+			if title and title:IsA("TextLabel") then
+				title.Text = info.name and info.name:upper() or "СВОБОДНЫЙ УЧАСТОК"
+				title.TextColor3 = info.online and Color3.new(1, 1, 1) or Color3.fromHex("#8A90A8")
+			end
+			local sub = gui:FindFirstChild("PlotLabel")
+			if sub and sub:IsA("TextLabel") and info.emblem then sub.Text = info.emblem end
+		end
+	end
+end
+
+return PlotBuilder
