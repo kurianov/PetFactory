@@ -1,0 +1,2915 @@
+Ты можешь читать следующие локальные файлы документации через инструмент read_doc.
+Указывай пути относительно папки docs.
+
+
+## Overview
+- Get started with experiences on Roblox: en-us/experiences.md
+- AI on Roblox: en-us/ai/accelerated-workflows.md
+- Avatar, a system of expression: en-us/avatar.md
+- Resources: en-us/avatar/resources.md
+- Create and access millions of assets: en-us/assets.md
+- Assets: en-us/projects/assets.md
+- Asset Manager: en-us/projects/assets/manager.md
+- Importer: en-us/studio/importer.md
+- Packages: en-us/projects/assets/packages.md
+- Asset privacy: en-us/projects/assets/privacy.md
+- Draft status: en-us/projects/assets/draft-status.md
+- Creator Store: en-us/production/creator-store.md
+- Cloud API reference: en-us/cloud.md
+- Open Cloud guides: en-us/cloud/guides.md
+- Patterns: en-us/cloud/reference/patterns.md
+
+## AI accelerated workflows
+- Create games with Build: en-us/ai/build.md
+- Build your first game with Assistant: en-us/ai/build-with-assistant.md
+- Build with a coding harness: en-us/ai/coding-harness.md
+
+## Create
+- Creation overview: en-us/creation.md
+- Projects: en-us/projects.md
+- 3D workspace: en-us/workspace.md
+- Scripting: en-us/scripting.md
+- Lighting and effects: en-us/environment.md
+- Users and players: en-us/players.md
+- Characters: en-us/characters.md
+- Input: en-us/input.md
+- Audio: en-us/audio.md
+- User interface: en-us/ui.md
+- Animation in Roblox: en-us/animation.md
+- Matchmaking: en-us/matchmaking.md
+- Performance optimization: en-us/performance-optimization.md
+- Choose between cloud services: en-us/cloud-services/data-stores-vs-memory-stores.md
+
+## Projects
+- Create and publish games and places: en-us/production/publishing/publish-games-and-places.md
+- Cross-platform development: en-us/projects/cross-platform.md
+- Data model: en-us/projects/data-model.md
+- Groups (teams): en-us/projects/groups.md
+- Compare file-based workflows: en-us/projects/file-based-workflows.md
+
+## Games and places
+- Configure games and places: en-us/projects/configure-games.md
+- Release game updates: en-us/projects/update-games.md
+- Game ownership transfer: en-us/projects/game-ownership-transfer.md
+- Place files: en-us/projects/place-files.md
+
+## Architecture
+- Client-server runtime: en-us/projects/client-server.md
+- Instance streaming: en-us/workspace/streaming.md
+- Server authority model: en-us/projects/server-authority.md
+
+## Instance streaming
+- Techniques and conversion: en-us/workspace/streaming/techniques.md
+- SLIM: en-us/workspace/streaming/slim.md
+- Frustum Streaming: en-us/workspace/streaming/frustum.md
+
+## Server authority
+- Server authority techniques: en-us/projects/server-authority/techniques.md
+
+## Work in teams
+- Collaboration: en-us/projects/collaboration.md
+- Activity History: en-us/projects/activity-history.md
+- Version History: en-us/projects/version-history.md
+
+## File-based workflows
+- Script Sync: en-us/scripting/sync.md
+- Rojo: en-us/projects/rojo.md
+- Third-party tools: en-us/projects/external-tools.md
+
+## Rojo
+- Partially managed Rojo: en-us/projects/rojo/partially-managed.md
+- Fully managed Rojo: en-us/projects/rojo/fully-managed.md
+- Rojo Syncback: en-us/projects/rojo/syncback.md
+
+## 3D workspace
+- Parts: en-us/parts.md
+- Meshes: en-us/parts/meshes.md
+- Models: en-us/parts/models.md
+- Procedural models: en-us/parts/procedural-models.md
+- Materials: en-us/parts/materials.md
+- Environmental terrain: en-us/parts/terrain.md
+- Custom terrain materials: en-us/parts/custom-terrain-materials.md
+- Physics: en-us/physics.md
+- Effects: en-us/effects.md
+- Customize the camera: en-us/workspace/camera.md
+- Model generation: en-us/parts/model-generation.md
+
+## Parts
+- Solid modeling: en-us/parts/solid-modeling.md
+- Textures and decals: en-us/parts/textures-decals.md
+
+## Physics
+- Assemblies: en-us/physics/assemblies.md
+- Network ownership: en-us/physics/network-ownership.md
+- Use 2D physics in your experience: en-us/physics/2d-physics.md
+- Mechanical constraints: en-us/physics/mechanical-constraints.md
+- Mover constraints: en-us/physics/mover-constraints.md
+- Sleep system: en-us/physics/sleep-system.md
+- Adaptive timestepping: en-us/physics/adaptive-timestepping.md
+- Roblox units: en-us/physics/units.md
+- Create moving objects: en-us/tutorials/use-case-tutorials/physics/create-moving-objects.md
+- Create spinning objects: en-us/tutorials/use-case-tutorials/physics/create-spinning-objects.md
+
+## Mechanical constraints
+- BallSocket: en-us/physics/constraints/ball-socket.md
+- Hinge: en-us/physics/constraints/hinge.md
+- Prismatic: en-us/physics/constraints/prismatic.md
+- Cylindrical: en-us/physics/constraints/cylindrical.md
+- Spring: en-us/physics/constraints/spring.md
+- TorsionSpring: en-us/physics/constraints/torsion-spring.md
+- Universal: en-us/physics/constraints/universal.md
+- Rope: en-us/physics/constraints/rope.md
+- Rod: en-us/physics/constraints/rod.md
+- Plane: en-us/physics/constraints/plane.md
+- Weld: en-us/physics/constraints/weld.md
+- Rigid: en-us/physics/constraints/rigid.md
+- NoCollision: en-us/physics/constraints/no-collision.md
+
+## Mover constraints
+- LinearVelocity: en-us/physics/constraints/linear-velocity.md
+- AngularVelocity: en-us/physics/constraints/angular-velocity.md
+- AlignPosition: en-us/physics/constraints/align-position.md
+- AlignOrientation: en-us/physics/constraints/align-orientation.md
+- VectorForce: en-us/physics/constraints/vector-force.md
+- Torque: en-us/physics/constraints/torque.md
+- LineForce: en-us/physics/constraints/line-force.md
+- AnimationConstraint: en-us/physics/constraints/animation.md
+
+## Effects
+- Light sources: en-us/effects/light-sources.md
+- Particle emitters: en-us/effects/particle-emitters.md
+- Beams: en-us/effects/beams.md
+- Trails: en-us/effects/trails.md
+- Highlighting objects: en-us/effects/highlighting.md
+
+## Camera
+- Free camera mode: en-us/workspace/camera/free-camera.md
+- ViewportCamera: en-us/reference/engine/classes/ViewportCamera.md
+
+## Spatial data
+- CFrames: en-us/workspace/cframes.md
+- Collisions: en-us/workspace/collisions.md
+- Raycasting: en-us/workspace/raycasting.md
+
+## Scripting
+- Script types and locations: en-us/scripting/locations.md
+- Reuse code: en-us/scripting/module.md
+- Services: en-us/scripting/services.md
+- Properties and attributes: en-us/scripting/attributes.md
+- Events: en-us/scripting/events.md
+- Luau: en-us/luau.md
+
+## Events
+- Deferred engine events: en-us/scripting/events/deferred.md
+- Bindable events and callbacks: en-us/scripting/events/bindable.md
+- Remote events and callbacks: en-us/scripting/events/remote.md
+
+## Advanced
+- Schedule code: en-us/scripting/scheduler.md
+- Parallel Luau: en-us/scripting/multithreading.md
+- Transparent batching: en-us/scripting/transparent-batching.md
+- Native code generation: en-us/luau/native-code-gen.md
+- Script capabilities: en-us/scripting/capabilities.md
+- Ephemeral APIs: en-us/scripting/ephemeral-apis.md
+
+## Security
+- Security and cheat mitigation tactics: en-us/scripting/security/security-tactics.md
+- Defensive design tactics: en-us/scripting/security/defensive-design.md
+- Securing the client-server boundary: en-us/scripting/security/client-server-boundary.md
+- Network ownership, movement validation, and physics: en-us/scripting/security/network-ownership.md
+- Access control and confidentiality: en-us/scripting/security/access-control.md
+- Vulnerabilities from third-party assets: en-us/scripting/security/third-party-vulnerabilities.md
+- Server-side detection and consequencing: en-us/scripting/security/server-side-detection.md
+- Device trust: en-us/scripting/security/device-trust.md
+
+## Types
+- Nil: en-us/luau/nil.md
+- Booleans: en-us/luau/booleans.md
+- Numbers: en-us/luau/numbers.md
+- Strings: en-us/luau/strings.md
+- Tables: en-us/luau/tables.md
+- Enums: en-us/luau/enums.md
+- Tuples: en-us/luau/tuples.md
+- Userdata: en-us/luau/userdata.md
+
+## Data structures
+- Queues: en-us/luau/queues.md
+- Stacks: en-us/luau/stacks.md
+- Metatables: en-us/luau/metatables.md
+
+## Features
+- Luau comments: en-us/luau/comments.md
+- Variables: en-us/luau/variables.md
+- Scope: en-us/luau/scope.md
+- Operators: en-us/luau/operators.md
+- Control structures: en-us/luau/control-structures.md
+- Functions: en-us/luau/functions.md
+- Type coercion: en-us/luau/type-coercion.md
+- Type checking: en-us/luau/type-checking.md
+
+## Environment
+- Global lighting: en-us/environment/lighting.md
+- Atmospheric effects: en-us/environment/atmosphere.md
+- Dynamic clouds: en-us/environment/clouds.md
+- Global wind: en-us/environment/global-wind.md
+- Post-processing effects: en-us/environment/post-processing-effects.md
+- Skyboxes: en-us/environment/skybox.md
+
+## Players
+- Users and scoped user IDs: en-us/players/users.md
+- Teleport between places: en-us/projects/teleport.md
+- Teleport to private servers: en-us/projects/teleport-private-servers.md
+- Implement teams: en-us/players/teams.md
+- In-game tools: en-us/players/tools.md
+- Leaderboards: en-us/players/leaderboards.md
+- Loading screens: en-us/players/loading-screens.md
+
+## Player UI
+- Avatar Editor Service: en-us/players/avatar-editor.md
+- Avatar Inspect Menu: en-us/players/avatar-inspect-menu.md
+- Avatar Context Menu: en-us/players/avatar-context-menu.md
+- Disable default UI: en-us/players/disable-ui.md
+
+## Characters
+- Character appearance: en-us/characters/appearance.md
+- Character Controller Library: en-us/characters/character-controller-library.md
+- Character name/health display: en-us/characters/name-health-display.md
+- Adaptive Animation: en-us/characters/adaptive-animation.md
+- Emotes: en-us/characters/emotes.md
+- Moods: en-us/art/characters/facial-animation/moods.md
+- Pathfinding: en-us/characters/pathfinding.md
+- Convert games from R6 Only to R15 Only: en-us/characters/r6-only-to-r15-only.md
+
+## Character Controller Library
+- CCL quick start: en-us/characters/character-controller-library/quick-start.md
+- Custom abilities: en-us/characters/character-controller-library/custom-abilities.md
+
+## Input
+- Input Action System: en-us/input/input-action-system.md
+- Mouse and keyboard input: en-us/input/mouse-and-keyboard.md
+- Mobile input: en-us/input/mobile.md
+- Gamepad input: en-us/input/gamepad.md
+- Micro gamepad input: en-us/input/micro-gamepad.md
+
+## Audio
+- Audio assets: en-us/audio/assets.md
+- Audio objects: en-us/audio/objects.md
+- Audio effects: en-us/audio/effects.md
+- Add 2D audio: en-us/tutorials/use-case-tutorials/audio/add-2D-audio.md
+- Add 3D audio: en-us/tutorials/use-case-tutorials/audio/add-3D-audio.md
+- Add voice chat: en-us/tutorials/use-case-tutorials/audio/add-voice-chat.md
+- Add text-to-speech: en-us/tutorials/use-case-tutorials/audio/add-text-to-speech.md
+- Add speech-to-text: en-us/tutorials/use-case-tutorials/audio/speech-to-text.md
+
+## Legacy
+- Sound objects: en-us/sound/objects.md
+- Sound groups: en-us/sound/groups.md
+- Dynamic effects: en-us/sound/dynamic-effects.md
+
+## User interface
+- On-screen UI containers: en-us/ui/on-screen-containers.md
+- In-game UI containers: en-us/ui/in-experience-containers.md
+- Position and size UI objects: en-us/ui/position-and-size.md
+- UI appearance modifiers: en-us/ui/appearance-modifiers.md
+- Size modifiers and constraints: en-us/ui/size-modifiers.md
+- UI animation/tweens: en-us/ui/animation.md
+- UI 9-slice design: en-us/ui/9-slice.md
+- Rich text markup: en-us/ui/rich-text.md
+- Text filtering: en-us/ui/text-filtering.md
+
+## UI objects
+- Text & image labels: en-us/ui/labels.md
+- Text & image buttons: en-us/ui/buttons.md
+- Frames: en-us/ui/frames.md
+- Scrolling frames: en-us/ui/scrolling-frames.md
+- Viewport frames: en-us/ui/viewport-frames.md
+- Video frames: en-us/ui/video-frames.md
+- Text input fields: en-us/ui/text-input.md
+- 2D paths: en-us/ui/2D-paths.md
+- Proximity prompts: en-us/ui/proximity-prompts.md
+- UI drag detectors: en-us/ui/ui-drag-detectors.md
+- 3D drag detectors: en-us/ui/3D-drag-detectors.md
+- 2D particle emitters: en-us/ui/2D-particle-emitters.md
+- Animated images: en-us/ui/animated-images.md
+
+## Layout structures
+- List and flex layouts: en-us/ui/list-flex-layouts.md
+- Grid and table layouts: en-us/ui/grid-table-layouts.md
+- Page layouts: en-us/ui/page-layouts.md
+
+## UI styling
+- UI styling: en-us/ui/styling.md
+- Style Editor: en-us/ui/styling/editor.md
+- UI styling compatibility: en-us/ui/styling/compatibility.md
+- CSS Comparisons: en-us/ui/styling/css-comparisons.md
+
+## Text filtering
+- Temporary text limits: en-us/ui/temporary-limits.md
+
+## Create animations
+- Animation Editor: en-us/animation/editor.md
+- Animation Graph Editor: en-us/animation/graph-editor.md
+- Inverse Kinematics: en-us/animation/inverse-kinematics.md
+- Procedural animation: en-us/animation/procedural-animation.md
+
+## Animation Editor
+- Curve Editor: en-us/animation/curve-editor.md
+- Animation events: en-us/animation/events.md
+- Animation capture: en-us/animation/capture.md
+
+## Graph Editor
+- Graph Editor state machines: en-us/animation/graph-editor-state-machine.md
+- Graph Editor expressions: en-us/animation/expressions.md
+
+## Animation
+- Use animations: en-us/animation/using.md
+- Export avatar animations from Maya: en-us/art/characters/export-avatar-animations-from-maya.md
+- Animate heads: en-us/art/characters/facial-animation/animate-heads.md
+
+## Chat
+- Voice Chat: en-us/chat/voice-chat.md
+- Text chat overview: en-us/chat/in-experience-text-chat.md
+
+## Text chat
+- Chat system guidelines: en-us/chat/guidelines.md
+- Preset system guidelines: en-us/chat/preset-system-guidelines.md
+- Quick Words: en-us/chat/quick-words.md
+- Customize the chat window: en-us/chat/chat-window.md
+- Cross-server chat: en-us/chat/cross-server-chat.md
+- Platform-integrated chat: en-us/chat/platform-integrated-chat.md
+- Customize bubble chat: en-us/chat/bubble-chat.md
+- Custom text chat UI: en-us/chat/examples/simple-custom-frontend-ui.md
+
+## Examples
+- Assign chat tags: en-us/chat/examples/group-chat-tags.md
+- Proximity-based chat: en-us/chat/examples/proximity-chat.md
+- Custom text chat commands: en-us/chat/examples/custom-text-chat-commands.md
+- Rate-limited text inputs: en-us/chat/examples/rate-limit-public-text-inputs.md
+
+## Matchmaking
+- Server scoring: en-us/matchmaking/scoring.md
+- Attributes and signals: en-us/matchmaking/attributes-and-signals.md
+- Customize your matchmaking configuration: en-us/matchmaking/customize-matchmaking.md
+- Matchmaking analytics: en-us/matchmaking/analytics.md
+- Matchmaking glossary: en-us/matchmaking/glossary.md
+
+## Performance optimization
+- Design for performance: en-us/performance-optimization/design.md
+- Test on hardware: en-us/performance-optimization/test-on-hardware.md
+- Identify performance issues: en-us/performance-optimization/identify.md
+- MicroProfiler: en-us/performance-optimization/microprofiler.md
+- Scene Analysis: en-us/performance-optimization/scene-analysis.md
+- Improve performance: en-us/performance-optimization/improve.md
+- Monitor performance: en-us/performance-optimization/monitor.md
+
+## MicroProfiler
+- MicroProfiler modes: en-us/performance-optimization/microprofiler/modes.md
+- Task scheduler: en-us/performance-optimization/microprofiler/task-scheduler.md
+- Tag reference: en-us/performance-optimization/microprofiler/tag-table.md
+- Network usage: en-us/performance-optimization/microprofiler/network.md
+- MicroProfiler walkthrough: en-us/performance-optimization/microprofiler/use-microprofiler.md
+
+## Cloud services
+- Data stores: en-us/cloud-services/data-stores.md
+- Memory stores: en-us/cloud-services/memory-stores.md
+- Secrets stores: en-us/cloud-services/secrets.md
+- In-game HTTP requests: en-us/cloud-services/http-service.md
+- Extended Services: en-us/cloud-services/extended-services.md
+- Video playback: en-us/cloud-services/video-service.md
+- Cross-server messaging: en-us/cloud-services/cross-server-messaging.md
+
+## Data stores
+- Data Stores Manager: en-us/cloud-services/data-stores/data-stores-manager.md
+- Data store versioning, listing, and caching: en-us/cloud-services/data-stores/versioning-listing-and-caching.md
+- Data store error codes and limits: en-us/cloud-services/data-stores/error-codes-and-limits.md
+- Data store observability: en-us/cloud-services/data-stores/observability.md
+- Best practices for data stores: en-us/cloud-services/data-stores/best-practices.md
+- Data store right to be forgotten (RTBF): en-us/cloud-services/data-stores/right-to-be-forgotten.md
+- Implement player data and purchasing systems: en-us/cloud-services/data-stores/player-data-purchasing.md
+- Handle Open Cloud data store requests: en-us/cloud/guides/data-stores/request-handling.md
+- Rate limits and throttling: en-us/cloud/guides/data-stores/throttling.md
+
+## Memory stores
+- Memory store sorted map: en-us/cloud-services/memory-stores/sorted-map.md
+- Memory store queue: en-us/cloud-services/memory-stores/queue.md
+- Memory store hash map: en-us/cloud-services/memory-stores/hash-map.md
+- Memory store observability: en-us/cloud-services/memory-stores/observability.md
+- Partitions and data distribution: en-us/cloud-services/memory-stores/per-partition-limits.md
+- Best practices for memory stores: en-us/cloud-services/memory-stores/best-practices.md
+- Open Cloud memory store queues: en-us/cloud/guides/memory-stores/queue.md
+- Open Cloud memory store sorted maps: en-us/cloud/guides/memory-stores/sorted-map.md
+- Open Cloud memory store hash maps: en-us/cloud/guides/memory-stores/hash-map.md
+
+## Scale
+- Discovery: en-us/discovery.md
+- Design games on Roblox: en-us/production/game-design.md
+
+## Charts page
+- Genres: en-us/production/publishing/experience-genres.md
+- Icons: en-us/production/publishing/experience-icons.md
+- Thumbnails: en-us/production/publishing/thumbnails.md
+- Badges: en-us/production/publishing/badges.md
+
+## Badges
+- Badge observability: en-us/production/publishing/badge-observability.md
+
+## Discovery
+- Experience events and updates: en-us/production/promotion/experience-events.md
+- Recommendation systems: en-us/production/recommendation.md
+- Player invite prompts: en-us/production/promotion/invite-prompts.md
+- Friend referral system: en-us/production/promotion/referral-system.md
+- Experience notifications: en-us/production/promotion/experience-notifications.md
+- Social media links: en-us/production/promotion/social-media-links.md
+- Share links: en-us/production/promotion/share-links.md
+- Discovery FAQ: en-us/discovery-faq.md
+
+## Localization
+- Localization: en-us/production/localization.md
+- Localize with scripting: en-us/production/localization/localize-with-scripting.md
+- Work with translators: en-us/production/localization/work-with-translators.md
+- Language codes: en-us/production/localization/language-codes.md
+
+## Automatic translation
+- Automatic translation: en-us/production/localization/automatic-translations.md
+- Automatically translate dynamic content: en-us/production/localization/auto-translate-dynamic-content.md
+- Image translations: en-us/production/localization/image-translations.md
+
+## Manual translations
+- Manual translations: en-us/production/localization/manual-translations.md
+- Add source content: en-us/production/localization/add-source-content.md
+- Remove content: en-us/production/localization/remove-content.md
+- Add translations: en-us/production/localization/add-translations.md
+- Translate dynamic content: en-us/production/localization/translate-dynamic-content.md
+
+## Design your experience
+- Design for Roblox: en-us/production/game-design/design-for-roblox.md
+- The Roblox user base: en-us/production/roblox-user-base.md
+- Core loops: en-us/production/game-design/core-loops.md
+- Prototyping: en-us/production/game-design/prototyping.md
+
+## Build your experience
+- Onboarding: en-us/production/game-design/onboarding.md
+- Onboarding techniques: en-us/production/game-design/onboarding-techniques.md
+- Introduction to quest design: en-us/production/game-design/introduction-to-quest-design.md
+- UI and UX design: en-us/production/game-design/ui-ux-design.md
+- Accessibility guidelines: en-us/production/publishing/accessibility.md
+- Adaptive design guidelines: en-us/production/publishing/adaptive-design.md
+
+## Adaptive design guidelines
+- Console development guidelines: en-us/production/publishing/console-guidelines.md
+- VR guidelines: en-us/production/publishing/vr-guidelines.md
+
+## Monetize your experience
+- Monetization foundations: en-us/production/game-design/monetization-foundations.md
+- Season pass design: en-us/production/game-design/season-pass-design.md
+- Subscription design: en-us/production/game-design/subscription-design.md
+- Contextual purchases: en-us/production/game-design/contextual-purchases.md
+- Balance virtual economies: en-us/production/game-design/balance-virtual-economies.md
+
+## Support your experience
+- LiveOps essentials: en-us/production/game-design/liveops-essentials.md
+- LiveOps planning: en-us/production/game-design/liveops-planning.md
+- Analyze and experiment: en-us/production/game-design/analytics-essentials.md
+- Content updates: en-us/production/game-design/content-updates.md
+
+## Monetize
+- Monetize your games: en-us/monetize-experiences.md
+- Monetization: en-us/production/monetization.md
+- Use Iconic IP on Roblox: en-us/ip-licensing.md
+- Advertising for creators: en-us/production/promotion/advertise.md
+- Monetize avatar assets: en-us/monetize-avatar.md
+
+## Earn
+- Roblox Developer Exchange Program: en-us/production/monetization/developer-exchange.md
+- Creator Rewards: en-us/creator-rewards.md
+- Roblox Plus: en-us/production/monetization/roblox-plus.md
+- Robux transfers: en-us/production/monetization/robux-transfers.md
+- Private servers: en-us/production/monetization/private-servers.md
+- Subscriptions: en-us/production/monetization/subscriptions.md
+- Passes: en-us/production/monetization/passes.md
+- Developer Products: en-us/production/monetization/developer-products.md
+- Commerce products: en-us/production/monetization/commerce-products.md
+- Shop: en-us/production/monetization/shop.md
+- Paid access in Robux: en-us/production/monetization/paid-access-robux.md
+- Paid access in local currency: en-us/production/monetization/paid-access-local-currency.md
+- Managed pricing: en-us/production/monetization/managed-pricing.md
+
+## Developer Exchange Program
+- U.S. 18+ exchange rate: en-us/production/monetization/18-plus-devex-rate.md
+- DevEx Portal: en-us/production/monetization/devex-portal.md
+- DevEx tax information: en-us/production/monetization/tax-information.md
+
+## Roblox Wallet
+- Roblox Wallet: en-us/production/monetization/wallet.md
+- Wallet transactions and analytics: en-us/production/monetization/wallet-transactions.md
+- Manage your creator cash flow: en-us/production/monetization/wallet-cash-flow.md
+- Taxes on creator earnings: en-us/production/monetization/wallet-taxes.md
+- Keep financial records: en-us/production/monetization/wallet-records.md
+- Protect your earnings: en-us/production/monetization/wallet-security.md
+
+## Managed pricing
+- Price optimization: en-us/production/monetization/price-optimization.md
+- Regional pricing: en-us/production/monetization/regional-pricing.md
+
+## License
+- Get started as a rights holder: en-us/ip-licensing/get-started.md
+- IP licensing for creators: en-us/ip-licensing/creators.md
+- FAQ and guidelines: en-us/ip-licensing/faq.md
+- Glossary: en-us/ip-licensing/glossary.md
+
+## Tools for rights holders
+- License Manager: en-us/ip-licensing/license-manager.md
+- Rights Manager: en-us/production/publishing/rights-manager.md
+
+## Advertise
+- Ads Manager: en-us/production/promotion/ads-manager.md
+- Ad integrations: en-us/production/promotion/ad-integrations.md
+- Immersive ads: en-us/production/monetization/immersive-ads.md
+- Rewarded video ads: en-us/production/promotion/rewarded-video-ads.md
+
+## Best practices and playbooks
+- Discover ad placements: en-us/production/ad-placements.md
+- Rewarded video genre guides: en-us/production/rewarded-video-guides.md
+- Rewarded Video Playbook: en-us/production/promotion/rewarded-video-playbook.md
+- Rewarded Video Optimization Playbook: en-us/production/promotion/rewarded-video-optimization.md
+- Rewarded Video HUD Beta: en-us/production/promotion/rewarded-video-huds-preview.md
+
+## Rewarded video guides
+- Rewarded Video Playbook: Incremental Sim: en-us/production/promotion/rewarded-video-playbooks/incremental-sim.md
+- Rewarded Video Playbook: Obbies: en-us/production/promotion/rewarded-video-playbooks/obby.md
+- Rewarded Video Playbook: RPG: en-us/production/promotion/rewarded-video-playbooks/rpg.md
+- Rewarded Video Playbook: Tycoons: en-us/production/promotion/rewarded-video-playbooks/tycoon.md
+- Rewarded Video Playbook: Sports: en-us/production/promotion/rewarded-video-playbooks/sports.md
+- Rewarded Video Playbook: Survival: en-us/production/promotion/rewarded-video-playbooks/survival.md
+- Rewarded Video Playbook: Shooter: en-us/production/promotion/rewarded-video-playbooks/shooter.md
+
+## Bodies
+- Character bodies: en-us/avatar/character-bodies.md
+- Character body specifications: en-us/avatar/character-bodies/specifications.md
+- Character body reference files: en-us/avatar/character-bodies/project-files.md
+- Character body caging best practices: en-us/avatar/character-bodies/caging-best-practices.md
+- Export character bodies: en-us/avatar/character-bodies/export.md
+- Import character bodies: en-us/avatar/character-bodies/import.md
+
+## Test bodies
+- Test character bodies: en-us/avatar/character-bodies/test.md
+- Blender tests for character bodies: en-us/avatar/character-bodies/test-blender.md
+- Studio tests for character bodies: en-us/avatar/character-bodies/test-studio.md
+
+## Makeup
+- Makeup: en-us/avatar/makeup.md
+- Makeup specifications: en-us/avatar/makeup/specifications.md
+- Reassign textures: en-us/avatar/makeup/reassign-textures.md
+- Import into Studio: en-us/avatar/makeup/import.md
+
+## Rigid accessories
+- Rigid accessories: en-us/avatar/rigid-accessories.md
+- Rigid accessory specifications: en-us/avatar/rigid-accessories/specifications.md
+- Export rigid accessories: en-us/avatar/rigid-accessories/export.md
+- Import rigid accessories: en-us/avatar/rigid-accessories/import.md
+
+## Layered accessories
+- Layered accessories: en-us/avatar/layered-accessories.md
+- Layered accessory specifications: en-us/avatar/layered-accessories/specifications.md
+- Layered accessory reference files: en-us/avatar/layered-accessories/project-files.md
+- Layered accessory caging best practices: en-us/avatar/layered-accessories/caging-best-practices.md
+- Fitting maps: en-us/avatar/layered-accessories/fitting-maps.md
+- Export layered accessories: en-us/avatar/layered-accessories/export.md
+- Import layered accessories: en-us/avatar/layered-accessories/import.md
+
+## Accessories and clothing
+- Classic clothing: en-us/avatar/classic-clothing.md
+
+## Animations
+- Animation packs: en-us/avatar/animation-packs.md
+
+## Emotes
+- Emotes: en-us/avatar/emotes.md
+- Emote specifications: en-us/avatar/emotes/specifications.md
+- Export emotes: en-us/avatar/emotes/export.md
+- Import emotes: en-us/avatar/emotes/import.md
+
+## Dynamic heads
+- Dynamic heads: en-us/avatar/dynamic-heads.md
+- Dynamic head specifications: en-us/avatar/dynamic-heads/specifications.md
+- Dynamic head caging best practices: en-us/avatar/dynamic-heads/caging-best-practices.md
+- Dynamic head validation: en-us/avatar/dynamic-heads/validate.md
+- Test dynamic heads in Studio: en-us/avatar/dynamic-heads/test.md
+- FACS poses reference: en-us/avatar/dynamic-heads/facs-poses-reference.md
+
+## Backgrounds
+- Backgrounds: en-us/avatar/backgrounds.md
+- Background specifications: en-us/avatar/backgrounds/specifications.md
+
+## Avatar Setup
+- Avatar Setup: en-us/avatar-setup.md
+- Avatar Setup specifications: en-us/avatar-setup/auto-setup-requirements.md
+
+## Accelerate
+- Automatic Skinning Transfer: en-us/avatar/automatic-skinning-transfer.md
+- Accessory Fitting Tool: en-us/avatar/accessory-fitting-tool.md
+- Photo-to-avatar generation: en-us/avatar/avatar-generation.md
+- Roblox Blender plugin: en-us/art/modeling/roblox-blender-plugin.md
+
+## Marketplace
+- Marketplace overview: en-us/marketplace.md
+- Marketplace fees and commissions: en-us/marketplace/marketplace-fees-and-commissions.md
+- UGC validation system: en-us/marketplace/validation-system.md
+- Publish to Marketplace: en-us/marketplace/publish-to-marketplace.md
+- Custom thumbnails: en-us/marketplace/custom-thumbnails.md
+- Sponsored items: en-us/marketplace/sponsor-items.md
+- Marketplace policy: en-us/marketplace/marketplace-policy.md
+- Marketplace categories: en-us/marketplace/categories.md
+
+## In-game sales
+- Avatar items: en-us/production/monetization/avatar-items.md
+- UGC Homestore: en-us/marketplace/homestore.md
+
+## In-game creation
+- Avatar in-experience creation: en-us/avatar/in-experience-creation.md
+- In-experience creation for makeup: en-us/avatar/in-experience-creation-makeup.md
+- Avatar creation token: en-us/production/monetization/avatar-creation-token.md
+
+## Policies and Guidelines
+- Intellectual property for avatar items: en-us/marketplace/intellectual-property.md
+- Moderation: en-us/marketplace/moderation.md
+- Frequently asked questions: en-us/marketplace/frequently-asked-questions.md
+
+## Manage
+- Toolbox: en-us/projects/assets/toolbox.md
+- Creator Store queries: en-us/projects/assets/api.md
+
+## Creation tools
+- 3D art and Studio: en-us/art/overview-studio.md
+- In-game asset creation: en-us/projects/assets/in-experience-asset-creation.md
+
+## Third-party software
+- Work with third-party software: en-us/art/overview-dcc.md
+- Blender: en-us/art/blender.md
+- Reaper: en-us/art/reaper.md
+
+## 3D Art
+- 3D art in Roblox: en-us/art.md
+- Reimport: en-us/art/modeling/reimport.md
+- 3D Export: en-us/art/modeling/gltf-export.md
+
+## Modeling
+- Custom 3D assets: en-us/art/modeling.md
+- General specifications: en-us/art/modeling/specifications.md
+- Modeling project files and references: en-us/art/modeling/project-files.md
+- Rigging and skinning: en-us/art/modeling/rigging.md
+- Export settings: en-us/art/modeling/export-requirements.md
+- Create neon signs: en-us/tutorials/use-case-tutorials/modeling/create-neon-signs.md
+- Assemble modular environments: en-us/tutorials/use-case-tutorials/modeling/assemble-modular-environments.md
+- Modeling best practices: en-us/art/characters/creating/modeling-best-practices.md
+- Modeling tips: en-us/art/characters/creating/modeling-tips.md
+- Sculpt the head: en-us/art/characters/creating/sculpting.md
+- Modeling setup: en-us/art/accessories/creating/modeling-setup.md
+- Trim clothing shape: en-us/art/accessories/creating/trimming.md
+- Sculpt detail: en-us/art/accessories/creating/sculpting.md
+- Make mesh watertight: en-us/art/accessories/creating/watertight.md
+
+## Cage meshes
+- Cage meshes: en-us/art/modeling/cage-meshes.md
+- Create cages in Blender: en-us/art/modeling/cage-meshes/create-cages.md
+- Apply deformation: en-us/art/modeling/cage-meshes/apply-deformation.md
+
+## Texturing
+- Texture specifications: en-us/art/modeling/texture-specifications.md
+- Blender and Maya texture settings: en-us/art/modeling/assign-textures.md
+- PBR textures: en-us/art/modeling/surface-appearance.md
+- Material references: en-us/art/modeling/material-reference.md
+- Texturing setup: en-us/art/characters/creating/texturing-setup.md
+- Texturing eyes: en-us/art/characters/creating/texturing-eyes.md
+- Texturing face: en-us/art/characters/creating/texturing-face.md
+- PBR textures (optional): en-us/art/characters/creating/texturing-pbr.md
+- Create seams and unwrap: en-us/art/accessories/creating/unwrapping.md
+- Create texture map: en-us/art/accessories/creating/texture-map.md
+- Texture painting: en-us/art/accessories/creating/texture-painting.md
+
+## Code samples
+- Code samples: en-us/samples.md
+
+## Feature packages
+- Feature packages: en-us/resources/feature-packages.md
+- Bundles package: en-us/resources/feature-packages/bundles.md
+- Missions package: en-us/resources/feature-packages/missions.md
+- Season passes package: en-us/resources/feature-packages/season-passes.md
+- Engagement rewards: en-us/resources/feature-packages/engagement-rewards.md
+- Changelog: en-us/resources/feature-packages/changelog.md
+
+## Developer modules
+- Developer modules: en-us/resources/modules.md
+- Selfie Mode: en-us/resources/modules/selfie-mode.md
+- Merch Booth: en-us/resources/modules/merch-booth.md
+- Friends Locator: en-us/resources/modules/friends-locator.md
+- Profile Card: en-us/resources/modules/profile-card.md
+- Emote Bar: en-us/resources/modules/emote-bar.md
+- Spawn With Friends: en-us/resources/modules/spawn-with-friends.md
+- Photo Booth: en-us/resources/modules/photo-booth.md
+- Surface Art: en-us/resources/modules/surface-art.md
+- Scavenger Hunt: en-us/resources/modules/scavenger-hunt.md
+- Social Interactions: en-us/resources/modules/social-interactions.md
+- Event Sequencer: en-us/resources/modules/event-sequencer.md
+
+## Scripting libraries
+- Scripting libraries: en-us/resources/scripting-libraries.md
+
+## Projects and kits
+- Templates: en-us/resources/templates.md
+- Plant reference project: en-us/resources/plant-reference-project.md
+
+## Resources
+- The Mystery of Duvall Drive: en-us/resources/the-mystery-of-duvall-drive.md
+- Beyond the Dark: en-us/resources/beyond-the-dark.md
+- Boneheads: en-us/resources/boneheads.md
+- Battle Royale: en-us/resources/battle-royale.md
+- Weapons kit: en-us/resources/weapons-kit.md
+- NPC kit: en-us/resources/npc-kit.md
+- Roblox educators: en-us/education/resources/roblox-educators.md
+- Marketing materials: en-us/education/resources/marketing-materials.md
+- Roblox for the AP CSP Create Performance Task: en-us/education/resources/roblox-for-the-ap-csp-create-performance-task.md
+- Create bundled installers: en-us/education/support/creating-bundled-installers.md
+- Frequently asked questions: en-us/education/resources/frequently-asked-questions-education.md
+
+## The Mystery of Duvall Drive
+- Construct the house: en-us/resources/the-mystery-of-duvall-drive/construct-the-house.md
+- Materialize the world: en-us/resources/the-mystery-of-duvall-drive/materialize-the-world.md
+- Immersive narrative: en-us/resources/the-mystery-of-duvall-drive/immersive-narrative.md
+- Stream in immersion: en-us/resources/the-mystery-of-duvall-drive/stream-in-immersion.md
+- Develop a moving world: en-us/resources/the-mystery-of-duvall-drive/develop-a-moving-world.md
+- Design dark soundscapes: en-us/resources/the-mystery-of-duvall-drive/design-dark-soundscapes.md
+- Technical overview: en-us/resources/the-mystery-of-duvall-drive/technical-overview.md
+
+## Technical overview
+- Main design requirements: en-us/resources/the-mystery-of-duvall-drive/main-design-requirements.md
+- Foundational gameplay systems: en-us/resources/the-mystery-of-duvall-drive/foundational-gameplay-systems.md
+- Supporting systems: en-us/resources/the-mystery-of-duvall-drive/supporting-systems.md
+
+## Beyond the Dark
+- Building architecture: en-us/resources/beyond-the-dark/building-architecture.md
+- Custom characters: en-us/resources/beyond-the-dark/custom-characters.md
+- Layered clothing example: en-us/resources/beyond-the-dark/layered-clothing.md
+- Sound design: en-us/resources/beyond-the-dark/sound-design.md
+- User interface: en-us/resources/beyond-the-dark/user-interface.md
+
+## Boneheads
+- Friend co-op mechanics: en-us/resources/boneheads/friend-mechanics.md
+- Server Authority core: en-us/resources/boneheads/server-authority.md
+- Character controls: en-us/resources/boneheads/character-controller.md
+- Puzzle mechanics: en-us/resources/boneheads/puzzle-mechanics.md
+
+## Battle Royale
+- Installation and setup: en-us/resources/battle-royale/installation-and-setup.md
+- Run the game: en-us/resources/battle-royale/run-the-game.md
+- Core scripts: en-us/resources/battle-royale/core-scripts.md
+- Pickup system: en-us/resources/battle-royale/pickup-system.md
+- Building system: en-us/resources/battle-royale/building-system.md
+- Minimap system: en-us/resources/battle-royale/minimap-system.md
+- The storm: en-us/resources/battle-royale/the-storm.md
+
+## More
+- More: en-us/learn/more.md
+- What it takes to round a corner: en-us/learn/more/rounded-corners.md
+- How Lua became Luau: en-us/learn/more/luau.md
+
+## Engine API
+- Roblox Engine classes: en-us/reference/engine/classes.md
+- Roblox Engine data types: en-us/reference/engine/datatypes.md
+- Roblox Engine enums: en-us/reference/engine/enums.md
+- Roblox Engine globals: en-us/reference/engine/globals.md
+- Roblox Engine libraries: en-us/reference/engine/libraries.md
+
+## Classes
+- Object: en-us/reference/engine/classes/Object.md
+
+## Object
+- Capture: en-us/reference/engine/classes/Capture.md
+- ConfigSnapshot: en-us/reference/engine/classes/ConfigSnapshot.md
+- EditableImage: en-us/reference/engine/classes/EditableImage.md
+- EditableMesh: en-us/reference/engine/classes/EditableMesh.md
+- Instance: en-us/reference/engine/classes/Instance.md
+- Logger: en-us/reference/engine/classes/Logger.md
+- MLSession: en-us/reference/engine/classes/MLSession.md
+- PluginConnection: en-us/reference/engine/classes/PluginConnection.md
+- TestCase: en-us/reference/engine/classes/TestCase.md
+- TestExecutionContext: en-us/reference/engine/classes/TestExecutionContext.md
+- TestFailure: en-us/reference/engine/classes/TestFailure.md
+- TestResult: en-us/reference/engine/classes/TestResult.md
+- TestRunResult: en-us/reference/engine/classes/TestRunResult.md
+- TestSuite: en-us/reference/engine/classes/TestSuite.md
+- VideoSampler: en-us/reference/engine/classes/VideoSampler.md
+- VirtualInput: en-us/reference/engine/classes/VirtualInput.md
+- WebStreamClient: en-us/reference/engine/classes/WebStreamClient.md
+
+## Capture
+- ScreenshotCapture: en-us/reference/engine/classes/ScreenshotCapture.md
+- VideoCapture: en-us/reference/engine/classes/VideoCapture.md
+
+## Instance
+- AccessoryDescription: en-us/reference/engine/classes/AccessoryDescription.md
+- Accoutrement: en-us/reference/engine/classes/Accoutrement.md
+- AdPortal: en-us/reference/engine/classes/AdPortal.md
+- AdService: en-us/reference/engine/classes/AdService.md
+- AdvancedDragger: en-us/reference/engine/classes/AdvancedDragger.md
+- AnalyticsService: en-us/reference/engine/classes/AnalyticsService.md
+- Animation: en-us/reference/engine/classes/Animation.md
+- AnimationClip: en-us/reference/engine/classes/AnimationClip.md
+- AnimationClipProvider: en-us/reference/engine/classes/AnimationClipProvider.md
+- AnimationController: en-us/reference/engine/classes/AnimationController.md
+- AnimationNodeDefinition: en-us/reference/engine/classes/AnimationNodeDefinition.md
+- AnimationPlayer: en-us/reference/engine/classes/AnimationPlayer.md
+- AnimationRigData: en-us/reference/engine/classes/AnimationRigData.md
+- AnimationTrack: en-us/reference/engine/classes/AnimationTrack.md
+- AnimationValueNodeDefinition: en-us/reference/engine/classes/AnimationValueNodeDefinition.md
+- AnimationValueOutputDefinition: en-us/reference/engine/classes/AnimationValueOutputDefinition.md
+- Animator: en-us/reference/engine/classes/Animator.md
+- AssetDeliveryProxy: en-us/reference/engine/classes/AssetDeliveryProxy.md
+- AssetPatchSettings: en-us/reference/engine/classes/AssetPatchSettings.md
+- AssetService: en-us/reference/engine/classes/AssetService.md
+- Atmosphere: en-us/reference/engine/classes/Atmosphere.md
+- Attachment: en-us/reference/engine/classes/Attachment.md
+- AudioAnalyzer: en-us/reference/engine/classes/AudioAnalyzer.md
+- AudioChannelMixer: en-us/reference/engine/classes/AudioChannelMixer.md
+- AudioChannelSplitter: en-us/reference/engine/classes/AudioChannelSplitter.md
+- AudioChorus: en-us/reference/engine/classes/AudioChorus.md
+- AudioCompressor: en-us/reference/engine/classes/AudioCompressor.md
+- AudioDeviceInput: en-us/reference/engine/classes/AudioDeviceInput.md
+- AudioDeviceOutput: en-us/reference/engine/classes/AudioDeviceOutput.md
+- AudioDistortion: en-us/reference/engine/classes/AudioDistortion.md
+- AudioEcho: en-us/reference/engine/classes/AudioEcho.md
+- AudioEmitter: en-us/reference/engine/classes/AudioEmitter.md
+- AudioEqualizer: en-us/reference/engine/classes/AudioEqualizer.md
+- AudioFader: en-us/reference/engine/classes/AudioFader.md
+- AudioFilter: en-us/reference/engine/classes/AudioFilter.md
+- AudioFlanger: en-us/reference/engine/classes/AudioFlanger.md
+- AudioGate: en-us/reference/engine/classes/AudioGate.md
+- AudioLimiter: en-us/reference/engine/classes/AudioLimiter.md
+- AudioListener: en-us/reference/engine/classes/AudioListener.md
+- AudioPitchShifter: en-us/reference/engine/classes/AudioPitchShifter.md
+- AudioPlayer: en-us/reference/engine/classes/AudioPlayer.md
+- AudioRecorder: en-us/reference/engine/classes/AudioRecorder.md
+- AudioReverb: en-us/reference/engine/classes/AudioReverb.md
+- AudioSearchParams: en-us/reference/engine/classes/AudioSearchParams.md
+- AudioSpeechToText: en-us/reference/engine/classes/AudioSpeechToText.md
+- AudioStreamReader: en-us/reference/engine/classes/AudioStreamReader.md
+- AudioStreamWriter: en-us/reference/engine/classes/AudioStreamWriter.md
+- AudioTextToSpeech: en-us/reference/engine/classes/AudioTextToSpeech.md
+- AudioTremolo: en-us/reference/engine/classes/AudioTremolo.md
+- AvatarAccessoryRules: en-us/reference/engine/classes/AvatarAccessoryRules.md
+- AvatarAnimationRules: en-us/reference/engine/classes/AvatarAnimationRules.md
+- AvatarBodyRules: en-us/reference/engine/classes/AvatarBodyRules.md
+- AvatarClothingRules: en-us/reference/engine/classes/AvatarClothingRules.md
+- AvatarCollisionRules: en-us/reference/engine/classes/AvatarCollisionRules.md
+- AvatarCreationService: en-us/reference/engine/classes/AvatarCreationService.md
+- AvatarEditorService: en-us/reference/engine/classes/AvatarEditorService.md
+- AvatarRules: en-us/reference/engine/classes/AvatarRules.md
+- Backpack: en-us/reference/engine/classes/Backpack.md
+- BadgeService: en-us/reference/engine/classes/BadgeService.md
+- BaseCoreGuiConfiguration: en-us/reference/engine/classes/BaseCoreGuiConfiguration.md
+- BasePlayerGui: en-us/reference/engine/classes/BasePlayerGui.md
+- BaseRemoteEvent: en-us/reference/engine/classes/BaseRemoteEvent.md
+- BaseWrap: en-us/reference/engine/classes/BaseWrap.md
+- Beam: en-us/reference/engine/classes/Beam.md
+- BindableEvent: en-us/reference/engine/classes/BindableEvent.md
+- BindableFunction: en-us/reference/engine/classes/BindableFunction.md
+- BodyMover: en-us/reference/engine/classes/BodyMover.md
+- BodyPartDescription: en-us/reference/engine/classes/BodyPartDescription.md
+- BrowserService: en-us/reference/engine/classes/BrowserService.md
+- CacheableContentProvider: en-us/reference/engine/classes/CacheableContentProvider.md
+- CaptureService: en-us/reference/engine/classes/CaptureService.md
+- ChangeHistoryService: en-us/reference/engine/classes/ChangeHistoryService.md
+- CharacterAppearance: en-us/reference/engine/classes/CharacterAppearance.md
+- Chat: en-us/reference/engine/classes/Chat.md
+- ClickDetector: en-us/reference/engine/classes/ClickDetector.md
+- Clouds: en-us/reference/engine/classes/Clouds.md
+- ClusterPacketCache: en-us/reference/engine/classes/ClusterPacketCache.md
+- CollectionService: en-us/reference/engine/classes/CollectionService.md
+- CommerceService: en-us/reference/engine/classes/CommerceService.md
+- CompositeValueCurve: en-us/reference/engine/classes/CompositeValueCurve.md
+- ConfigService: en-us/reference/engine/classes/ConfigService.md
+- Configuration: en-us/reference/engine/classes/Configuration.md
+- ConfigureServerService: en-us/reference/engine/classes/ConfigureServerService.md
+- Constraint: en-us/reference/engine/classes/Constraint.md
+- ContentProvider: en-us/reference/engine/classes/ContentProvider.md
+- ContextActionService: en-us/reference/engine/classes/ContextActionService.md
+- Controller: en-us/reference/engine/classes/Controller.md
+- ControllerBase: en-us/reference/engine/classes/ControllerBase.md
+- ControllerManager: en-us/reference/engine/classes/ControllerManager.md
+- ControllerService: en-us/reference/engine/classes/ControllerService.md
+- CookiesService: en-us/reference/engine/classes/CookiesService.md
+- CoreGuiConfiguration: en-us/reference/engine/classes/CoreGuiConfiguration.md
+- CreatorStoreService: en-us/reference/engine/classes/CreatorStoreService.md
+- CustomEvent: en-us/reference/engine/classes/CustomEvent.md
+- CustomEventReceiver: en-us/reference/engine/classes/CustomEventReceiver.md
+- CustomLog: en-us/reference/engine/classes/CustomLog.md
+- DataModelMesh: en-us/reference/engine/classes/DataModelMesh.md
+- DataStoreGetOptions: en-us/reference/engine/classes/DataStoreGetOptions.md
+- DataStoreIncrementOptions: en-us/reference/engine/classes/DataStoreIncrementOptions.md
+- DataStoreInfo: en-us/reference/engine/classes/DataStoreInfo.md
+- DataStoreKey: en-us/reference/engine/classes/DataStoreKey.md
+- DataStoreKeyInfo: en-us/reference/engine/classes/DataStoreKeyInfo.md
+- DataStoreObjectVersionInfo: en-us/reference/engine/classes/DataStoreObjectVersionInfo.md
+- DataStoreOptions: en-us/reference/engine/classes/DataStoreOptions.md
+- DataStoreService: en-us/reference/engine/classes/DataStoreService.md
+- DataStoreSetOptions: en-us/reference/engine/classes/DataStoreSetOptions.md
+- Debris: en-us/reference/engine/classes/Debris.md
+- DebugSettings: en-us/reference/engine/classes/DebugSettings.md
+- Dialog: en-us/reference/engine/classes/Dialog.md
+- DialogChoice: en-us/reference/engine/classes/DialogChoice.md
+- DigitsRigDescription: en-us/reference/engine/classes/DigitsRigDescription.md
+- DraftsService: en-us/reference/engine/classes/DraftsService.md
+- Dragger: en-us/reference/engine/classes/Dragger.md
+- DraggerService: en-us/reference/engine/classes/DraggerService.md
+- EncodingService: en-us/reference/engine/classes/EncodingService.md
+- EulerRotationCurve: en-us/reference/engine/classes/EulerRotationCurve.md
+- ExperienceInviteOptions: en-us/reference/engine/classes/ExperienceInviteOptions.md
+- ExperienceNotificationService: en-us/reference/engine/classes/ExperienceNotificationService.md
+- Explosion: en-us/reference/engine/classes/Explosion.md
+- FaceControls: en-us/reference/engine/classes/FaceControls.md
+- FaceInstance: en-us/reference/engine/classes/FaceInstance.md
+- Feature: en-us/reference/engine/classes/Feature.md
+- File: en-us/reference/engine/classes/File.md
+- Fire: en-us/reference/engine/classes/Fire.md
+- FlagStandService: en-us/reference/engine/classes/FlagStandService.md
+- FloatCurve: en-us/reference/engine/classes/FloatCurve.md
+- Folder: en-us/reference/engine/classes/Folder.md
+- ForceField: en-us/reference/engine/classes/ForceField.md
+- FriendService: en-us/reference/engine/classes/FriendService.md
+- FunctionalTest: en-us/reference/engine/classes/FunctionalTest.md
+- GamePassService: en-us/reference/engine/classes/GamePassService.md
+- GameSettings: en-us/reference/engine/classes/GameSettings.md
+- GamepadService: en-us/reference/engine/classes/GamepadService.md
+- GenerationService: en-us/reference/engine/classes/GenerationService.md
+- Geometry: en-us/reference/engine/classes/Geometry.md
+- GeometryService: en-us/reference/engine/classes/GeometryService.md
+- GetTextBoundsParams: en-us/reference/engine/classes/GetTextBoundsParams.md
+- GlobalDataStore: en-us/reference/engine/classes/GlobalDataStore.md
+- GroupService: en-us/reference/engine/classes/GroupService.md
+- GuiBase: en-us/reference/engine/classes/GuiBase.md
+- GuiService: en-us/reference/engine/classes/GuiService.md
+- GuidRegistryService: en-us/reference/engine/classes/GuidRegistryService.md
+- HapticEffect: en-us/reference/engine/classes/HapticEffect.md
+- HapticService: en-us/reference/engine/classes/HapticService.md
+- HeapProfilerService: en-us/reference/engine/classes/HeapProfilerService.md
+- HeightmapImporterService: en-us/reference/engine/classes/HeightmapImporterService.md
+- HiddenSurfaceRemovalAsset: en-us/reference/engine/classes/HiddenSurfaceRemovalAsset.md
+- Highlight: en-us/reference/engine/classes/Highlight.md
+- Hopper: en-us/reference/engine/classes/Hopper.md
+- HttpService: en-us/reference/engine/classes/HttpService.md
+- Humanoid: en-us/reference/engine/classes/Humanoid.md
+- HumanoidDescription: en-us/reference/engine/classes/HumanoidDescription.md
+- HumanoidRigDescription: en-us/reference/engine/classes/HumanoidRigDescription.md
+- IKControl: en-us/reference/engine/classes/IKControl.md
+- ILegacyStudioBridge: en-us/reference/engine/classes/ILegacyStudioBridge.md
+- IncrementalPatchBuilder: en-us/reference/engine/classes/IncrementalPatchBuilder.md
+- InputAction: en-us/reference/engine/classes/InputAction.md
+- InputBinding: en-us/reference/engine/classes/InputBinding.md
+- InputContext: en-us/reference/engine/classes/InputContext.md
+- InputObject: en-us/reference/engine/classes/InputObject.md
+- InsertService: en-us/reference/engine/classes/InsertService.md
+- InstanceFileSyncService: en-us/reference/engine/classes/InstanceFileSyncService.md
+- IntegrityService: en-us/reference/engine/classes/IntegrityService.md
+- JointInstance: en-us/reference/engine/classes/JointInstance.md
+- JointsService: en-us/reference/engine/classes/JointsService.md
+- KeyboardService: en-us/reference/engine/classes/KeyboardService.md
+- Keyframe: en-us/reference/engine/classes/Keyframe.md
+- KeyframeMarker: en-us/reference/engine/classes/KeyframeMarker.md
+- KeyframeSequenceProvider: en-us/reference/engine/classes/KeyframeSequenceProvider.md
+- Light: en-us/reference/engine/classes/Light.md
+- Lighting: en-us/reference/engine/classes/Lighting.md
+- LocalizationService: en-us/reference/engine/classes/LocalizationService.md
+- LocalizationTable: en-us/reference/engine/classes/LocalizationTable.md
+- LogService: en-us/reference/engine/classes/LogService.md
+- LoginService: en-us/reference/engine/classes/LoginService.md
+- LuaSettings: en-us/reference/engine/classes/LuaSettings.md
+- LuaSourceContainer: en-us/reference/engine/classes/LuaSourceContainer.md
+- LuaWebService: en-us/reference/engine/classes/LuaWebService.md
+- MLService: en-us/reference/engine/classes/MLService.md
+- MakeupDescription: en-us/reference/engine/classes/MakeupDescription.md
+- MarkerCurve: en-us/reference/engine/classes/MarkerCurve.md
+- MarketplaceService: en-us/reference/engine/classes/MarketplaceService.md
+- MatchmakingService: en-us/reference/engine/classes/MatchmakingService.md
+- MaterialService: en-us/reference/engine/classes/MaterialService.md
+- MaterialVariant: en-us/reference/engine/classes/MaterialVariant.md
+- MemStorageConnection: en-us/reference/engine/classes/MemStorageConnection.md
+- MemoryStoreHashMap: en-us/reference/engine/classes/MemoryStoreHashMap.md
+- MemoryStoreQueue: en-us/reference/engine/classes/MemoryStoreQueue.md
+- MemoryStoreService: en-us/reference/engine/classes/MemoryStoreService.md
+- MemoryStoreSortedMap: en-us/reference/engine/classes/MemoryStoreSortedMap.md
+- Message: en-us/reference/engine/classes/Message.md
+- MessagingService: en-us/reference/engine/classes/MessagingService.md
+- ModerationService: en-us/reference/engine/classes/ModerationService.md
+- Mouse: en-us/reference/engine/classes/Mouse.md
+- MouseService: en-us/reference/engine/classes/MouseService.md
+- NetworkMarker: en-us/reference/engine/classes/NetworkMarker.md
+- NetworkPeer: en-us/reference/engine/classes/NetworkPeer.md
+- NetworkReplicator: en-us/reference/engine/classes/NetworkReplicator.md
+- NetworkSettings: en-us/reference/engine/classes/NetworkSettings.md
+- NoCollisionConstraint: en-us/reference/engine/classes/NoCollisionConstraint.md
+- OpenCloudApiV1: en-us/reference/engine/classes/OpenCloudApiV1.md
+- OpenCloudService: en-us/reference/engine/classes/OpenCloudService.md
+- PVInstance: en-us/reference/engine/classes/PVInstance.md
+- PackageLink: en-us/reference/engine/classes/PackageLink.md
+- PackageService: en-us/reference/engine/classes/PackageService.md
+- Pages: en-us/reference/engine/classes/Pages.md
+- PartOperationAsset: en-us/reference/engine/classes/PartOperationAsset.md
+- ParticleEmitter: en-us/reference/engine/classes/ParticleEmitter.md
+- ParticleEmitter2D: en-us/reference/engine/classes/ParticleEmitter2D.md
+- Path: en-us/reference/engine/classes/Path.md
+- PathfindingLink: en-us/reference/engine/classes/PathfindingLink.md
+- PathfindingModifier: en-us/reference/engine/classes/PathfindingModifier.md
+- PathfindingService: en-us/reference/engine/classes/PathfindingService.md
+- PhysicsService: en-us/reference/engine/classes/PhysicsService.md
+- PhysicsSettings: en-us/reference/engine/classes/PhysicsSettings.md
+- PlaceSettings: en-us/reference/engine/classes/PlaceSettings.md
+- Player: en-us/reference/engine/classes/Player.md
+- PlayerScripts: en-us/reference/engine/classes/PlayerScripts.md
+- PlayerViewService: en-us/reference/engine/classes/PlayerViewService.md
+- Players: en-us/reference/engine/classes/Players.md
+- Plugin: en-us/reference/engine/classes/Plugin.md
+- PluginAction: en-us/reference/engine/classes/PluginAction.md
+- PluginCapabilities: en-us/reference/engine/classes/PluginCapabilities.md
+- PluginConnectionService: en-us/reference/engine/classes/PluginConnectionService.md
+- PluginDebugService: en-us/reference/engine/classes/PluginDebugService.md
+- PluginDragEvent: en-us/reference/engine/classes/PluginDragEvent.md
+- PluginGuiService: en-us/reference/engine/classes/PluginGuiService.md
+- PluginManagementService: en-us/reference/engine/classes/PluginManagementService.md
+- PluginManager: en-us/reference/engine/classes/PluginManager.md
+- PluginManagerInterface: en-us/reference/engine/classes/PluginManagerInterface.md
+- PluginMenu: en-us/reference/engine/classes/PluginMenu.md
+- PluginToolbar: en-us/reference/engine/classes/PluginToolbar.md
+- PluginToolbarButton: en-us/reference/engine/classes/PluginToolbarButton.md
+- PointsService: en-us/reference/engine/classes/PointsService.md
+- PolicyService: en-us/reference/engine/classes/PolicyService.md
+- PoseBase: en-us/reference/engine/classes/PoseBase.md
+- PostEffect: en-us/reference/engine/classes/PostEffect.md
+- ProcessInstancePhysicsService: en-us/reference/engine/classes/ProcessInstancePhysicsService.md
+- ProximityPrompt: en-us/reference/engine/classes/ProximityPrompt.md
+- ProximityPromptService: en-us/reference/engine/classes/ProximityPromptService.md
+- PublishService: en-us/reference/engine/classes/PublishService.md
+- RecommendationService: en-us/reference/engine/classes/RecommendationService.md
+- ReflectionMetadata: en-us/reference/engine/classes/ReflectionMetadata.md
+- ReflectionMetadataCallbacks: en-us/reference/engine/classes/ReflectionMetadataCallbacks.md
+- ReflectionMetadataClasses: en-us/reference/engine/classes/ReflectionMetadataClasses.md
+- ReflectionMetadataEnums: en-us/reference/engine/classes/ReflectionMetadataEnums.md
+- ReflectionMetadataEvents: en-us/reference/engine/classes/ReflectionMetadataEvents.md
+- ReflectionMetadataFunctions: en-us/reference/engine/classes/ReflectionMetadataFunctions.md
+- ReflectionMetadataItem: en-us/reference/engine/classes/ReflectionMetadataItem.md
+- ReflectionMetadataProperties: en-us/reference/engine/classes/ReflectionMetadataProperties.md
+- ReflectionMetadataYieldFunctions: en-us/reference/engine/classes/ReflectionMetadataYieldFunctions.md
+- ReflectionService: en-us/reference/engine/classes/ReflectionService.md
+- RemoteCommandService: en-us/reference/engine/classes/RemoteCommandService.md
+- RemoteDebuggerServer: en-us/reference/engine/classes/RemoteDebuggerServer.md
+- RemoteFunction: en-us/reference/engine/classes/RemoteFunction.md
+- RenderSettings: en-us/reference/engine/classes/RenderSettings.md
+- ReplicatedFirst: en-us/reference/engine/classes/ReplicatedFirst.md
+- ReplicatedStorage: en-us/reference/engine/classes/ReplicatedStorage.md
+- RotationCurve: en-us/reference/engine/classes/RotationCurve.md
+- RunService: en-us/reference/engine/classes/RunService.md
+- SceneAnalysisService: en-us/reference/engine/classes/SceneAnalysisService.md
+- ScreenshotHud: en-us/reference/engine/classes/ScreenshotHud.md
+- ScriptContext: en-us/reference/engine/classes/ScriptContext.md
+- ScriptDebuggerService: en-us/reference/engine/classes/ScriptDebuggerService.md
+- ScriptDocument: en-us/reference/engine/classes/ScriptDocument.md
+- ScriptEditorService: en-us/reference/engine/classes/ScriptEditorService.md
+- ScriptProfilerService: en-us/reference/engine/classes/ScriptProfilerService.md
+- ScriptService: en-us/reference/engine/classes/ScriptService.md
+- Selection: en-us/reference/engine/classes/Selection.md
+- SelectionHighlightManager: en-us/reference/engine/classes/SelectionHighlightManager.md
+- SensorBase: en-us/reference/engine/classes/SensorBase.md
+- SerializationService: en-us/reference/engine/classes/SerializationService.md
+- ServerScriptService: en-us/reference/engine/classes/ServerScriptService.md
+- ServerStorage: en-us/reference/engine/classes/ServerStorage.md
+- ServiceProvider: en-us/reference/engine/classes/ServiceProvider.md
+- SharedTableRegistry: en-us/reference/engine/classes/SharedTableRegistry.md
+- Sky: en-us/reference/engine/classes/Sky.md
+- Smoke: en-us/reference/engine/classes/Smoke.md
+- SocialService: en-us/reference/engine/classes/SocialService.md
+- Sound: en-us/reference/engine/classes/Sound.md
+- SoundEffect: en-us/reference/engine/classes/SoundEffect.md
+- SoundGroup: en-us/reference/engine/classes/SoundGroup.md
+- SoundService: en-us/reference/engine/classes/SoundService.md
+- Sparkles: en-us/reference/engine/classes/Sparkles.md
+- SpawnerService: en-us/reference/engine/classes/SpawnerService.md
+- StandalonePluginScripts: en-us/reference/engine/classes/StandalonePluginScripts.md
+- StarterGear: en-us/reference/engine/classes/StarterGear.md
+- StarterPack: en-us/reference/engine/classes/StarterPack.md
+- StarterPlayer: en-us/reference/engine/classes/StarterPlayer.md
+- StarterPlayerScripts: en-us/reference/engine/classes/StarterPlayerScripts.md
+- Stats: en-us/reference/engine/classes/Stats.md
+- StatsItem: en-us/reference/engine/classes/StatsItem.md
+- StopWatchReporter: en-us/reference/engine/classes/StopWatchReporter.md
+- Studio: en-us/reference/engine/classes/Studio.md
+- StudioCaptureService: en-us/reference/engine/classes/StudioCaptureService.md
+- StudioDeviceSimulatorService: en-us/reference/engine/classes/StudioDeviceSimulatorService.md
+- StudioScreenshotCapture: en-us/reference/engine/classes/StudioScreenshotCapture.md
+- StudioService: en-us/reference/engine/classes/StudioService.md
+- StudioTestService: en-us/reference/engine/classes/StudioTestService.md
+- StudioTheme: en-us/reference/engine/classes/StudioTheme.md
+- StyleBase: en-us/reference/engine/classes/StyleBase.md
+- StyleDerive: en-us/reference/engine/classes/StyleDerive.md
+- StyleLink: en-us/reference/engine/classes/StyleLink.md
+- StyleQuery: en-us/reference/engine/classes/StyleQuery.md
+- SurfaceAppearance: en-us/reference/engine/classes/SurfaceAppearance.md
+- TaskScheduler: en-us/reference/engine/classes/TaskScheduler.md
+- Team: en-us/reference/engine/classes/Team.md
+- Teams: en-us/reference/engine/classes/Teams.md
+- TeleportAsyncResult: en-us/reference/engine/classes/TeleportAsyncResult.md
+- TeleportOptions: en-us/reference/engine/classes/TeleportOptions.md
+- TeleportService: en-us/reference/engine/classes/TeleportService.md
+- TerrainDetail: en-us/reference/engine/classes/TerrainDetail.md
+- TerrainRegion: en-us/reference/engine/classes/TerrainRegion.md
+- TestService: en-us/reference/engine/classes/TestService.md
+- TextBoxService: en-us/reference/engine/classes/TextBoxService.md
+- TextChannel: en-us/reference/engine/classes/TextChannel.md
+- TextChatCommand: en-us/reference/engine/classes/TextChatCommand.md
+- TextChatConfigurations: en-us/reference/engine/classes/TextChatConfigurations.md
+- TextChatMessage: en-us/reference/engine/classes/TextChatMessage.md
+- TextChatMessageProperties: en-us/reference/engine/classes/TextChatMessageProperties.md
+- TextChatService: en-us/reference/engine/classes/TextChatService.md
+- TextFilterResult: en-us/reference/engine/classes/TextFilterResult.md
+- TextFilterTranslatedResult: en-us/reference/engine/classes/TextFilterTranslatedResult.md
+- TextGenerator: en-us/reference/engine/classes/TextGenerator.md
+- TextService: en-us/reference/engine/classes/TextService.md
+- TextSource: en-us/reference/engine/classes/TextSource.md
+- TimerService: en-us/reference/engine/classes/TimerService.md
+- TouchInputService: en-us/reference/engine/classes/TouchInputService.md
+- TouchTransmitter: en-us/reference/engine/classes/TouchTransmitter.md
+- Trail: en-us/reference/engine/classes/Trail.md
+- Translator: en-us/reference/engine/classes/Translator.md
+- TweenBase: en-us/reference/engine/classes/TweenBase.md
+- TweenService: en-us/reference/engine/classes/TweenService.md
+- UIBase: en-us/reference/engine/classes/UIBase.md
+- UniqueIdLookupService: en-us/reference/engine/classes/UniqueIdLookupService.md
+- UserGameSettings: en-us/reference/engine/classes/UserGameSettings.md
+- UserInputService: en-us/reference/engine/classes/UserInputService.md
+- UserService: en-us/reference/engine/classes/UserService.md
+- VRService: en-us/reference/engine/classes/VRService.md
+- ValueBase: en-us/reference/engine/classes/ValueBase.md
+- ValueCurve: en-us/reference/engine/classes/ValueCurve.md
+- Vector3Curve: en-us/reference/engine/classes/Vector3Curve.md
+- VideoCaptureService: en-us/reference/engine/classes/VideoCaptureService.md
+- VideoPlayer: en-us/reference/engine/classes/VideoPlayer.md
+- VideoService: en-us/reference/engine/classes/VideoService.md
+- VirtualInputManager: en-us/reference/engine/classes/VirtualInputManager.md
+- VirtualUser: en-us/reference/engine/classes/VirtualUser.md
+- VisibilityCheckDispatcher: en-us/reference/engine/classes/VisibilityCheckDispatcher.md
+- Visit: en-us/reference/engine/classes/Visit.md
+- VoiceChatService: en-us/reference/engine/classes/VoiceChatService.md
+- WeldConstraint: en-us/reference/engine/classes/WeldConstraint.md
+- Wire: en-us/reference/engine/classes/Wire.md
+- WrapTextureTransfer: en-us/reference/engine/classes/WrapTextureTransfer.md
+
+## Accoutrement
+- Accessory: en-us/reference/engine/classes/Accessory.md
+- Hat: en-us/reference/engine/classes/Hat.md
+
+## AnimationClip
+- CurveAnimation: en-us/reference/engine/classes/CurveAnimation.md
+- KeyframeSequence: en-us/reference/engine/classes/KeyframeSequence.md
+
+## Attachment
+- Bone: en-us/reference/engine/classes/Bone.md
+
+## BaseCoreGuiConfiguration
+- CapturesViewConfiguration: en-us/reference/engine/classes/CapturesViewConfiguration.md
+- PlayerListConfiguration: en-us/reference/engine/classes/PlayerListConfiguration.md
+- SelfViewConfiguration: en-us/reference/engine/classes/SelfViewConfiguration.md
+
+## BasePlayerGui
+- CoreGui: en-us/reference/engine/classes/CoreGui.md
+- PlayerGui: en-us/reference/engine/classes/PlayerGui.md
+- StarterGui: en-us/reference/engine/classes/StarterGui.md
+
+## BaseRemoteEvent
+- RemoteEvent: en-us/reference/engine/classes/RemoteEvent.md
+- UnreliableRemoteEvent: en-us/reference/engine/classes/UnreliableRemoteEvent.md
+
+## BaseWrap
+- WrapDeformer: en-us/reference/engine/classes/WrapDeformer.md
+- WrapLayer: en-us/reference/engine/classes/WrapLayer.md
+- WrapTarget: en-us/reference/engine/classes/WrapTarget.md
+
+## BodyMover
+- BodyAngularVelocity: en-us/reference/engine/classes/BodyAngularVelocity.md
+- BodyForce: en-us/reference/engine/classes/BodyForce.md
+- BodyGyro: en-us/reference/engine/classes/BodyGyro.md
+- BodyPosition: en-us/reference/engine/classes/BodyPosition.md
+- BodyThrust: en-us/reference/engine/classes/BodyThrust.md
+- BodyVelocity: en-us/reference/engine/classes/BodyVelocity.md
+- RocketPropulsion: en-us/reference/engine/classes/RocketPropulsion.md
+
+## CacheableContentProvider
+- HSRDataContentProvider: en-us/reference/engine/classes/HSRDataContentProvider.md
+- MeshContentProvider: en-us/reference/engine/classes/MeshContentProvider.md
+- SlimContentProvider: en-us/reference/engine/classes/SlimContentProvider.md
+- SolidModelContentProvider: en-us/reference/engine/classes/SolidModelContentProvider.md
+
+## CharacterAppearance
+- BodyColors: en-us/reference/engine/classes/BodyColors.md
+- CharacterMesh: en-us/reference/engine/classes/CharacterMesh.md
+- Clothing: en-us/reference/engine/classes/Clothing.md
+- ShirtGraphic: en-us/reference/engine/classes/ShirtGraphic.md
+- Skin: en-us/reference/engine/classes/Skin.md
+
+## Clothing
+- Pants: en-us/reference/engine/classes/Pants.md
+- Shirt: en-us/reference/engine/classes/Shirt.md
+
+## ClickDetector
+- DragDetector: en-us/reference/engine/classes/DragDetector.md
+
+## Constraint
+- AlignOrientation: en-us/reference/engine/classes/AlignOrientation.md
+- AlignPosition: en-us/reference/engine/classes/AlignPosition.md
+- AngularVelocity: en-us/reference/engine/classes/AngularVelocity.md
+- AnimationConstraint: en-us/reference/engine/classes/AnimationConstraint.md
+- BallSocketConstraint: en-us/reference/engine/classes/BallSocketConstraint.md
+- HingeConstraint: en-us/reference/engine/classes/HingeConstraint.md
+- LineForce: en-us/reference/engine/classes/LineForce.md
+- LinearVelocity: en-us/reference/engine/classes/LinearVelocity.md
+- PlaneConstraint: en-us/reference/engine/classes/PlaneConstraint.md
+- RigidConstraint: en-us/reference/engine/classes/RigidConstraint.md
+- RodConstraint: en-us/reference/engine/classes/RodConstraint.md
+- RopeConstraint: en-us/reference/engine/classes/RopeConstraint.md
+- SlidingBallConstraint: en-us/reference/engine/classes/SlidingBallConstraint.md
+- SpringConstraint: en-us/reference/engine/classes/SpringConstraint.md
+- Torque: en-us/reference/engine/classes/Torque.md
+- TorsionSpringConstraint: en-us/reference/engine/classes/TorsionSpringConstraint.md
+- UniversalConstraint: en-us/reference/engine/classes/UniversalConstraint.md
+- VectorForce: en-us/reference/engine/classes/VectorForce.md
+
+## PlaneConstraint
+- Plane: en-us/reference/engine/classes/Plane.md
+
+## SlidingBallConstraint
+- CylindricalConstraint: en-us/reference/engine/classes/CylindricalConstraint.md
+- PrismaticConstraint: en-us/reference/engine/classes/PrismaticConstraint.md
+
+## Controller
+- HumanoidController: en-us/reference/engine/classes/HumanoidController.md
+- SkateboardController: en-us/reference/engine/classes/SkateboardController.md
+- VehicleController: en-us/reference/engine/classes/VehicleController.md
+
+## ControllerBase
+- AirController: en-us/reference/engine/classes/AirController.md
+- ClimbController: en-us/reference/engine/classes/ClimbController.md
+- GroundController: en-us/reference/engine/classes/GroundController.md
+- SwimController: en-us/reference/engine/classes/SwimController.md
+
+## DataModelMesh
+- BevelMesh: en-us/reference/engine/classes/BevelMesh.md
+- FileMesh: en-us/reference/engine/classes/FileMesh.md
+
+## BevelMesh
+- BlockMesh: en-us/reference/engine/classes/BlockMesh.md
+- CylinderMesh: en-us/reference/engine/classes/CylinderMesh.md
+
+## FileMesh
+- SpecialMesh: en-us/reference/engine/classes/SpecialMesh.md
+
+## FaceInstance
+- Decal: en-us/reference/engine/classes/Decal.md
+
+## Decal
+- Texture: en-us/reference/engine/classes/Texture.md
+
+## Feature
+- Hole: en-us/reference/engine/classes/Hole.md
+- MotorFeature: en-us/reference/engine/classes/MotorFeature.md
+
+## Folder
+- GeneratedFolder: en-us/reference/engine/classes/GeneratedFolder.md
+
+## GlobalDataStore
+- DataStore: en-us/reference/engine/classes/DataStore.md
+- OrderedDataStore: en-us/reference/engine/classes/OrderedDataStore.md
+
+## GuiBase
+- GuiBase2d: en-us/reference/engine/classes/GuiBase2d.md
+- GuiBase3d: en-us/reference/engine/classes/GuiBase3d.md
+- Path2D: en-us/reference/engine/classes/Path2D.md
+
+## GuiBase2d
+- GuiObject: en-us/reference/engine/classes/GuiObject.md
+- LayerCollector: en-us/reference/engine/classes/LayerCollector.md
+
+## GuiObject
+- CanvasGroup: en-us/reference/engine/classes/CanvasGroup.md
+- Frame: en-us/reference/engine/classes/Frame.md
+- GuiButton: en-us/reference/engine/classes/GuiButton.md
+- GuiLabel: en-us/reference/engine/classes/GuiLabel.md
+- InputActionLabel: en-us/reference/engine/classes/InputActionLabel.md
+- ScrollingFrame: en-us/reference/engine/classes/ScrollingFrame.md
+- TextBox: en-us/reference/engine/classes/TextBox.md
+- TextChannelWindow: en-us/reference/engine/classes/TextChannelWindow.md
+- VideoDisplay: en-us/reference/engine/classes/VideoDisplay.md
+- VideoFrame: en-us/reference/engine/classes/VideoFrame.md
+- ViewportFrame: en-us/reference/engine/classes/ViewportFrame.md
+
+## GuiButton
+- ImageButton: en-us/reference/engine/classes/ImageButton.md
+- TextButton: en-us/reference/engine/classes/TextButton.md
+
+## GuiLabel
+- ImageLabel: en-us/reference/engine/classes/ImageLabel.md
+- TextLabel: en-us/reference/engine/classes/TextLabel.md
+
+## LayerCollector
+- BillboardGui: en-us/reference/engine/classes/BillboardGui.md
+- PluginGui: en-us/reference/engine/classes/PluginGui.md
+- ScreenGui: en-us/reference/engine/classes/ScreenGui.md
+- SurfaceGuiBase: en-us/reference/engine/classes/SurfaceGuiBase.md
+
+## PluginGui
+- DockWidgetPluginGui: en-us/reference/engine/classes/DockWidgetPluginGui.md
+
+## ScreenGui
+- GuiMain: en-us/reference/engine/classes/GuiMain.md
+
+## SurfaceGuiBase
+- AdGui: en-us/reference/engine/classes/AdGui.md
+- SurfaceGui: en-us/reference/engine/classes/SurfaceGui.md
+
+## GuiBase3d
+- FloorWire: en-us/reference/engine/classes/FloorWire.md
+- InstanceAdornment: en-us/reference/engine/classes/InstanceAdornment.md
+- PVAdornment: en-us/reference/engine/classes/PVAdornment.md
+- PartAdornment: en-us/reference/engine/classes/PartAdornment.md
+- SelectionLasso: en-us/reference/engine/classes/SelectionLasso.md
+
+## InstanceAdornment
+- SelectionBox: en-us/reference/engine/classes/SelectionBox.md
+
+## PVAdornment
+- HandleAdornment: en-us/reference/engine/classes/HandleAdornment.md
+- SelectionSphere: en-us/reference/engine/classes/SelectionSphere.md
+
+## HandleAdornment
+- BoxHandleAdornment: en-us/reference/engine/classes/BoxHandleAdornment.md
+- ConeHandleAdornment: en-us/reference/engine/classes/ConeHandleAdornment.md
+- CylinderHandleAdornment: en-us/reference/engine/classes/CylinderHandleAdornment.md
+- ImageHandleAdornment: en-us/reference/engine/classes/ImageHandleAdornment.md
+- LineHandleAdornment: en-us/reference/engine/classes/LineHandleAdornment.md
+- PyramidHandleAdornment: en-us/reference/engine/classes/PyramidHandleAdornment.md
+- SphereHandleAdornment: en-us/reference/engine/classes/SphereHandleAdornment.md
+- WireframeHandleAdornment: en-us/reference/engine/classes/WireframeHandleAdornment.md
+
+## PartAdornment
+- HandlesBase: en-us/reference/engine/classes/HandlesBase.md
+- SurfaceSelection: en-us/reference/engine/classes/SurfaceSelection.md
+
+## HandlesBase
+- ArcHandles: en-us/reference/engine/classes/ArcHandles.md
+- Handles: en-us/reference/engine/classes/Handles.md
+
+## SelectionLasso
+- SelectionPartLasso: en-us/reference/engine/classes/SelectionPartLasso.md
+- SelectionPointLasso: en-us/reference/engine/classes/SelectionPointLasso.md
+
+## JointInstance
+- DynamicRotate: en-us/reference/engine/classes/DynamicRotate.md
+- Glue: en-us/reference/engine/classes/Glue.md
+- ManualSurfaceJointInstance: en-us/reference/engine/classes/ManualSurfaceJointInstance.md
+- Motor: en-us/reference/engine/classes/Motor.md
+- Rotate: en-us/reference/engine/classes/Rotate.md
+- Snap: en-us/reference/engine/classes/Snap.md
+- VelocityMotor: en-us/reference/engine/classes/VelocityMotor.md
+- Weld: en-us/reference/engine/classes/Weld.md
+
+## DynamicRotate
+- RotateP: en-us/reference/engine/classes/RotateP.md
+- RotateV: en-us/reference/engine/classes/RotateV.md
+
+## ManualSurfaceJointInstance
+- ManualGlue: en-us/reference/engine/classes/ManualGlue.md
+- ManualWeld: en-us/reference/engine/classes/ManualWeld.md
+
+## Motor
+- Motor6D: en-us/reference/engine/classes/Motor6D.md
+
+## Light
+- PointLight: en-us/reference/engine/classes/PointLight.md
+- SpotLight: en-us/reference/engine/classes/SpotLight.md
+- SurfaceLight: en-us/reference/engine/classes/SurfaceLight.md
+
+## LuaSourceContainer
+- BaseScript: en-us/reference/engine/classes/BaseScript.md
+- ModuleScript: en-us/reference/engine/classes/ModuleScript.md
+
+## BaseScript
+- Script: en-us/reference/engine/classes/Script.md
+
+## Script
+- LocalScript: en-us/reference/engine/classes/LocalScript.md
+- Create a coin collection mechanic: en-us/tutorials/curriculums/core/scripting/script-game-behavior.md
+- Record and display player data: en-us/tutorials/curriculums/core/scripting/record-and-display-player-data.md
+- Create player hazards: en-us/tutorials/curriculums/core/scripting/create-player-hazards.md
+- Script an upgrade button: en-us/tutorials/curriculums/core/scripting/script-an-upgrade-button.md
+
+## Message
+- Hint: en-us/reference/engine/classes/Hint.md
+
+## Mouse
+- PlayerMouse: en-us/reference/engine/classes/PlayerMouse.md
+- PluginMouse: en-us/reference/engine/classes/PluginMouse.md
+
+## NetworkPeer
+- NetworkClient: en-us/reference/engine/classes/NetworkClient.md
+- NetworkServer: en-us/reference/engine/classes/NetworkServer.md
+
+## NetworkReplicator
+- ClientReplicator: en-us/reference/engine/classes/ClientReplicator.md
+- ServerReplicator: en-us/reference/engine/classes/ServerReplicator.md
+
+## PVInstance
+- BasePart: en-us/reference/engine/classes/BasePart.md
+- Camera: en-us/reference/engine/classes/Camera.md
+- Model: en-us/reference/engine/classes/Model.md
+
+## BasePart
+- CornerWedgePart: en-us/reference/engine/classes/CornerWedgePart.md
+- FormFactorPart: en-us/reference/engine/classes/FormFactorPart.md
+- Terrain: en-us/reference/engine/classes/Terrain.md
+- TriangleMeshPart: en-us/reference/engine/classes/TriangleMeshPart.md
+- TrussPart: en-us/reference/engine/classes/TrussPart.md
+- VehicleSeat: en-us/reference/engine/classes/VehicleSeat.md
+
+## FormFactorPart
+- Part: en-us/reference/engine/classes/Part.md
+- WedgePart: en-us/reference/engine/classes/WedgePart.md
+
+## Part
+- FlagStand: en-us/reference/engine/classes/FlagStand.md
+- Platform: en-us/reference/engine/classes/Platform.md
+- Seat: en-us/reference/engine/classes/Seat.md
+- SkateboardPlatform: en-us/reference/engine/classes/SkateboardPlatform.md
+- SpawnLocation: en-us/reference/engine/classes/SpawnLocation.md
+
+## TriangleMeshPart
+- MeshPart: en-us/reference/engine/classes/MeshPart.md
+- PartOperation: en-us/reference/engine/classes/PartOperation.md
+
+## PartOperation
+- IntersectOperation: en-us/reference/engine/classes/IntersectOperation.md
+- NegateOperation: en-us/reference/engine/classes/NegateOperation.md
+- UnionOperation: en-us/reference/engine/classes/UnionOperation.md
+
+## Model
+- Actor: en-us/reference/engine/classes/Actor.md
+- BackpackItem: en-us/reference/engine/classes/BackpackItem.md
+- ProceduralModel: en-us/reference/engine/classes/ProceduralModel.md
+- Status: en-us/reference/engine/classes/Status.md
+- WorldRoot: en-us/reference/engine/classes/WorldRoot.md
+- Box modeling: en-us/art/accessories/creating-rigid/modeling-setup.md
+
+## BackpackItem
+- HopperBin: en-us/reference/engine/classes/HopperBin.md
+- Tool: en-us/reference/engine/classes/Tool.md
+
+## Tool
+- Flag: en-us/reference/engine/classes/Flag.md
+
+## WorldRoot
+- Workspace: en-us/reference/engine/classes/Workspace.md
+- WorldModel: en-us/reference/engine/classes/WorldModel.md
+
+## Pages
+- AudioPages: en-us/reference/engine/classes/AudioPages.md
+- BanHistoryPages: en-us/reference/engine/classes/BanHistoryPages.md
+- CapturesPages: en-us/reference/engine/classes/CapturesPages.md
+- CatalogPages: en-us/reference/engine/classes/CatalogPages.md
+- DataStoreKeyPages: en-us/reference/engine/classes/DataStoreKeyPages.md
+- DataStoreListingPages: en-us/reference/engine/classes/DataStoreListingPages.md
+- DataStorePages: en-us/reference/engine/classes/DataStorePages.md
+- DataStoreVersionPages: en-us/reference/engine/classes/DataStoreVersionPages.md
+- FriendPages: en-us/reference/engine/classes/FriendPages.md
+- InventoryPages: en-us/reference/engine/classes/InventoryPages.md
+- MemoryStoreHashMapPages: en-us/reference/engine/classes/MemoryStoreHashMapPages.md
+- OutfitPages: en-us/reference/engine/classes/OutfitPages.md
+- RecommendationPages: en-us/reference/engine/classes/RecommendationPages.md
+- StandardPages: en-us/reference/engine/classes/StandardPages.md
+
+## PoseBase
+- NumberPose: en-us/reference/engine/classes/NumberPose.md
+- Pose: en-us/reference/engine/classes/Pose.md
+
+## PostEffect
+- BloomEffect: en-us/reference/engine/classes/BloomEffect.md
+- BlurEffect: en-us/reference/engine/classes/BlurEffect.md
+- ColorCorrectionEffect: en-us/reference/engine/classes/ColorCorrectionEffect.md
+- ColorGradingEffect: en-us/reference/engine/classes/ColorGradingEffect.md
+- DepthOfFieldEffect: en-us/reference/engine/classes/DepthOfFieldEffect.md
+- SunRaysEffect: en-us/reference/engine/classes/SunRaysEffect.md
+
+## ReflectionMetadataItem
+- ReflectionMetadataClass: en-us/reference/engine/classes/ReflectionMetadataClass.md
+- ReflectionMetadataEnum: en-us/reference/engine/classes/ReflectionMetadataEnum.md
+- ReflectionMetadataEnumItem: en-us/reference/engine/classes/ReflectionMetadataEnumItem.md
+- ReflectionMetadataMember: en-us/reference/engine/classes/ReflectionMetadataMember.md
+
+## SensorBase
+- AtmosphereSensor: en-us/reference/engine/classes/AtmosphereSensor.md
+- BuoyancySensor: en-us/reference/engine/classes/BuoyancySensor.md
+- ControllerSensor: en-us/reference/engine/classes/ControllerSensor.md
+- FluidForceSensor: en-us/reference/engine/classes/FluidForceSensor.md
+
+## ControllerSensor
+- ControllerPartSensor: en-us/reference/engine/classes/ControllerPartSensor.md
+
+## ServiceProvider
+- DataModel: en-us/reference/engine/classes/DataModel.md
+- GenericSettings: en-us/reference/engine/classes/GenericSettings.md
+
+## GenericSettings
+- GlobalSettings: en-us/reference/engine/classes/GlobalSettings.md
+- UserSettings: en-us/reference/engine/classes/UserSettings.md
+
+## SoundEffect
+- ChorusSoundEffect: en-us/reference/engine/classes/ChorusSoundEffect.md
+- CompressorSoundEffect: en-us/reference/engine/classes/CompressorSoundEffect.md
+- DistortionSoundEffect: en-us/reference/engine/classes/DistortionSoundEffect.md
+- EchoSoundEffect: en-us/reference/engine/classes/EchoSoundEffect.md
+- EqualizerSoundEffect: en-us/reference/engine/classes/EqualizerSoundEffect.md
+- FlangeSoundEffect: en-us/reference/engine/classes/FlangeSoundEffect.md
+- PitchShiftSoundEffect: en-us/reference/engine/classes/PitchShiftSoundEffect.md
+- ReverbSoundEffect: en-us/reference/engine/classes/ReverbSoundEffect.md
+- TremoloSoundEffect: en-us/reference/engine/classes/TremoloSoundEffect.md
+
+## StarterPlayerScripts
+- StarterCharacterScripts: en-us/reference/engine/classes/StarterCharacterScripts.md
+
+## StatsItem
+- RunningAverageItemDouble: en-us/reference/engine/classes/RunningAverageItemDouble.md
+- RunningAverageItemInt: en-us/reference/engine/classes/RunningAverageItemInt.md
+- RunningAverageTimeIntervalItem: en-us/reference/engine/classes/RunningAverageTimeIntervalItem.md
+- TotalCountTimeIntervalItem: en-us/reference/engine/classes/TotalCountTimeIntervalItem.md
+
+## StyleBase
+- StyleRule: en-us/reference/engine/classes/StyleRule.md
+- StyleSheet: en-us/reference/engine/classes/StyleSheet.md
+
+## TextChatConfigurations
+- BubbleChatConfiguration: en-us/reference/engine/classes/BubbleChatConfiguration.md
+- ChannelTabsConfiguration: en-us/reference/engine/classes/ChannelTabsConfiguration.md
+- ChatInputBarConfiguration: en-us/reference/engine/classes/ChatInputBarConfiguration.md
+- ChatWindowConfiguration: en-us/reference/engine/classes/ChatWindowConfiguration.md
+
+## TextChatMessageProperties
+- BubbleChatMessageProperties: en-us/reference/engine/classes/BubbleChatMessageProperties.md
+- ChatWindowMessageProperties: en-us/reference/engine/classes/ChatWindowMessageProperties.md
+
+## TweenBase
+- Tween: en-us/reference/engine/classes/Tween.md
+
+## UIBase
+- UIComponent: en-us/reference/engine/classes/UIComponent.md
+
+## UIComponent
+- UIBlur: en-us/reference/engine/classes/UIBlur.md
+- UIConstraint: en-us/reference/engine/classes/UIConstraint.md
+- UICorner: en-us/reference/engine/classes/UICorner.md
+- UIDragDetector: en-us/reference/engine/classes/UIDragDetector.md
+- UIFlexItem: en-us/reference/engine/classes/UIFlexItem.md
+- UIGradient: en-us/reference/engine/classes/UIGradient.md
+- UILayout: en-us/reference/engine/classes/UILayout.md
+- UIPadding: en-us/reference/engine/classes/UIPadding.md
+- UIScale: en-us/reference/engine/classes/UIScale.md
+- UIShadow: en-us/reference/engine/classes/UIShadow.md
+- UIStroke: en-us/reference/engine/classes/UIStroke.md
+
+## UIConstraint
+- UIAspectRatioConstraint: en-us/reference/engine/classes/UIAspectRatioConstraint.md
+- UISizeConstraint: en-us/reference/engine/classes/UISizeConstraint.md
+- UITextSizeConstraint: en-us/reference/engine/classes/UITextSizeConstraint.md
+
+## UILayout
+- UIGridStyleLayout: en-us/reference/engine/classes/UIGridStyleLayout.md
+
+## UIGridStyleLayout
+- UIGridLayout: en-us/reference/engine/classes/UIGridLayout.md
+- UIListLayout: en-us/reference/engine/classes/UIListLayout.md
+- UIPageLayout: en-us/reference/engine/classes/UIPageLayout.md
+- UITableLayout: en-us/reference/engine/classes/UITableLayout.md
+
+## ValueBase
+- BinaryStringValue: en-us/reference/engine/classes/BinaryStringValue.md
+- BoolValue: en-us/reference/engine/classes/BoolValue.md
+- BrickColorValue: en-us/reference/engine/classes/BrickColorValue.md
+- CFrameValue: en-us/reference/engine/classes/CFrameValue.md
+- Color3Value: en-us/reference/engine/classes/Color3Value.md
+- DoubleConstrainedValue: en-us/reference/engine/classes/DoubleConstrainedValue.md
+- IntConstrainedValue: en-us/reference/engine/classes/IntConstrainedValue.md
+- IntValue: en-us/reference/engine/classes/IntValue.md
+- NumberValue: en-us/reference/engine/classes/NumberValue.md
+- ObjectValue: en-us/reference/engine/classes/ObjectValue.md
+- RayValue: en-us/reference/engine/classes/RayValue.md
+- StringValue: en-us/reference/engine/classes/StringValue.md
+- Vector3Value: en-us/reference/engine/classes/Vector3Value.md
+
+## Data types
+- AdReward: en-us/reference/engine/datatypes/AdReward.md
+- Axes: en-us/reference/engine/datatypes/Axes.md
+- BrickColor: en-us/reference/engine/datatypes/BrickColor.md
+- CatalogSearchParams: en-us/reference/engine/datatypes/CatalogSearchParams.md
+- CFrame: en-us/reference/engine/datatypes/CFrame.md
+- Collection: en-us/reference/engine/datatypes/Collection.md
+- Color3: en-us/reference/engine/datatypes/Color3.md
+- ColorSequence: en-us/reference/engine/datatypes/ColorSequence.md
+- ColorSequenceKeypoint: en-us/reference/engine/datatypes/ColorSequenceKeypoint.md
+- Content: en-us/reference/engine/datatypes/Content.md
+- DateTime: en-us/reference/engine/datatypes/DateTime.md
+- DockWidgetPluginGuiInfo: en-us/reference/engine/datatypes/DockWidgetPluginGuiInfo.md
+- Enum: en-us/reference/engine/datatypes/Enum.md
+- EnumItem: en-us/reference/engine/datatypes/EnumItem.md
+- Enums: en-us/reference/engine/datatypes/Enums.md
+- Faces: en-us/reference/engine/datatypes/Faces.md
+- FloatCurveKey: en-us/reference/engine/datatypes/FloatCurveKey.md
+- Font: en-us/reference/engine/datatypes/Font.md
+- Instance: en-us/reference/engine/datatypes/Instance.md
+- InstanceHandle: en-us/reference/engine/datatypes/InstanceHandle.md
+- NumberRange: en-us/reference/engine/datatypes/NumberRange.md
+- NumberSequence: en-us/reference/engine/datatypes/NumberSequence.md
+- NumberSequenceKeypoint: en-us/reference/engine/datatypes/NumberSequenceKeypoint.md
+- OverlapParams: en-us/reference/engine/datatypes/OverlapParams.md
+- Path2DControlPoint: en-us/reference/engine/datatypes/Path2DControlPoint.md
+- PathWaypoint: en-us/reference/engine/datatypes/PathWaypoint.md
+- PhysicalProperties: en-us/reference/engine/datatypes/PhysicalProperties.md
+- Random: en-us/reference/engine/datatypes/Random.md
+- Ray: en-us/reference/engine/datatypes/Ray.md
+- RaycastParams: en-us/reference/engine/datatypes/RaycastParams.md
+- RaycastResult: en-us/reference/engine/datatypes/RaycastResult.md
+- RBXScriptConnection: en-us/reference/engine/datatypes/RBXScriptConnection.md
+- RBXScriptSignal: en-us/reference/engine/datatypes/RBXScriptSignal.md
+- Rect: en-us/reference/engine/datatypes/Rect.md
+- Region3: en-us/reference/engine/datatypes/Region3.md
+- Region3int16: en-us/reference/engine/datatypes/Region3int16.md
+- RotationCurveKey: en-us/reference/engine/datatypes/RotationCurveKey.md
+- Secret: en-us/reference/engine/datatypes/Secret.md
+- SecurityCapabilities: en-us/reference/engine/datatypes/SecurityCapabilities.md
+- SharedTable: en-us/reference/engine/datatypes/SharedTable.md
+- TweenInfo: en-us/reference/engine/datatypes/TweenInfo.md
+- UDim: en-us/reference/engine/datatypes/UDim.md
+- UDim2: en-us/reference/engine/datatypes/UDim2.md
+- User: en-us/reference/engine/datatypes/User.md
+- ValueCurveKey: en-us/reference/engine/datatypes/ValueCurveKey.md
+- Vector2: en-us/reference/engine/datatypes/Vector2.md
+- Vector2int16: en-us/reference/engine/datatypes/Vector2int16.md
+- Vector3: en-us/reference/engine/datatypes/Vector3.md
+- Vector3int16: en-us/reference/engine/datatypes/Vector3int16.md
+
+## Enums
+- AccessModifierType: en-us/reference/engine/enums/AccessModifierType.md
+- AccessoryType: en-us/reference/engine/enums/AccessoryType.md
+- ActionOnStopSync: en-us/reference/engine/enums/ActionOnStopSync.md
+- ActionType: en-us/reference/engine/enums/ActionType.md
+- ActivePayerStatus: en-us/reference/engine/enums/ActivePayerStatus.md
+- ActuatorRelativeTo: en-us/reference/engine/enums/ActuatorRelativeTo.md
+- ActuatorType: en-us/reference/engine/enums/ActuatorType.md
+- AdAvailabilityResult: en-us/reference/engine/enums/AdAvailabilityResult.md
+- AdFormat: en-us/reference/engine/enums/AdFormat.md
+- AdornCullingMode: en-us/reference/engine/enums/AdornCullingMode.md
+- AdornShading: en-us/reference/engine/enums/AdornShading.md
+- AdShape: en-us/reference/engine/enums/AdShape.md
+- AdTeleportMethod: en-us/reference/engine/enums/AdTeleportMethod.md
+- AdUIEventType: en-us/reference/engine/enums/AdUIEventType.md
+- AdUIType: en-us/reference/engine/enums/AdUIType.md
+- AdUnitStatus: en-us/reference/engine/enums/AdUnitStatus.md
+- AgeCheckStatus: en-us/reference/engine/enums/AgeCheckStatus.md
+- AlignType: en-us/reference/engine/enums/AlignType.md
+- AlphaMode: en-us/reference/engine/enums/AlphaMode.md
+- AnalyticsCustomFieldKeys: en-us/reference/engine/enums/AnalyticsCustomFieldKeys.md
+- AnalyticsEconomyAction: en-us/reference/engine/enums/AnalyticsEconomyAction.md
+- AnalyticsEconomyFlowType: en-us/reference/engine/enums/AnalyticsEconomyFlowType.md
+- AnalyticsEconomyTransactionType: en-us/reference/engine/enums/AnalyticsEconomyTransactionType.md
+- AnalyticsLogLevel: en-us/reference/engine/enums/AnalyticsLogLevel.md
+- AnalyticsProgressionStatus: en-us/reference/engine/enums/AnalyticsProgressionStatus.md
+- AnalyticsProgressionType: en-us/reference/engine/enums/AnalyticsProgressionType.md
+- AnimationClipFromVideoStatus: en-us/reference/engine/enums/AnimationClipFromVideoStatus.md
+- AnimationNodeBlendMode: en-us/reference/engine/enums/AnimationNodeBlendMode.md
+- AnimationNodeType: en-us/reference/engine/enums/AnimationNodeType.md
+- AnimationPriority: en-us/reference/engine/enums/AnimationPriority.md
+- AnimationValueNodeType: en-us/reference/engine/enums/AnimationValueNodeType.md
+- AnimatorRetargetingMode: en-us/reference/engine/enums/AnimatorRetargetingMode.md
+- AntiAliasing: en-us/reference/engine/enums/AntiAliasing.md
+- AppLifecycleManagerState: en-us/reference/engine/enums/AppLifecycleManagerState.md
+- ApplyShadowMode: en-us/reference/engine/enums/ApplyShadowMode.md
+- ApplyStrokeMode: en-us/reference/engine/enums/ApplyStrokeMode.md
+- AppUpdateStatus: en-us/reference/engine/enums/AppUpdateStatus.md
+- AspectType: en-us/reference/engine/enums/AspectType.md
+- AssetCreatorType: en-us/reference/engine/enums/AssetCreatorType.md
+- AssetFetchStatus: en-us/reference/engine/enums/AssetFetchStatus.md
+- AssetType: en-us/reference/engine/enums/AssetType.md
+- AssetTypeVerification: en-us/reference/engine/enums/AssetTypeVerification.md
+- AudioApiRollout: en-us/reference/engine/enums/AudioApiRollout.md
+- AudioChannelLayout: en-us/reference/engine/enums/AudioChannelLayout.md
+- AudioFilterType: en-us/reference/engine/enums/AudioFilterType.md
+- AudioSampleFormat: en-us/reference/engine/enums/AudioSampleFormat.md
+- AudioSimulationFidelity: en-us/reference/engine/enums/AudioSimulationFidelity.md
+- AudioSortType: en-us/reference/engine/enums/AudioSortType.md
+- AudioSubType: en-us/reference/engine/enums/AudioSubType.md
+- AudioWindowSize: en-us/reference/engine/enums/AudioWindowSize.md
+- AuthorityMode: en-us/reference/engine/enums/AuthorityMode.md
+- AutoIndentRule: en-us/reference/engine/enums/AutoIndentRule.md
+- AutomaticSize: en-us/reference/engine/enums/AutomaticSize.md
+- AvatarAssetType: en-us/reference/engine/enums/AvatarAssetType.md
+- AvatarChatServiceFeature: en-us/reference/engine/enums/AvatarChatServiceFeature.md
+- AvatarContextMenuOption: en-us/reference/engine/enums/AvatarContextMenuOption.md
+- AvatarItemType: en-us/reference/engine/enums/AvatarItemType.md
+- AvatarPromptResult: en-us/reference/engine/enums/AvatarPromptResult.md
+- AvatarSettingsAccessoryLimitMethod: en-us/reference/engine/enums/AvatarSettingsAccessoryLimitMethod.md
+- AvatarSettingsAccessoryMode: en-us/reference/engine/enums/AvatarSettingsAccessoryMode.md
+- AvatarSettingsAnimationPacksMode: en-us/reference/engine/enums/AvatarSettingsAnimationPacksMode.md
+- AvatarSettingsBuildMode: en-us/reference/engine/enums/AvatarSettingsBuildMode.md
+- AvatarSettingsClothingMode: en-us/reference/engine/enums/AvatarSettingsClothingMode.md
+- AvatarSettingsCollisionMode: en-us/reference/engine/enums/AvatarSettingsCollisionMode.md
+- AvatarSettingsScaleMode: en-us/reference/engine/enums/AvatarSettingsScaleMode.md
+- AvatarSettingsTouchAndQueryDetectionMode: en-us/reference/engine/enums/AvatarSettingsTouchAndQueryDetectionMode.md
+- AvatarUnificationMode: en-us/reference/engine/enums/AvatarUnificationMode.md
+- Axis: en-us/reference/engine/enums/Axis.md
+- BenefitType: en-us/reference/engine/enums/BenefitType.md
+- BinType: en-us/reference/engine/enums/BinType.md
+- BodyPart: en-us/reference/engine/enums/BodyPart.md
+- BodyPartR15: en-us/reference/engine/enums/BodyPartR15.md
+- BorderMode: en-us/reference/engine/enums/BorderMode.md
+- BorderStrokePosition: en-us/reference/engine/enums/BorderStrokePosition.md
+- BreakpointRemoveReason: en-us/reference/engine/enums/BreakpointRemoveReason.md
+- BreakReason: en-us/reference/engine/enums/BreakReason.md
+- BulkMoveMode: en-us/reference/engine/enums/BulkMoveMode.md
+- BundleType: en-us/reference/engine/enums/BundleType.md
+- Button: en-us/reference/engine/enums/Button.md
+- ButtonStyle: en-us/reference/engine/enums/ButtonStyle.md
+- CageType: en-us/reference/engine/enums/CageType.md
+- CameraMode: en-us/reference/engine/enums/CameraMode.md
+- CameraNavigationModel: en-us/reference/engine/enums/CameraNavigationModel.md
+- CameraPanMode: en-us/reference/engine/enums/CameraPanMode.md
+- CameraSpeedAdjustBinding: en-us/reference/engine/enums/CameraSpeedAdjustBinding.md
+- CameraType: en-us/reference/engine/enums/CameraType.md
+- CaptureGalleryPermission: en-us/reference/engine/enums/CaptureGalleryPermission.md
+- CaptureType: en-us/reference/engine/enums/CaptureType.md
+- CatalogCategoryFilter: en-us/reference/engine/enums/CatalogCategoryFilter.md
+- CatalogSortAggregation: en-us/reference/engine/enums/CatalogSortAggregation.md
+- CatalogSortType: en-us/reference/engine/enums/CatalogSortType.md
+- CellBlock: en-us/reference/engine/enums/CellBlock.md
+- CellMaterial: en-us/reference/engine/enums/CellMaterial.md
+- CellOrientation: en-us/reference/engine/enums/CellOrientation.md
+- CharacterControlMode: en-us/reference/engine/enums/CharacterControlMode.md
+- ChatCallbackType: en-us/reference/engine/enums/ChatCallbackType.md
+- ChatColor: en-us/reference/engine/enums/ChatColor.md
+- ChatMode: en-us/reference/engine/enums/ChatMode.md
+- ChatPrivacyMode: en-us/reference/engine/enums/ChatPrivacyMode.md
+- ChatRestrictionStatus: en-us/reference/engine/enums/ChatRestrictionStatus.md
+- ChatStyle: en-us/reference/engine/enums/ChatStyle.md
+- ChatVersion: en-us/reference/engine/enums/ChatVersion.md
+- ClientAnimatorThrottlingMode: en-us/reference/engine/enums/ClientAnimatorThrottlingMode.md
+- CloseReason: en-us/reference/engine/enums/CloseReason.md
+- CollaboratorStatus: en-us/reference/engine/enums/CollaboratorStatus.md
+- CollisionFidelity: en-us/reference/engine/enums/CollisionFidelity.md
+- CommandPermission: en-us/reference/engine/enums/CommandPermission.md
+- CompletionAcceptanceBehavior: en-us/reference/engine/enums/CompletionAcceptanceBehavior.md
+- CompletionItemKind: en-us/reference/engine/enums/CompletionItemKind.md
+- CompletionItemTag: en-us/reference/engine/enums/CompletionItemTag.md
+- CompositeValueCurveType: en-us/reference/engine/enums/CompositeValueCurveType.md
+- CompressionAlgorithm: en-us/reference/engine/enums/CompressionAlgorithm.md
+- ComputerCameraMovementMode: en-us/reference/engine/enums/ComputerCameraMovementMode.md
+- ComputerMovementMode: en-us/reference/engine/enums/ComputerMovementMode.md
+- ConfigSnapshotErrorState: en-us/reference/engine/enums/ConfigSnapshotErrorState.md
+- ConnectionState: en-us/reference/engine/enums/ConnectionState.md
+- ContentSourceType: en-us/reference/engine/enums/ContentSourceType.md
+- ContextActionPriority: en-us/reference/engine/enums/ContextActionPriority.md
+- ContextActionResult: en-us/reference/engine/enums/ContextActionResult.md
+- ControlMode: en-us/reference/engine/enums/ControlMode.md
+- CoreGuiType: en-us/reference/engine/enums/CoreGuiType.md
+- CreateAssetResult: en-us/reference/engine/enums/CreateAssetResult.md
+- CreateContentResult: en-us/reference/engine/enums/CreateContentResult.md
+- CreateOutfitFailure: en-us/reference/engine/enums/CreateOutfitFailure.md
+- CreatorType: en-us/reference/engine/enums/CreatorType.md
+- CreatorTypeFilter: en-us/reference/engine/enums/CreatorTypeFilter.md
+- CurrencyType: en-us/reference/engine/enums/CurrencyType.md
+- CustomCameraMode: en-us/reference/engine/enums/CustomCameraMode.md
+- DataStoreRequestType: en-us/reference/engine/enums/DataStoreRequestType.md
+- DebugBreakModeType: en-us/reference/engine/enums/DebugBreakModeType.md
+- DebuggerEndReason: en-us/reference/engine/enums/DebuggerEndReason.md
+- DebuggerExceptionBreakMode: en-us/reference/engine/enums/DebuggerExceptionBreakMode.md
+- DebuggerFrameType: en-us/reference/engine/enums/DebuggerFrameType.md
+- DebuggerPauseReason: en-us/reference/engine/enums/DebuggerPauseReason.md
+- DebuggerResumeType: en-us/reference/engine/enums/DebuggerResumeType.md
+- DebuggerStatus: en-us/reference/engine/enums/DebuggerStatus.md
+- DefaultScriptSyncFileType: en-us/reference/engine/enums/DefaultScriptSyncFileType.md
+- DevCameraOcclusionMode: en-us/reference/engine/enums/DevCameraOcclusionMode.md
+- DevComputerCameraMovementMode: en-us/reference/engine/enums/DevComputerCameraMovementMode.md
+- DevComputerMovementMode: en-us/reference/engine/enums/DevComputerMovementMode.md
+- DeveloperMemoryTag: en-us/reference/engine/enums/DeveloperMemoryTag.md
+- DeviceForm: en-us/reference/engine/enums/DeviceForm.md
+- DeviceLevel: en-us/reference/engine/enums/DeviceLevel.md
+- DeviceSimulatorScalingMode: en-us/reference/engine/enums/DeviceSimulatorScalingMode.md
+- DeviceType: en-us/reference/engine/enums/DeviceType.md
+- DevTouchCameraMovementMode: en-us/reference/engine/enums/DevTouchCameraMovementMode.md
+- DevTouchMovementMode: en-us/reference/engine/enums/DevTouchMovementMode.md
+- DialogBehaviorType: en-us/reference/engine/enums/DialogBehaviorType.md
+- DialogPurpose: en-us/reference/engine/enums/DialogPurpose.md
+- DialogTone: en-us/reference/engine/enums/DialogTone.md
+- DigitsRigDescriptionSide: en-us/reference/engine/enums/DigitsRigDescriptionSide.md
+- DisplaySize: en-us/reference/engine/enums/DisplaySize.md
+- DistanceAttenuationMode: en-us/reference/engine/enums/DistanceAttenuationMode.md
+- DomainType: en-us/reference/engine/enums/DomainType.md
+- DominantAxis: en-us/reference/engine/enums/DominantAxis.md
+- DraftStatusCode: en-us/reference/engine/enums/DraftStatusCode.md
+- DragDetectorDragStyle: en-us/reference/engine/enums/DragDetectorDragStyle.md
+- DragDetectorPermissionPolicy: en-us/reference/engine/enums/DragDetectorPermissionPolicy.md
+- DragDetectorResponseStyle: en-us/reference/engine/enums/DragDetectorResponseStyle.md
+- DraggerCoordinateSpace: en-us/reference/engine/enums/DraggerCoordinateSpace.md
+- DraggerMovementMode: en-us/reference/engine/enums/DraggerMovementMode.md
+- EasingDirection: en-us/reference/engine/enums/EasingDirection.md
+- EasingStyle: en-us/reference/engine/enums/EasingStyle.md
+- ElasticBehavior: en-us/reference/engine/enums/ElasticBehavior.md
+- EmitterPositionType: en-us/reference/engine/enums/EmitterPositionType.md
+- EngagementLevel: en-us/reference/engine/enums/EngagementLevel.md
+- EnviromentalPhysicsThrottle: en-us/reference/engine/enums/EnviromentalPhysicsThrottle.md
+- ExperienceActivationStatus: en-us/reference/engine/enums/ExperienceActivationStatus.md
+- ExperienceAuthScope: en-us/reference/engine/enums/ExperienceAuthScope.md
+- ExperienceEventStatus: en-us/reference/engine/enums/ExperienceEventStatus.md
+- ExplosionType: en-us/reference/engine/enums/ExplosionType.md
+- ExternalEditorMode: en-us/reference/engine/enums/ExternalEditorMode.md
+- FacialAgeEstimationResultType: en-us/reference/engine/enums/FacialAgeEstimationResultType.md
+- FacialAnimationStreamingState: en-us/reference/engine/enums/FacialAnimationStreamingState.md
+- FacsActionUnit: en-us/reference/engine/enums/FacsActionUnit.md
+- FACSDataLod: en-us/reference/engine/enums/FACSDataLod.md
+- FieldOfViewMode: en-us/reference/engine/enums/FieldOfViewMode.md
+- FileMode: en-us/reference/engine/enums/FileMode.md
+- FileSystemWalkMode: en-us/reference/engine/enums/FileSystemWalkMode.md
+- FillDirection: en-us/reference/engine/enums/FillDirection.md
+- FilterErrorType: en-us/reference/engine/enums/FilterErrorType.md
+- FilterResult: en-us/reference/engine/enums/FilterResult.md
+- FinishRecordingOperation: en-us/reference/engine/enums/FinishRecordingOperation.md
+- FluidFidelity: en-us/reference/engine/enums/FluidFidelity.md
+- FluidForces: en-us/reference/engine/enums/FluidForces.md
+- Font: en-us/reference/engine/enums/Font.md
+- FontSize: en-us/reference/engine/enums/FontSize.md
+- FontStyle: en-us/reference/engine/enums/FontStyle.md
+- ForceLimitMode: en-us/reference/engine/enums/ForceLimitMode.md
+- FormFactor: en-us/reference/engine/enums/FormFactor.md
+- FramerateManagerMode: en-us/reference/engine/enums/FramerateManagerMode.md
+- FrameStyle: en-us/reference/engine/enums/FrameStyle.md
+- FrustumStreamingMode: en-us/reference/engine/enums/FrustumStreamingMode.md
+- FunctionalTestResult: en-us/reference/engine/enums/FunctionalTestResult.md
+- GameAvatarType: en-us/reference/engine/enums/GameAvatarType.md
+- GamepadType: en-us/reference/engine/enums/GamepadType.md
+- GearGenreSetting: en-us/reference/engine/enums/GearGenreSetting.md
+- GearType: en-us/reference/engine/enums/GearType.md
+- Genre: en-us/reference/engine/enums/Genre.md
+- GradientTileMode: en-us/reference/engine/enums/GradientTileMode.md
+- GradientType: en-us/reference/engine/enums/GradientType.md
+- GraphicsMode: en-us/reference/engine/enums/GraphicsMode.md
+- GraphicsOptimizationMode: en-us/reference/engine/enums/GraphicsOptimizationMode.md
+- GroupMembershipStatus: en-us/reference/engine/enums/GroupMembershipStatus.md
+- GuiNavigationDirection: en-us/reference/engine/enums/GuiNavigationDirection.md
+- GuiState: en-us/reference/engine/enums/GuiState.md
+- HandlesStyle: en-us/reference/engine/enums/HandlesStyle.md
+- HapticEffectType: en-us/reference/engine/enums/HapticEffectType.md
+- HashAlgorithm: en-us/reference/engine/enums/HashAlgorithm.md
+- HighlightDepthMode: en-us/reference/engine/enums/HighlightDepthMode.md
+- HorizontalAlignment: en-us/reference/engine/enums/HorizontalAlignment.md
+- HoverAnimateSpeed: en-us/reference/engine/enums/HoverAnimateSpeed.md
+- HttpCompression: en-us/reference/engine/enums/HttpCompression.md
+- HttpContentType: en-us/reference/engine/enums/HttpContentType.md
+- HttpError: en-us/reference/engine/enums/HttpError.md
+- HumanoidCollisionType: en-us/reference/engine/enums/HumanoidCollisionType.md
+- HumanoidDisplayDistanceType: en-us/reference/engine/enums/HumanoidDisplayDistanceType.md
+- HumanoidHealthDisplayType: en-us/reference/engine/enums/HumanoidHealthDisplayType.md
+- HumanoidRigType: en-us/reference/engine/enums/HumanoidRigType.md
+- HumanoidStateType: en-us/reference/engine/enums/HumanoidStateType.md
+- IKCollisionsMode: en-us/reference/engine/enums/IKCollisionsMode.md
+- IKControlConstraintSupport: en-us/reference/engine/enums/IKControlConstraintSupport.md
+- IKControlType: en-us/reference/engine/enums/IKControlType.md
+- ImageAlphaType: en-us/reference/engine/enums/ImageAlphaType.md
+- ImageCombineType: en-us/reference/engine/enums/ImageCombineType.md
+- InfoType: en-us/reference/engine/enums/InfoType.md
+- InitialDockState: en-us/reference/engine/enums/InitialDockState.md
+- InOut: en-us/reference/engine/enums/InOut.md
+- InputActionType: en-us/reference/engine/enums/InputActionType.md
+- InputBindingType: en-us/reference/engine/enums/InputBindingType.md
+- InputSink: en-us/reference/engine/enums/InputSink.md
+- InputType: en-us/reference/engine/enums/InputType.md
+- InstanceFileSyncStatus: en-us/reference/engine/enums/InstanceFileSyncStatus.md
+- IntermediateMeshGenerationResult: en-us/reference/engine/enums/IntermediateMeshGenerationResult.md
+- InterpolationThrottlingMode: en-us/reference/engine/enums/InterpolationThrottlingMode.md
+- InviteState: en-us/reference/engine/enums/InviteState.md
+- ItemLineAlignment: en-us/reference/engine/enums/ItemLineAlignment.md
+- IXPLoadingStatus: en-us/reference/engine/enums/IXPLoadingStatus.md
+- JoinSource: en-us/reference/engine/enums/JoinSource.md
+- JointCreationMode: en-us/reference/engine/enums/JointCreationMode.md
+- KeyCode: en-us/reference/engine/enums/KeyCode.md
+- KeyCodeStringFormat: en-us/reference/engine/enums/KeyCodeStringFormat.md
+- KeyInterpolationMode: en-us/reference/engine/enums/KeyInterpolationMode.md
+- LeftRight: en-us/reference/engine/enums/LeftRight.md
+- LexemeType: en-us/reference/engine/enums/LexemeType.md
+- LightingStyle: en-us/reference/engine/enums/LightingStyle.md
+- Limb: en-us/reference/engine/enums/Limb.md
+- LineJoinMode: en-us/reference/engine/enums/LineJoinMode.md
+- ListDisplayMode: en-us/reference/engine/enums/ListDisplayMode.md
+- ListenerLocation: en-us/reference/engine/enums/ListenerLocation.md
+- ListenerPositionType: en-us/reference/engine/enums/ListenerPositionType.md
+- ListenerType: en-us/reference/engine/enums/ListenerType.md
+- LoadCharacterLayeredClothing: en-us/reference/engine/enums/LoadCharacterLayeredClothing.md
+- LoadDynamicHeads: en-us/reference/engine/enums/LoadDynamicHeads.md
+- LocationType: en-us/reference/engine/enums/LocationType.md
+- LuauTypeCheckMode: en-us/reference/engine/enums/LuauTypeCheckMode.md
+- MakeupType: en-us/reference/engine/enums/MakeupType.md
+- MarketplaceBulkPurchasePromptStatus: en-us/reference/engine/enums/MarketplaceBulkPurchasePromptStatus.md
+- MarketplaceItemPurchaseStatus: en-us/reference/engine/enums/MarketplaceItemPurchaseStatus.md
+- MarketplaceProductType: en-us/reference/engine/enums/MarketplaceProductType.md
+- MatchmakingType: en-us/reference/engine/enums/MatchmakingType.md
+- Material: en-us/reference/engine/enums/Material.md
+- MaterialPattern: en-us/reference/engine/enums/MaterialPattern.md
+- MembershipType: en-us/reference/engine/enums/MembershipType.md
+- MeshAttribute: en-us/reference/engine/enums/MeshAttribute.md
+- MeshPartDetailLevel: en-us/reference/engine/enums/MeshPartDetailLevel.md
+- MeshPartHeadsAndAccessories: en-us/reference/engine/enums/MeshPartHeadsAndAccessories.md
+- MeshScaleUnit: en-us/reference/engine/enums/MeshScaleUnit.md
+- MeshType: en-us/reference/engine/enums/MeshType.md
+- MessageType: en-us/reference/engine/enums/MessageType.md
+- ModelLevelOfDetail: en-us/reference/engine/enums/ModelLevelOfDetail.md
+- ModelStreamingBehavior: en-us/reference/engine/enums/ModelStreamingBehavior.md
+- ModelStreamingMode: en-us/reference/engine/enums/ModelStreamingMode.md
+- ModerationResultLabel: en-us/reference/engine/enums/ModerationResultLabel.md
+- ModerationStatus: en-us/reference/engine/enums/ModerationStatus.md
+- ModifierKey: en-us/reference/engine/enums/ModifierKey.md
+- MouseBehavior: en-us/reference/engine/enums/MouseBehavior.md
+- MoveState: en-us/reference/engine/enums/MoveState.md
+- MuteState: en-us/reference/engine/enums/MuteState.md
+- NameOcclusion: en-us/reference/engine/enums/NameOcclusion.md
+- NegateOperationHiddenHistory: en-us/reference/engine/enums/NegateOperationHiddenHistory.md
+- NetworkOwnership: en-us/reference/engine/enums/NetworkOwnership.md
+- NetworkStatus: en-us/reference/engine/enums/NetworkStatus.md
+- NoiseType: en-us/reference/engine/enums/NoiseType.md
+- NormalId: en-us/reference/engine/enums/NormalId.md
+- OrientationAlignmentMode: en-us/reference/engine/enums/OrientationAlignmentMode.md
+- OrthographicMode: en-us/reference/engine/enums/OrthographicMode.md
+- OutfitSource: en-us/reference/engine/enums/OutfitSource.md
+- OutfitType: en-us/reference/engine/enums/OutfitType.md
+- OutputLayoutMode: en-us/reference/engine/enums/OutputLayoutMode.md
+- OverrideMouseIconBehavior: en-us/reference/engine/enums/OverrideMouseIconBehavior.md
+- PackagePermission: en-us/reference/engine/enums/PackagePermission.md
+- ParticleEmitter2DEmissionMode: en-us/reference/engine/enums/ParticleEmitter2DEmissionMode.md
+- ParticleEmitterShape: en-us/reference/engine/enums/ParticleEmitterShape.md
+- ParticleEmitterShapeInOut: en-us/reference/engine/enums/ParticleEmitterShapeInOut.md
+- ParticleEmitterShapeStyle: en-us/reference/engine/enums/ParticleEmitterShapeStyle.md
+- ParticleFlipbookLayout: en-us/reference/engine/enums/ParticleFlipbookLayout.md
+- ParticleFlipbookMode: en-us/reference/engine/enums/ParticleFlipbookMode.md
+- ParticleFlipbookTextureCompatible: en-us/reference/engine/enums/ParticleFlipbookTextureCompatible.md
+- ParticleOrientation: en-us/reference/engine/enums/ParticleOrientation.md
+- PartType: en-us/reference/engine/enums/PartType.md
+- PathfindingUseImprovedSearch: en-us/reference/engine/enums/PathfindingUseImprovedSearch.md
+- PathStatus: en-us/reference/engine/enums/PathStatus.md
+- PathWaypointAction: en-us/reference/engine/enums/PathWaypointAction.md
+- PeoplePageLayout: en-us/reference/engine/enums/PeoplePageLayout.md
+- PermissionLevelShown: en-us/reference/engine/enums/PermissionLevelShown.md
+- PhysicalConstraintType: en-us/reference/engine/enums/PhysicalConstraintType.md
+- PhysicsSteppingMethod: en-us/reference/engine/enums/PhysicsSteppingMethod.md
+- Platform: en-us/reference/engine/enums/Platform.md
+- PlaybackState: en-us/reference/engine/enums/PlaybackState.md
+- PlayerActions: en-us/reference/engine/enums/PlayerActions.md
+- PlayerCharacterDestroyBehavior: en-us/reference/engine/enums/PlayerCharacterDestroyBehavior.md
+- PlayerChatType: en-us/reference/engine/enums/PlayerChatType.md
+- PlayerDeviceTrustDecision: en-us/reference/engine/enums/PlayerDeviceTrustDecision.md
+- PlayerDeviceTrustLevel: en-us/reference/engine/enums/PlayerDeviceTrustLevel.md
+- PlayerExitReason: en-us/reference/engine/enums/PlayerExitReason.md
+- PlayerPlatformActivationStatus: en-us/reference/engine/enums/PlayerPlatformActivationStatus.md
+- PlayerPlatformSpenderStatus: en-us/reference/engine/enums/PlayerPlatformSpenderStatus.md
+- PluginConnectionTargetType: en-us/reference/engine/enums/PluginConnectionTargetType.md
+- PoseEasingDirection: en-us/reference/engine/enums/PoseEasingDirection.md
+- PoseEasingStyle: en-us/reference/engine/enums/PoseEasingStyle.md
+- PositionAlignmentMode: en-us/reference/engine/enums/PositionAlignmentMode.md
+- PredictionMode: en-us/reference/engine/enums/PredictionMode.md
+- PredictionStatus: en-us/reference/engine/enums/PredictionStatus.md
+- PredictiveStreamingMode: en-us/reference/engine/enums/PredictiveStreamingMode.md
+- PreferredInput: en-us/reference/engine/enums/PreferredInput.md
+- PreferredTextSize: en-us/reference/engine/enums/PreferredTextSize.md
+- PrimitiveType: en-us/reference/engine/enums/PrimitiveType.md
+- ProductLocationRestriction: en-us/reference/engine/enums/ProductLocationRestriction.md
+- ProductPurchaseChannel: en-us/reference/engine/enums/ProductPurchaseChannel.md
+- ProductPurchaseDecision: en-us/reference/engine/enums/ProductPurchaseDecision.md
+- ProjectionType: en-us/reference/engine/enums/ProjectionType.md
+- PromptCreateAssetResult: en-us/reference/engine/enums/PromptCreateAssetResult.md
+- PromptCreateAvatarResult: en-us/reference/engine/enums/PromptCreateAvatarResult.md
+- PromptCreateOutfitResult: en-us/reference/engine/enums/PromptCreateOutfitResult.md
+- PromptExperienceDetailsResult: en-us/reference/engine/enums/PromptExperienceDetailsResult.md
+- PromptPublishAssetResult: en-us/reference/engine/enums/PromptPublishAssetResult.md
+- PropertyStatus: en-us/reference/engine/enums/PropertyStatus.md
+- ProximityPromptExclusivity: en-us/reference/engine/enums/ProximityPromptExclusivity.md
+- ProximityPromptInputType: en-us/reference/engine/enums/ProximityPromptInputType.md
+- ProximityPromptStyle: en-us/reference/engine/enums/ProximityPromptStyle.md
+- PurchaseOption: en-us/reference/engine/enums/PurchaseOption.md
+- QualityLevel: en-us/reference/engine/enums/QualityLevel.md
+- R15CollisionType: en-us/reference/engine/enums/R15CollisionType.md
+- RaycastFilterType: en-us/reference/engine/enums/RaycastFilterType.md
+- ReadCapturesFromGalleryResult: en-us/reference/engine/enums/ReadCapturesFromGalleryResult.md
+- ReceiptDecision: en-us/reference/engine/enums/ReceiptDecision.md
+- ReceiptType: en-us/reference/engine/enums/ReceiptType.md
+- RecommendationActionType: en-us/reference/engine/enums/RecommendationActionType.md
+- RecommendationImpressionType: en-us/reference/engine/enums/RecommendationImpressionType.md
+- RecommendationItemContentType: en-us/reference/engine/enums/RecommendationItemContentType.md
+- RecommendationItemVisibility: en-us/reference/engine/enums/RecommendationItemVisibility.md
+- RecommendationPreferenceTargetType: en-us/reference/engine/enums/RecommendationPreferenceTargetType.md
+- RecommendationPreferenceType: en-us/reference/engine/enums/RecommendationPreferenceType.md
+- RejectCharacterDeletions: en-us/reference/engine/enums/RejectCharacterDeletions.md
+- RenderFidelity: en-us/reference/engine/enums/RenderFidelity.md
+- RenderingCacheOptimizationMode: en-us/reference/engine/enums/RenderingCacheOptimizationMode.md
+- RenderPriority: en-us/reference/engine/enums/RenderPriority.md
+- ReplicateInstanceDestroySetting: en-us/reference/engine/enums/ReplicateInstanceDestroySetting.md
+- ResamplerMode: en-us/reference/engine/enums/ResamplerMode.md
+- ReservedHighlightId: en-us/reference/engine/enums/ReservedHighlightId.md
+- RestPose: en-us/reference/engine/enums/RestPose.md
+- ReverbType: en-us/reference/engine/enums/ReverbType.md
+- RibbonTool: en-us/reference/engine/enums/RibbonTool.md
+- RollOffMode: en-us/reference/engine/enums/RollOffMode.md
+- RolloutState: en-us/reference/engine/enums/RolloutState.md
+- RotationOrder: en-us/reference/engine/enums/RotationOrder.md
+- RotationType: en-us/reference/engine/enums/RotationType.md
+- RsvpStatus: en-us/reference/engine/enums/RsvpStatus.md
+- RtlTextSupport: en-us/reference/engine/enums/RtlTextSupport.md
+- RunContext: en-us/reference/engine/enums/RunContext.md
+- RunState: en-us/reference/engine/enums/RunState.md
+- RuntimeUndoBehavior: en-us/reference/engine/enums/RuntimeUndoBehavior.md
+- SafeAreaCompatibility: en-us/reference/engine/enums/SafeAreaCompatibility.md
+- SalesTypeFilter: en-us/reference/engine/enums/SalesTypeFilter.md
+- SandboxedInstanceMode: en-us/reference/engine/enums/SandboxedInstanceMode.md
+- SavedQualitySetting: en-us/reference/engine/enums/SavedQualitySetting.md
+- SaveFilter: en-us/reference/engine/enums/SaveFilter.md
+- ScaleType: en-us/reference/engine/enums/ScaleType.md
+- ScopeCheckResult: en-us/reference/engine/enums/ScopeCheckResult.md
+- ScreenInsets: en-us/reference/engine/enums/ScreenInsets.md
+- ScreenOrientation: en-us/reference/engine/enums/ScreenOrientation.md
+- ScreenshotCaptureResult: en-us/reference/engine/enums/ScreenshotCaptureResult.md
+- ScriptStoppedReason: en-us/reference/engine/enums/ScriptStoppedReason.md
+- ScriptVariableScope: en-us/reference/engine/enums/ScriptVariableScope.md
+- ScrollBarInset: en-us/reference/engine/enums/ScrollBarInset.md
+- ScrollingDirection: en-us/reference/engine/enums/ScrollingDirection.md
+- SecurityCapability: en-us/reference/engine/enums/SecurityCapability.md
+- SelectionBehavior: en-us/reference/engine/enums/SelectionBehavior.md
+- SelectionRenderMode: en-us/reference/engine/enums/SelectionRenderMode.md
+- SelfViewPosition: en-us/reference/engine/enums/SelfViewPosition.md
+- SensorMode: en-us/reference/engine/enums/SensorMode.md
+- SensorUpdateType: en-us/reference/engine/enums/SensorUpdateType.md
+- ServiceVisibility: en-us/reference/engine/enums/ServiceVisibility.md
+- Severity: en-us/reference/engine/enums/Severity.md
+- ShowAdResult: en-us/reference/engine/enums/ShowAdResult.md
+- SignalBehavior: en-us/reference/engine/enums/SignalBehavior.md
+- SizeConstraint: en-us/reference/engine/enums/SizeConstraint.md
+- SlimTintMode: en-us/reference/engine/enums/SlimTintMode.md
+- SlimTranscoderStatus: en-us/reference/engine/enums/SlimTranscoderStatus.md
+- SolverConvergenceMetricType: en-us/reference/engine/enums/SolverConvergenceMetricType.md
+- SolverConvergenceVisualizationMode: en-us/reference/engine/enums/SolverConvergenceVisualizationMode.md
+- SortDirection: en-us/reference/engine/enums/SortDirection.md
+- SortOrder: en-us/reference/engine/enums/SortOrder.md
+- StartCorner: en-us/reference/engine/enums/StartCorner.md
+- StateObjectFieldType: en-us/reference/engine/enums/StateObjectFieldType.md
+- Status: en-us/reference/engine/enums/Status.md
+- StepFrequency: en-us/reference/engine/enums/StepFrequency.md
+- StreamingIntegrityMode: en-us/reference/engine/enums/StreamingIntegrityMode.md
+- StreamingPauseMode: en-us/reference/engine/enums/StreamingPauseMode.md
+- StreamOutBehavior: en-us/reference/engine/enums/StreamOutBehavior.md
+- StrokeSizingMode: en-us/reference/engine/enums/StrokeSizingMode.md
+- StudioCaptureBufferStatus: en-us/reference/engine/enums/StudioCaptureBufferStatus.md
+- StudioCaptureScreenshotFormat: en-us/reference/engine/enums/StudioCaptureScreenshotFormat.md
+- StudioPlaceUpdateFailureReason: en-us/reference/engine/enums/StudioPlaceUpdateFailureReason.md
+- StudioScriptEditorColorCategories: en-us/reference/engine/enums/StudioScriptEditorColorCategories.md
+- StudioScriptEditorColorPresets: en-us/reference/engine/enums/StudioScriptEditorColorPresets.md
+- StudioStyleGuideColor: en-us/reference/engine/enums/StudioStyleGuideColor.md
+- StudioStyleGuideModifier: en-us/reference/engine/enums/StudioStyleGuideModifier.md
+- Style: en-us/reference/engine/enums/Style.md
+- SubscriptionExpirationReason: en-us/reference/engine/enums/SubscriptionExpirationReason.md
+- SubscriptionPaymentStatus: en-us/reference/engine/enums/SubscriptionPaymentStatus.md
+- SubscriptionPeriod: en-us/reference/engine/enums/SubscriptionPeriod.md
+- SubscriptionState: en-us/reference/engine/enums/SubscriptionState.md
+- SurfaceConstraint: en-us/reference/engine/enums/SurfaceConstraint.md
+- SurfaceGuiSizingMode: en-us/reference/engine/enums/SurfaceGuiSizingMode.md
+- SurfaceType: en-us/reference/engine/enums/SurfaceType.md
+- SwipeDirection: en-us/reference/engine/enums/SwipeDirection.md
+- TableMajorAxis: en-us/reference/engine/enums/TableMajorAxis.md
+- TeamCreateErrorState: en-us/reference/engine/enums/TeamCreateErrorState.md
+- Technology: en-us/reference/engine/enums/Technology.md
+- TeleportMethod: en-us/reference/engine/enums/TeleportMethod.md
+- TeleportResult: en-us/reference/engine/enums/TeleportResult.md
+- TeleportState: en-us/reference/engine/enums/TeleportState.md
+- TeleportType: en-us/reference/engine/enums/TeleportType.md
+- TerrainAcquisitionMethod: en-us/reference/engine/enums/TerrainAcquisitionMethod.md
+- TerrainFace: en-us/reference/engine/enums/TerrainFace.md
+- TestCaseStatus: en-us/reference/engine/enums/TestCaseStatus.md
+- TestRunStatus: en-us/reference/engine/enums/TestRunStatus.md
+- TextChannelDisplayMode: en-us/reference/engine/enums/TextChannelDisplayMode.md
+- TextChatCommandMatchMode: en-us/reference/engine/enums/TextChatCommandMatchMode.md
+- TextChatMessageStatus: en-us/reference/engine/enums/TextChatMessageStatus.md
+- TextDirection: en-us/reference/engine/enums/TextDirection.md
+- TextFilterContext: en-us/reference/engine/enums/TextFilterContext.md
+- TextTruncate: en-us/reference/engine/enums/TextTruncate.md
+- TextureMode: en-us/reference/engine/enums/TextureMode.md
+- TextureQueryType: en-us/reference/engine/enums/TextureQueryType.md
+- TextXAlignment: en-us/reference/engine/enums/TextXAlignment.md
+- TextYAlignment: en-us/reference/engine/enums/TextYAlignment.md
+- ThreadPoolConfig: en-us/reference/engine/enums/ThreadPoolConfig.md
+- ThrottlingPriority: en-us/reference/engine/enums/ThrottlingPriority.md
+- ThumbnailSize: en-us/reference/engine/enums/ThumbnailSize.md
+- ThumbnailType: en-us/reference/engine/enums/ThumbnailType.md
+- TickCountSampleMethod: en-us/reference/engine/enums/TickCountSampleMethod.md
+- TonemapperPreset: en-us/reference/engine/enums/TonemapperPreset.md
+- TopBottom: en-us/reference/engine/enums/TopBottom.md
+- TouchCameraMovementMode: en-us/reference/engine/enums/TouchCameraMovementMode.md
+- TouchMovementMode: en-us/reference/engine/enums/TouchMovementMode.md
+- TrackerError: en-us/reference/engine/enums/TrackerError.md
+- TrackerExtrapolationFlagMode: en-us/reference/engine/enums/TrackerExtrapolationFlagMode.md
+- TrackerFaceTrackingStatus: en-us/reference/engine/enums/TrackerFaceTrackingStatus.md
+- TrackerLodFlagMode: en-us/reference/engine/enums/TrackerLodFlagMode.md
+- TrackerLodValueMode: en-us/reference/engine/enums/TrackerLodValueMode.md
+- TrackerMode: en-us/reference/engine/enums/TrackerMode.md
+- TrackerPromptEvent: en-us/reference/engine/enums/TrackerPromptEvent.md
+- TrackerType: en-us/reference/engine/enums/TrackerType.md
+- TriStateBoolean: en-us/reference/engine/enums/TriStateBoolean.md
+- TweenStatus: en-us/reference/engine/enums/TweenStatus.md
+- UIBlurStrength: en-us/reference/engine/enums/UIBlurStrength.md
+- UICaptureMode: en-us/reference/engine/enums/UICaptureMode.md
+- UIDragDetectorBoundingBehavior: en-us/reference/engine/enums/UIDragDetectorBoundingBehavior.md
+- UIDragDetectorDragRelativity: en-us/reference/engine/enums/UIDragDetectorDragRelativity.md
+- UIDragDetectorDragSpace: en-us/reference/engine/enums/UIDragDetectorDragSpace.md
+- UIDragDetectorDragStyle: en-us/reference/engine/enums/UIDragDetectorDragStyle.md
+- UIDragDetectorResponseStyle: en-us/reference/engine/enums/UIDragDetectorResponseStyle.md
+- UIDragSpeedAxisMapping: en-us/reference/engine/enums/UIDragSpeedAxisMapping.md
+- UIFlexAlignment: en-us/reference/engine/enums/UIFlexAlignment.md
+- UIFlexMode: en-us/reference/engine/enums/UIFlexMode.md
+- UITheme: en-us/reference/engine/enums/UITheme.md
+- UploadCaptureResult: en-us/reference/engine/enums/UploadCaptureResult.md
+- UserAcquisitionSource: en-us/reference/engine/enums/UserAcquisitionSource.md
+- UserCFrame: en-us/reference/engine/enums/UserCFrame.md
+- UserInputState: en-us/reference/engine/enums/UserInputState.md
+- UserInputType: en-us/reference/engine/enums/UserInputType.md
+- UserNewReturningStatus: en-us/reference/engine/enums/UserNewReturningStatus.md
+- VelocityConstraintMode: en-us/reference/engine/enums/VelocityConstraintMode.md
+- VerifiedLevel: en-us/reference/engine/enums/VerifiedLevel.md
+- VerticalAlignment: en-us/reference/engine/enums/VerticalAlignment.md
+- VerticalScrollBarPosition: en-us/reference/engine/enums/VerticalScrollBarPosition.md
+- VibrationMotor: en-us/reference/engine/enums/VibrationMotor.md
+- VideoCaptureResult: en-us/reference/engine/enums/VideoCaptureResult.md
+- VideoCaptureStartedResult: en-us/reference/engine/enums/VideoCaptureStartedResult.md
+- VideoDeviceCaptureQuality: en-us/reference/engine/enums/VideoDeviceCaptureQuality.md
+- VideoError: en-us/reference/engine/enums/VideoError.md
+- VideoSampleSize: en-us/reference/engine/enums/VideoSampleSize.md
+- ViewMode: en-us/reference/engine/enums/ViewMode.md
+- VirtualCursorMode: en-us/reference/engine/enums/VirtualCursorMode.md
+- VirtualInputMode: en-us/reference/engine/enums/VirtualInputMode.md
+- VoiceChatDistanceAttenuationType: en-us/reference/engine/enums/VoiceChatDistanceAttenuationType.md
+- VoiceChatState: en-us/reference/engine/enums/VoiceChatState.md
+- VoiceControlPath: en-us/reference/engine/enums/VoiceControlPath.md
+- VolumetricAudio: en-us/reference/engine/enums/VolumetricAudio.md
+- VRComfortSetting: en-us/reference/engine/enums/VRComfortSetting.md
+- VRControllerModelMode: en-us/reference/engine/enums/VRControllerModelMode.md
+- VRLaserPointerMode: en-us/reference/engine/enums/VRLaserPointerMode.md
+- VRScaling: en-us/reference/engine/enums/VRScaling.md
+- VRSessionState: en-us/reference/engine/enums/VRSessionState.md
+- VRTouchpad: en-us/reference/engine/enums/VRTouchpad.md
+- VRTouchpadMode: en-us/reference/engine/enums/VRTouchpadMode.md
+- WaterDirection: en-us/reference/engine/enums/WaterDirection.md
+- WaterForce: en-us/reference/engine/enums/WaterForce.md
+- WebStreamClientState: en-us/reference/engine/enums/WebStreamClientState.md
+- WebStreamClientType: en-us/reference/engine/enums/WebStreamClientType.md
+- WeldConstraintPreserve: en-us/reference/engine/enums/WeldConstraintPreserve.md
+- WhenUserFirstPlayed: en-us/reference/engine/enums/WhenUserFirstPlayed.md
+- WhisperChatPrivacyMode: en-us/reference/engine/enums/WhisperChatPrivacyMode.md
+- WrapLayerAutoSkin: en-us/reference/engine/enums/WrapLayerAutoSkin.md
+- WrapLayerDebugMode: en-us/reference/engine/enums/WrapLayerDebugMode.md
+- WrapTargetDebugMode: en-us/reference/engine/enums/WrapTargetDebugMode.md
+- ZIndexBehavior: en-us/reference/engine/enums/ZIndexBehavior.md
+
+## Globals
+- Luau globals: en-us/reference/engine/globals/LuaGlobals.md
+- Roblox globals: en-us/reference/engine/globals/RobloxGlobals.md
+
+## Libraries
+- bit32: en-us/reference/engine/libraries/bit32.md
+- buffer: en-us/reference/engine/libraries/buffer.md
+- coroutine: en-us/reference/engine/libraries/coroutine.md
+- debug: en-us/reference/engine/libraries/debug.md
+- math: en-us/reference/engine/libraries/math.md
+- os: en-us/reference/engine/libraries/os.md
+- string: en-us/reference/engine/libraries/string.md
+- table: en-us/reference/engine/libraries/table.md
+- task: en-us/reference/engine/libraries/task.md
+- utf8: en-us/reference/engine/libraries/utf8.md
+- vector: en-us/reference/engine/libraries/vector.md
+
+## Release notes
+- Release notes overview: en-us/releases.md
+- Week of December 7, 2026: en-us/updates/2026-12-07.md
+- Pending updates: en-us/updates/pending.md
+
+## Recent updates
+- Week of November 30, 2026: en-us/updates/2026-11-30.md
+- Week of November 16, 2026: en-us/updates/2026-11-16.md
+- Week of November 9, 2026: en-us/updates/2026-11-09.md
+- Week of November 2, 2026: en-us/updates/2026-11-02.md
+- Week of October 26, 2026: en-us/updates/2026-10-26.md
+- Week of October 19, 2026: en-us/updates/2026-10-19.md
+- Week of October 12, 2026: en-us/updates/2026-10-12.md
+- Week of October 5, 2026: en-us/updates/2026-10-05.md
+- Week of September 28, 2026: en-us/updates/2026-09-28.md
+
+## Guides
+- Open Cloud data stores: en-us/cloud/guides/data-stores.md
+- Open Cloud memory stores: en-us/cloud/guides/memory-stores.md
+- Usage guide for assets: en-us/cloud/guides/usage-assets.md
+- Manage experience icons and thumbnails: en-us/cloud/guides/experience-icons-and-thumbnails.md
+- Experience configs: en-us/cloud/guides/configs.md
+- Journeys configs: en-us/cloud/guides/journeys.md
+- Experiments: en-us/cloud/guides/experiments.md
+- Secrets stores: en-us/cloud/guides/secrets-store.md
+- Analytics: en-us/cloud/guides/analytics.md
+- Analytics alerts: en-us/cloud/guides/alerts.md
+- Play session query guide: en-us/cloud/guides/play-sessions.md
+- Error reporting: en-us/cloud/guides/error-reporting.md
+- User inventories: en-us/cloud/guides/inventory.md
+- Engine instances: en-us/cloud/guides/instance.md
+- User notifications: en-us/cloud/guides/experience-notifications.md
+- Messaging usage guide: en-us/cloud/guides/usage-messaging.md
+- Usage guide for place publishing: en-us/cloud/guides/usage-place-publishing.md
+- Advertising with the Ads API: en-us/cloud/guides/advertising.md
+
+## Analytics
+- Supported metrics and dimensions: en-us/cloud/guides/analytics/metrics.md
+- Benchmarks: en-us/cloud/guides/analytics/benchmarks.md
+- Analytics: en-us/production/analytics.md
+- Get started with analytics: en-us/production/analytics/get-started.md
+
+## Analytics alerts
+- Supported alert metrics and dimensions: en-us/cloud/guides/alerts/metrics.md
+
+## Webhooks
+- Webhook notifications: en-us/cloud/webhooks/webhook-notifications.md
+- Automate right to erasure using webhooks: en-us/cloud/webhooks/automate-right-to-erasure.md
+
+## Common components
+- Types: en-us/cloud/reference/types.md
+- Errors: en-us/cloud/reference/errors.md
+- Rate limits: en-us/cloud/reference/rate-limits.md
+- OpenAPI document: en-us/cloud/reference/openapi.md
+- Scopes: en-us/cloud/reference/scopes.md
+- Risk levels: en-us/cloud/reference/risk-levels.md
+
+## Authentication
+- Manage API keys: en-us/cloud/auth/api-keys.md
+- OAuth 2.0 overview: en-us/cloud/auth/oauth2-overview.md
+
+## OAuth 2.0
+- OAuth 2.0 app registration: en-us/cloud/auth/oauth2-registration.md
+- OAuth 2.0 app implementation: en-us/cloud/auth/oauth2-develop.md
+- OAuth 2.0 sample app: en-us/cloud/auth/oauth2-sample.md
+- OAuth 2.0 authentication: en-us/cloud/auth/oauth2-reference.md
+
+## Roblox Studio
+- Roblox Studio: en-us/studio.md
+- Roblox Studio setup: en-us/studio/setup.md
+- Studio interface: en-us/studio/overview.md
+- Assistant for Studio: en-us/assistant/guide.md
+- Connect to the Roblox Studio MCP server: en-us/studio/mcp.md
+- Studio command-line interface: en-us/studio/cli.md
+
+## Assistant
+- Skills: en-us/assistant/skills.md
+- Assistant prompt guide and examples: en-us/assistant/prompt-engineering.md
+
+## MCP server
+- Use Open Cloud with the Studio MCP server: en-us/studio/mcp-open-cloud.md
+
+## Building tools
+- Align tool: en-us/studio/align-tool.md
+- Pivot tools: en-us/studio/pivot-tools.md
+- Terrain Editor: en-us/studio/terrain-editor.md
+- Material Generator: en-us/studio/material-generator.md
+- Texture Generator: en-us/studio/texture-generator.md
+- Rig Generator: en-us/studio/rig-builder.md
+
+## Scripting tools
+- Script Editor: en-us/studio/script-editor.md
+- Debugging: en-us/studio/debugging.md
+
+## Testing tools
+- Studio testing modes: en-us/studio/testing-modes.md
+- Device Simulator: en-us/studio/device-simulator.md
+- Output: en-us/studio/output.md
+- Developer Console: en-us/studio/developer-console.md
+
+## Device Simulator
+- Network Simulator: en-us/studio/network-simulator.md
+- Controller Emulator: en-us/studio/controller-emulator.md
+
+## Developer Console
+- Script Profiler: en-us/studio/optimization/scriptprofiler.md
+- Memory usage: en-us/studio/optimization/memory-usage.md
+
+## UI reference
+- Explorer window: en-us/studio/explorer.md
+- Properties window: en-us/studio/properties.md
+- Avatar Settings: en-us/studio/avatar-settings.md
+
+## Plugins
+- Studio plugins: en-us/studio/plugins.md
+- Studio widgets: en-us/studio/build-studio-widgets.md
+
+## Monitor
+- Analytics insights: en-us/production/analytics/insights.md
+- Observability: en-us/production/analytics/observability.md
+- Error Report: en-us/production/analytics/error-report.md
+- Server crashes chart: en-us/production/analytics/crashes.md
+- Alerts: en-us/production/analytics/alerts.md
+
+## Adjust and experiment
+- Experience configs: en-us/production/configs.md
+- Experiments: en-us/production/experiments.md
+
+## Dashboards
+- Analytics dashboard: en-us/production/analytics/analytics-dashboard.md
+- Custom dashboards: en-us/production/analytics/custom-dashboards.md
+- Performance: en-us/production/analytics/performance.md
+- Retention: en-us/production/analytics/retention.md
+- Engagement: en-us/production/analytics/engagement.md
+- Acquisition: en-us/production/analytics/acquisition.md
+- Demographics: en-us/production/analytics/demographics.md
+- Feedback: en-us/production/analytics/feedback.md
+- Monetization: en-us/production/analytics/monetization.md
+- Bans: en-us/production/bans.md
+
+## Event types
+- Event types: en-us/production/analytics/event-types.md
+- Economy events: en-us/production/analytics/economy-events.md
+- Funnel events: en-us/production/analytics/funnel-events.md
+- Journey events: en-us/production/analytics/journey-events.md
+- Custom events: en-us/production/analytics/custom-events.md
+- Custom fields: en-us/production/analytics/custom-fields.md
+
+## For everyone
+- Get Started: en-us/get-started.md
+- Why should I develop on Roblox?: en-us/get-started/why-build-on-roblox.md
+- How is Roblox different from other platforms?: en-us/get-started/how-is-roblox-different.md
+- What tools does Roblox provide?: en-us/get-started/tools.md
+- How do I make money?: en-us/get-started/monetization.md
+- Recommended strategies: en-us/get-started/strategies.md
+- Get started creating on Roblox: en-us/get-started/creating.md
+- Resources: en-us/get-started/resources.md
+
+## For experienced creators
+- Get started for experienced creators: en-us/onboarding.md
+- Onboarding for developers: en-us/onboarding/developers.md
+- Onboarding for artists: en-us/onboarding/artists.md
+- Roblox for Unity developers: en-us/unity.md
+- Roblox for Unreal developers: en-us/unreal.md
+
+## Platform
+- The social 3D creation platform: en-us/platform.md
+- Reach a massive global audience: en-us/scale.md
+- Turn your creativity into income on Roblox: en-us/monetize.md
+
+## Get started
+- Start learning with tutorials: en-us/tutorials.md
+- Core curriculum: en-us/tutorials/curriculums/core.md
+- Coding fundamentals: en-us/tutorials/fundamentals/coding-1/coding-fundamentals.md
+
+## Brand new to Studio?
+- Learn about Studio: en-us/tutorials/curriculums/studio.md
+- Intro to building: en-us/tutorials/curriculums/building.md
+- Intro to coding: en-us/tutorials/curriculums/coding.md
+- Intro to VFX art: en-us/tutorials/curriculums/artist.md
+- Intro to animation: en-us/tutorials/curriculums/animator.md
+
+## Learn about Studio
+- Create Roblox account: en-us/tutorials/curriculums/studio/create-account.md
+- Install Roblox Studio: en-us/tutorials/curriculums/studio/install-studio.md
+- Explore Studio UI: en-us/tutorials/curriculums/studio/explore-ui.md
+- Next steps: en-us/tutorials/curriculums/studio/next-steps.md
+
+## Learn to build an obby
+- Get started: en-us/tutorials/curriculums/building/get-started.md
+- Work with parts: en-us/tutorials/curriculums/building/work-with-parts.md
+- AI Assistant: en-us/tutorials/curriculums/building/code-with-assistant.md
+- Test and save: en-us/tutorials/curriculums/building/test-and-save.md
+- Next steps: en-us/tutorials/curriculums/building/next-steps.md
+
+## Learn to code
+- Get started: en-us/tutorials/curriculums/coding/get-started.md
+- Work with variables: en-us/tutorials/curriculums/coding/work-with-variables.md
+- Test and save: en-us/tutorials/curriculums/coding/test-and-save.md
+- Customize strings: en-us/tutorials/curriculums/coding/customize-strings.md
+- Next steps: en-us/tutorials/curriculums/coding/next-steps.md
+
+## Learn to create VFX art
+- Get started: en-us/tutorials/curriculums/artist/get-started.md
+- Work with particle emitters: en-us/tutorials/curriculums/artist/work-with-particle-emitters.md
+- Test and save: en-us/tutorials/curriculums/artist/test-and-save.md
+- Next steps: en-us/tutorials/curriculums/artist/next-steps.md
+
+## Learn to animate
+- Get started: en-us/tutorials/curriculums/animator/get-started.md
+- Work with the Animation Editor: en-us/tutorials/curriculums/animator/work-with-the-animation-editor.md
+- Play your animation: en-us/tutorials/curriculums/animator/play-your-animation.md
+- Test and save: en-us/tutorials/curriculums/animator/test-and-save.md
+- Next steps: en-us/tutorials/curriculums/animator/next-steps.md
+
+## Build
+- Create a project: en-us/tutorials/curriculums/core/building/create-a-project.md
+- Create an environment with terrain: en-us/tutorials/curriculums/core/building/create-an-environment-with-terrain.md
+- Greybox a playable area: en-us/tutorials/curriculums/core/building/greybox-a-playable-area.md
+
+## Polish
+- Create basic visual effects: en-us/tutorials/curriculums/core/building/create-basic-visual-effects.md
+- Customize global lighting: en-us/tutorials/curriculums/core/building/customize-global-lighting.md
+- Apply polished assets: en-us/tutorials/curriculums/core/building/apply-polished-assets.md
+
+## Coding fundamentals
+- Variables and objects: en-us/tutorials/fundamentals/coding-1/landing.md
+- Functions and events: en-us/tutorials/fundamentals/coding-2/functions-and-events.md
+- Conditionals: en-us/tutorials/fundamentals/coding-3/landing.md
+- Loops: en-us/tutorials/fundamentals/coding-4/landing.md
+- Arrays and dictionaries: en-us/tutorials/fundamentals/coding-5/landing.md
+- Organizing code: en-us/tutorials/fundamentals/coding-6/landing.md
+
+## Variables & objects
+- Create a script: en-us/tutorials/fundamentals/coding-1/create-a-script.md
+- Object properties: en-us/tutorials/fundamentals/coding-1/object-properties.md
+- Parents and children: en-us/tutorials/fundamentals/coding-1/parents-and-children.md
+
+## Functions and events
+- Code a function: en-us/tutorials/fundamentals/coding-2/code-a-function.md
+- Use parameters and events: en-us/tutorials/fundamentals/coding-2/use-parameters-and-events.md
+- Parameters practice - buttons: en-us/tutorials/fundamentals/coding-2/parameters-practice-buttons.md
+- Multiple parameters and arguments: en-us/tutorials/fundamentals/coding-2/multiple-parameters-and-arguments.md
+
+## Conditionals
+- Intro to if statements: en-us/tutorials/fundamentals/coding-3/intro-to-if-statements.md
+- If/then practice with traps: en-us/tutorials/fundamentals/coding-3/traps-with-if-statements.md
+- Evaluate multiple statements: en-us/tutorials/fundamentals/coding-3/powerups-with-if-statements.md
+- Multiple conditions: en-us/tutorials/fundamentals/coding-3/multiple-conditions.md
+- Else/if practice with giving points: en-us/tutorials/fundamentals/coding-3/give-points.md
+
+## Loops
+- Repeat code with while loops: en-us/tutorials/fundamentals/coding-4/repeat-code-with-while-loops.md
+- Intro to for loops: en-us/tutorials/fundamentals/coding-4/intro-to-for-loops.md
+- Glow lights with for loops: en-us/tutorials/fundamentals/coding-4/glow-lights-with-for-loops.md
+- Loops practice - create a timed bridge: en-us/tutorials/fundamentals/coding-4/create-a-timed-bridge.md
+- Nested loops: en-us/tutorials/fundamentals/coding-4/nested-loops.md
+
+## Dictionaries and arrays
+- Intro to arrays: en-us/tutorials/fundamentals/coding-5/intro-to-arrays.md
+- Loops and arrays: en-us/tutorials/fundamentals/coding-5/loops-and-arrays.md
+- Make changes to arrays: en-us/tutorials/fundamentals/coding-5/make-changes-to-arrays.md
+- Intro to dictionaries: en-us/tutorials/fundamentals/coding-5/intro-to-dictionaries.md
+- pairs and ipairs: en-us/tutorials/fundamentals/coding-5/pairs-and-ipairs.md
+- Return values from tables: en-us/tutorials/fundamentals/coding-5/return-values-from-tables.md
+
+## Organize code
+- Intro to module scripts: en-us/tutorials/fundamentals/coding-6/intro-to-module-scripts.md
+- Create with module scripts: en-us/tutorials/fundamentals/coding-6/create-with-module-scripts.md
+- Coding concept - abstraction: en-us/tutorials/fundamentals/coding-6/coding-concept-abstraction.md
+- Coding concept - algorithms: en-us/tutorials/fundamentals/coding-6/coding-concept-algorithms.md
+
+## Intermediate tutorials
+- Use case tutorials: en-us/tutorials/use-case-tutorials/use-case-tutorial-overview.md
+
+## User interfaces
+- Create HUD meters: en-us/tutorials/use-case-tutorials/ui/create-hud-meters.md
+- Create interactive UI: en-us/tutorials/use-case-tutorials/ui/interactive-ui.md
+- Proximity prompts: en-us/tutorials/use-case-tutorials/ui/proximity-prompts.md
+- Create score bars: en-us/tutorials/use-case-tutorials/ui/create-a-score-bar.md
+
+## Lighting
+- Enhance indoor environments with realistic lighting: en-us/tutorials/use-case-tutorials/lighting/enhance-indoor-environments.md
+- Enhance outdoor environments with realistic lighting: en-us/tutorials/use-case-tutorials/lighting/enhance-outdoor-environments.md
+
+## VFX
+- Create laser beams with VFX: en-us/tutorials/use-case-tutorials/vfx/laser-traps-with-beams.md
+- Create waterfalls with VFX: en-us/tutorials/use-case-tutorials/vfx/create-waterfalls.md
+- Create volcanic eruptions with VFX: en-us/tutorials/use-case-tutorials/vfx/create-volcanoes.md
+- Create explosions with VFX: en-us/tutorials/use-case-tutorials/vfx/use-particles-for-explosions.md
+
+## In Studio
+- Create character animations: en-us/tutorials/use-case-tutorials/animation/create-an-animation.md
+- Play character animations: en-us/tutorials/use-case-tutorials/animation/play-character-animations.md
+
+## In Blender
+- Rig a simple mesh: en-us/art/modeling/rig-a-simple-mesh.md
+- Skin a simple mesh: en-us/art/modeling/skin-a-simple-mesh.md
+- Rig a humanoid model: en-us/art/modeling/rig-a-humanoid-model.md
+- Skin a humanoid model: en-us/art/modeling/skin-a-humanoid-model.md
+
+## Basic gameplay
+- Introduction to scripting: en-us/tutorials/use-case-tutorials/scripting/basic-scripting/intro-to-scripting.md
+- Deadly lava: en-us/tutorials/use-case-tutorials/scripting/basic-scripting/deadly-lava.md
+- Fading trap: en-us/tutorials/use-case-tutorials/scripting/basic-scripting/fading-trap.md
+- Score points: en-us/tutorials/use-case-tutorials/scripting/basic-scripting/score-points.md
+
+## Intermediate gameplay
+- Create a health pickup: en-us/tutorials/use-case-tutorials/scripting/intermediate-scripting/create-a-health-pickup.md
+- Create player tools: en-us/tutorials/use-case-tutorials/scripting/intermediate-scripting/create-player-tools.md
+- Hit detection with lasers: en-us/tutorials/use-case-tutorials/scripting/intermediate-scripting/hit-detection-with-lasers.md
+
+## Input and camera
+- Control the user's camera: en-us/tutorials/use-case-tutorials/input-and-camera/control-the-users-camera.md
+- Detect user input: en-us/tutorials/use-case-tutorials/input-and-camera/detect-user-input.md
+
+## Data storage
+- Save player data with standard data stores: en-us/tutorials/use-case-tutorials/data-storage/save-player-data.md
+- Create a custom leaderboard with ordered data stores: en-us/tutorials/use-case-tutorials/data-storage/create-leaderboard.md
+
+## Avatar items
+- Accessories from an existing model: en-us/art/accessories/from-existing.md
+- Rigging and caging models (Blender): en-us/art/accessories/rig-and-cage-existing-models.md
+- Create basic dynamic heads: en-us/art/characters/facial-animation/create-basic-heads.md
+- Create face accessories: en-us/art/characters/facial-animation/create-face-accessories.md
+- Publish bodies with eyelashes and eyebrows: en-us/art/accessories/publish-eyebrows-eyelashes.md
+
+## Advanced paths
+- Advanced curriculum paths: en-us/tutorials/curriculums/curriculum-overview.md
+- Environmental art curriculum: en-us/tutorials/curriculums/environmental-art.md
+- Gameplay scripting curriculum: en-us/tutorials/curriculums/gameplay-scripting.md
+- User interface design curriculum: en-us/tutorials/curriculums/user-interface-design.md
+- Create with templates: en-us/art/characters/creating.md
+- Create your first rigid accessory: en-us/art/accessories/creating-rigid.md
+- Create your first layered accessory: en-us/art/accessories/creating.md
+
+## Environmental art curriculum
+- Greybox your environment: en-us/tutorials/curriculums/environmental-art/greybox-your-environment.md
+- Develop polished assets: en-us/tutorials/curriculums/environmental-art/develop-polished-assets.md
+- Assemble an asset library: en-us/tutorials/curriculums/environmental-art/assemble-an-asset-library.md
+- Construct your world: en-us/tutorials/curriculums/environmental-art/construct-your-world.md
+- Optimize your game: en-us/tutorials/curriculums/environmental-art/optimize-your-experience.md
+
+## Gameplay scripting curriculum
+- Create teams: en-us/tutorials/curriculums/gameplay-scripting/create-teams.md
+- Spawn and respawn: en-us/tutorials/curriculums/gameplay-scripting/spawn-respawn.md
+- Add rounds: en-us/tutorials/curriculums/gameplay-scripting/add-rounds.md
+- Implement blaster behavior: en-us/tutorials/curriculums/gameplay-scripting/implement-blasters.md
+- Detect hits: en-us/tutorials/curriculums/gameplay-scripting/detect-hits.md
+
+## UI design curriculum
+- Choose an art style: en-us/tutorials/curriculums/user-interface-design/choose-an-art-style.md
+- Wireframe your layouts: en-us/tutorials/curriculums/user-interface-design/wireframe-your-layouts.md
+- Implement designs in Studio: en-us/tutorials/curriculums/user-interface-design/implement-designs-in-studio.md
+
+## Project setup
+- Template files: en-us/art/characters/creating/template-files.md
+- Template head structure: en-us/art/characters/creating/head-objects.md
+- Blender configuration: en-us/art/characters/creating/blender-configurations.md
+
+## Caging
+- Caging character head: en-us/art/characters/creating/caging.md
+- Caging setup: en-us/art/accessories/creating/caging-setup.md
+- Modify outer cage: en-us/art/accessories/creating/modify-cage.md
+
+## Cleanup
+- Combine head geometry: en-us/art/characters/creating/combine-head-geometry.md
+- Remove extra bones: en-us/art/characters/creating/remove-extra-bones.md
+- Verify attachment placement: en-us/art/characters/creating/verify-attachments.md
+- Final checks: en-us/art/characters/creating/final-checks.md
+
+## Export
+- Export textures: en-us/art/characters/creating/export-textures.md
+- Export character model: en-us/art/characters/creating/export-character.md
+- Export from Blender: en-us/art/accessories/creating-rigid/exporting.md
+- Export: en-us/art/accessories/creating/exporting.md
+
+## Texture
+- Texture painting: en-us/art/accessories/creating-rigid/texturing.md
+
+## Import
+- Use Studio's Importer: en-us/art/accessories/creating-rigid/importing.md
+- Use the Accessory Fitting Tool: en-us/art/accessories/creating-rigid/converting.md
+
+## Publish
+- Upload and publish: en-us/art/accessories/creating-rigid/publishing.md
+
+## Rigging
+- Armature setup: en-us/art/accessories/creating/armature-setup.md
+- Test poses: en-us/art/accessories/creating/test-poses.md
+
+## Import and convert
+- Import: en-us/art/accessories/creating/importing.md
+- Convert: en-us/art/accessories/creating/converting.md
+
+## Education
+- Educator onboarding: en-us/education/educator-onboarding/landing.md
+- Classroom resources: en-us/education/resources/resources-landing.md
+- Buy upgrades: en-us/education/adventure-game-series/buying-upgrades.md
+- Finish the project: en-us/education/adventure-game-series/finishing-the-project.md
+- Create an adventure game: en-us/education/adventure-game-series/landing.md
+- Sell items: en-us/education/adventure-game-series/selling-items.md
+- Finish the project: en-us/education/battle-royale-series/finishing-the-project.md
+- Create a Battle Royale: en-us/education/battle-royale-series/landing.md
+- Battle Royale: en-us/education/battle-royale-series/project-setup.md
+- Timers and events: en-us/education/battle-royale-series/timers-and-events.md
+- Take the challenge!: en-us/education/build-it-play-it-create-and-destroy/challenge-1.md
+- Take the challenge!: en-us/education/build-it-play-it-create-and-destroy/challenge-2.md
+- Take the challenge!: en-us/education/build-it-play-it-create-and-destroy/challenge-3.md
+- Change the script: en-us/education/build-it-play-it-create-and-destroy/change-the-script.md
+- Finish the challenge: en-us/education/build-it-play-it-create-and-destroy/finish-the-challenge.md
+- Create and destroy: en-us/education/build-it-play-it-create-and-destroy/landing.md
+- Add new models: en-us/education/build-it-play-it-galactic-speedway/add-new-models.md
+- Colors and textures: en-us/education/build-it-play-it-galactic-speedway/colors-and-textures.md
+- Design the world: en-us/education/build-it-play-it-galactic-speedway/design-the-world.md
+- Take the challenge: en-us/education/build-it-play-it-galactic-speedway/take-the-challenge-2.md
+- Take the challenge: en-us/education/build-it-play-it-galactic-speedway/take-the-challenge-3.md
+- Take the challenge: en-us/education/build-it-play-it-galactic-speedway/take-the-challenge.md
+- Add animations: en-us/education/build-it-play-it-island-of-move/adding-animations.md
+- Add new models: en-us/education/build-it-play-it-island-of-move/adding-new-models.md
+- Animate parts: en-us/education/build-it-play-it-island-of-move/animating-parts.md
+- Animations and feedback: en-us/education/build-it-play-it-island-of-move/animations-and-feedback.md
+- Challenge checkpoint: en-us/education/build-it-play-it-island-of-move/challenge-checkpoint-2.md
+- Challenge checkpoint: en-us/education/build-it-play-it-island-of-move/challenge-checkpoint-3.md
+- Challenge checkpoint: en-us/education/build-it-play-it-island-of-move/challenge-checkpoint.md
+- Personalize the game: en-us/education/build-it-play-it-island-of-move/personalize-the-game.md
+- Export and Import Animations: en-us/education/build-it-play-it-island-of-move/sharing-animations.md
+- Add scripts: en-us/education/build-it-play-it-mansion-of-wonder/adding-scripts.md
+- Challenge checkpoint: en-us/education/build-it-play-it-mansion-of-wonder/challenge-checkpoint-2.md
+- Challenge checkpoint: en-us/education/build-it-play-it-mansion-of-wonder/challenge-checkpoint-3.md
+- Challenge checkpoint: en-us/education/build-it-play-it-mansion-of-wonder/challenge-checkpoint.md
+- Create a sparkler: en-us/education/build-it-play-it-mansion-of-wonder/creating-a-sparkler.md
+- Finish the blast: en-us/education/build-it-play-it-mansion-of-wonder/finish-the-blast.md
+- Next steps: en-us/education/build-it-play-it-mansion-of-wonder/next-steps-advanced.md
+- Use particles for actions: en-us/education/build-it-play-it-mansion-of-wonder/using-particles-for-actions.md
+- First challenge: en-us/education/build-it-play-it-story-games/first-challenge.md
+- Second challenge: en-us/education/build-it-play-it-story-games/second-challenge.md
+- Third challenge: en-us/education/build-it-play-it-story-games/third-challenge.md
+- Collaborating in Roblox: en-us/education/collaboration/collaborating-in-roblox-landing-page.md
+- Best practices for collaboration: en-us/education/collaboration/collaboration-best-practices.md
+- Classroom collection: en-us/education/edu-templates/classroom-collection.md
+- Lesson title: en-us/education/edu-templates/edu-lesson-plan-template.md
+- Edu styles: en-us/education/edu-templates/edu-styles.md
+- Series title: en-us/education/edu-templates/series-template.md
+- Build It, Play It challenges: en-us/education/landing-pages/build-it-play-it.md
+- Create and Destroy: en-us/education/lesson-plans/create-and-destroy-lesson.md
+- Galactic Speedway: en-us/education/lesson-plans/galactic-speedway-lesson.md
+- Roblox developer 101: en-us/education/lesson-plans/roblox-developer/landing.md
+- Roblox Studio basics: en-us/education/lesson-plans/roblox-developer/roblox-developer-1.md
+- Coding fundamentals: en-us/education/lesson-plans/roblox-developer/roblox-developer-2.md
+- Adventure game part 1: en-us/education/lesson-plans/roblox-developer/roblox-developer-3.md
+- Adventure game part 2: en-us/education/lesson-plans/roblox-developer/roblox-developer-4.md
+- Adventure game part 3: en-us/education/lesson-plans/roblox-developer/roblox-developer-5.md
+- Roblox developer 101: en-us/education/lesson-plans/roblox-developer-lesson.md
+- Coding concept - Abstraction: en-us/education/resources/coding-concept-abstraction.md
+- Coding concept - Algorithms: en-us/education/resources/coding-concept-algorithms.md
+- Design Studio templates: en-us/education/support/designing-studio-templates.md
+- Contact us: en-us/education/support/education-contact-form.md
+- Education content: en-us/education/support/education-content.md
+- Get started with Roblox Education: en-us/education/support/education-getting-started.md
+- Roblox account creation: en-us/education/support/roblox-account-creation.md
+
+## Educator onboarding
+- Intro to Roblox: en-us/education/educator-onboarding/1-intro-to-roblox.md
+- Play on Roblox: en-us/education/educator-onboarding/2-playing-on-roblox.md
+- Set up a classroom: en-us/education/educator-onboarding/3-setting-up-a-roblox-classroom.md
+- Run a classroom: en-us/education/educator-onboarding/4-running-classrooms.md
+- Next steps: en-us/education/educator-onboarding/5-next-steps.md
+
+## Classroom facilitation
+- Intro to digital civility: en-us/education/resources/intro-to-digital-civility.md
+- Intro to digital safety: en-us/education/resources/intro-to-digital-safety.md
+- Teach remotely with Roblox Studio: en-us/education/resources/teaching-remotely.md
+- Private servers for classroom use: en-us/education/support/private-servers-for-classroom-use.md
+- Best practices for collaboration: en-us/education/resources/collaboration-best-practices.md
+- Best practices for the classroom: en-us/education/resources/classroom-best-practices.md
+
+## Lesson plans
+- Intro to coding and game design: en-us/education/lesson-plans/intro-to-game-and-coding.md
+- Digital citizenship with Roblox: en-us/education/lesson-plans/digital-citizenship/landing.md
+- Create Your Own Game on Roblox - 1 Hour Activity Plan: en-us/education/lesson-plans/build-an-obby-lesson.md
+- Animate in Roblox: en-us/education/lesson-plans/animate-in-roblox-lesson.md
+- Code a story game: en-us/education/lesson-plans/story-games-lesson.md
+
+## Digital citizenship
+- Intro to Roblox: en-us/education/lesson-plans/digital-citizenship/intro-to-roblox.md
+- Being a digital citizen: en-us/education/lesson-plans/digital-citizenship/being-a-digital-citizen.md
+- Create your first civil and safe game on Roblox: en-us/education/lesson-plans/digital-citizenship/civil-and-safe-game.md
+- Lights and polish: en-us/education/lesson-plans/digital-citizenship/lights-and-polish.md
+- Coding fundamentals: en-us/education/lesson-plans/digital-citizenship/coding-fundamentals.md
+- Animate characters: en-us/education/lesson-plans/digital-citizenship/animating-characters.md
+- Finish projects: en-us/education/lesson-plans/digital-citizenship/finishing-projects.md
+
+## For developers
+- Get started for developers: en-us/education/resources/getting-started-for-developers-education.md
+- Design educational games: en-us/education/developer/designing-educational-experiences.md
+- Plan for educational settings: en-us/education/developer/planning-for-educational-settings.md
+- Beta test games: en-us/education/developer/beta-testing-experiences.md
+
+## Programs
+- Creator programs: en-us/creator-programs.md
+- Android TV Pilot Program: en-us/creator-programs/android-tv-pilot.md
+- Brand Developer Directory and Roblox Partner Program: en-us/creator-programs/brand-developer-directory.md
+- Community Feedback Program: en-us/creator-programs/feedback.md
+- Community Safety Council: en-us/creator-programs/safety-council.md
+- Creator Events: en-us/creator-programs/creator-events.md
+- Creator Spotlights: en-us/creator-programs/spotlights.md
+- Developer Awards: en-us/creator-programs/developer-awards.md
+- Early Access Programs: en-us/early-access-programs.md
+- Roblox Inspire: en-us/creator-programs/inspire.md
+- Learn & Explore Sort: en-us/creator-programs/learn-explore-sort.md
+- Roblox Brand Link: en-us/creator-programs/managed-brand-integrations.md
+- Roblox Developers Conference (RDC): en-us/creator-programs/rdc.md
+- Roblox Incubator: en-us/creator-programs/incubator.md
+- Roblox Innovation Awards: en-us/creator-programs/innovation-awards.md
+- Roblox Jumpstart: en-us/creator-programs/jumpstart.md
+- Roblox Research Panel: en-us/creator-programs/research-panel.md
+- Standout Games: en-us/creator-programs/standout-games.md
+- Today's Picks on Marketplace: en-us/creator-programs/todays-picks-marketplace.md
+
+## Policies
+- How you can help us make Roblox safer: en-us/safety.md
+- Content ratings: en-us/production/promotion/content-ratings.md
+- Roblox Kids and Select: en-us/production/publishing/kids-and-select.md
+- Regional Content Availability: en-us/production/promotion/regional-content-availability.md
+- RTBF and creators: en-us/production/publishing/RTBF-and-creators.md
+- Intellectual Property Guidelines: en-us/production/publishing/ip-guidelines.md
+- EU DSA IP infringement reporting: en-us/production/publishing/dsa-ip-reporting.md
+- Games with Generative AI: en-us/generative-AI.md
+- AI data sharing: en-us/ai-data-sharing.md
+- Account verification: en-us/production/publishing/account-verification.md
+- Group guidelines: en-us/projects/group-guidelines.md
+- Paid random items policy guidelines: en-us/production/monetization/paid-random-items.md
+
+## Tutorials
+- Create flickering lights: en-us/tutorials/use-case-tutorials/lighting/create-flickering-lights.md
+- Light with props: en-us/tutorials/use-case-tutorials/lighting/light-with-props.md
+- Build a ferris wheel: en-us/tutorials/use-case-tutorials/physics/build-a-ferris-wheel.md
+- Build a hinged door: en-us/tutorials/use-case-tutorials/physics/build-a-hinged-door.md
+- Create elevators: en-us/tutorials/use-case-tutorials/physics/create-elevators.md
+- Basic particle effects: en-us/tutorials/use-case-tutorials/vfx/basic-particle-effects.md
+- Custom particle effects: en-us/tutorials/use-case-tutorials/vfx/custom-particle-effects.md
+
+## Scripting with Luau
+- Luau and C# comparison: en-us/luau/luau-csharp-comparison.md
+- Debounce patterns: en-us/scripting/debounce.md
+
+## Engine API Reference
+Luau API reference for classes, enums, datatypes, and libraries available in Roblox.
+- Roblox Engine API reference: en-us/reference/engine/overview.md
+
+## Open Cloud APIs
+- Supported alert metrics and dimensions: en-us/cloud/guides/alert/metrics.md
+- Account Information Api v1: en-us/cloud/legacy/accountinformation/v1.md
+- AccountSettings Api v1: en-us/cloud/legacy/accountsettings/v1.md
+- AdConfiguration Api v2: en-us/cloud/legacy/adconfiguration/v2.md
+- Ads Api v1: en-us/cloud/legacy/ads/v1.md
+- Asset Delivery Api v1: en-us/cloud/legacy/assetdelivery/v1.md
+- Asset Delivery Api v2: en-us/cloud/legacy/assetdelivery/v2.md
+- Authentication Api v1: en-us/cloud/legacy/auth/v1.md
+- Authentication Api v2: en-us/cloud/legacy/auth/v2.md
+- Authentication Api v3: en-us/cloud/legacy/auth/v3.md
+- Avatar Api v1: en-us/cloud/legacy/avatar/v1.md
+- Avatar Api v2: en-us/cloud/legacy/avatar/v2.md
+- Avatar Api v3: en-us/cloud/legacy/avatar/v3.md
+- Avatar Api v4: en-us/cloud/legacy/avatar/v4.md
+- Badges Api v1: en-us/cloud/legacy/badges/v1.md
+- Catalog Api v1: en-us/cloud/legacy/catalog/v1.md
+- Catalog Api v2: en-us/cloud/legacy/catalog/v2.md
+- ClientSettings Api v1: en-us/cloud/legacy/clientsettings/v1.md
+- ClientSettings Api v2: en-us/cloud/legacy/clientsettings/v2.md
+- Contacts Api v1: en-us/cloud/legacy/contacts/v1.md
+- Develop Api v1: en-us/cloud/legacy/develop/v1.md
+- Develop Api v2: en-us/cloud/legacy/develop/v2.md
+- Economy Api v1: en-us/cloud/legacy/economy/v1.md
+- Roblox.EconomyCreatorStats.Api v1: en-us/cloud/legacy/economycreatorstats/v1.md
+- Followings Api v1: en-us/cloud/legacy/followings/v1.md
+- Followings Api v2: en-us/cloud/legacy/followings/v2.md
+- Friends Api v1: en-us/cloud/legacy/friends/v1.md
+- GameInternationalization Api v1: en-us/cloud/legacy/gameinternationalization/v1.md
+- GameInternationalization Api v2: en-us/cloud/legacy/gameinternationalization/v2.md
+- Games Api v1: en-us/cloud/legacy/games/v1.md
+- Games Api v2: en-us/cloud/legacy/games/v2.md
+- Groups Api v1: en-us/cloud/legacy/groups/v1.md
+- Groups Api v2: en-us/cloud/legacy/groups/v2.md
+- Inventory Api v1: en-us/cloud/legacy/inventory/v1.md
+- Inventory Api v2: en-us/cloud/legacy/inventory/v2.md
+- ItemConfiguration Api v1: en-us/cloud/legacy/itemconfiguration/v1.md
+- Locale Api v1: en-us/cloud/legacy/locale/v1.md
+- LocalizationTables Api v1: en-us/cloud/legacy/localizationtables/v1.md
+- Matchmaking Api v1: en-us/cloud/legacy/matchmaking/v1.md
+- Notifications Api v2: en-us/cloud/legacy/notifications/v2.md
+- PremiumFeatures Api v1: en-us/cloud/legacy/premiumfeatures/v1.md
+- presence-api: en-us/cloud/legacy/presence/v1.md
+- PrivateMessages Api v1: en-us/cloud/legacy/privatemessages/v1.md
+- Publish Api v1: en-us/cloud/legacy/publish/v1.md
+- Thumbnails Api v1: en-us/cloud/legacy/thumbnails/v1.md
+- ThumbnailsResizer Api v1: en-us/cloud/legacy/thumbnailsresizer/v1.md
+- Trades Api v1: en-us/cloud/legacy/trades/v1.md
+- Trades Api v2: en-us/cloud/legacy/trades/v2.md
+- TranslationRoles Api v1: en-us/cloud/legacy/translationroles/v1.md
+- TwoStepVerification Api v1: en-us/cloud/legacy/twostepverification/v1.md
+- Users Api v1: en-us/cloud/legacy/users/v1.md
+
+## Avatar
+- Avatar Lab Preview disclaimer: en-us/avatar/avatar-lab-disclaimer.md
+- Create avatar assets: en-us/avatar/create.md
+- Tutorials: en-us/avatar/tutorials.md
+
+## Art & 3D Modeling
+- Layered Accessory Validation Tool: en-us/art/accessories/validation-tool.md
+- Classic and Dynamic head comparison: en-us/art/characters/head-comparison.md
+- Manually Update Catalog Heads: en-us/art/characters/manually-update-catalog-heads.md
+- Blender validation tool: en-us/art/characters/validation-tool.md
+- Calisthenics Tool: en-us/art/modeling/calisthenics-tool.md
+
+## Production & Monetization
+- +1 Speed Keyboard Escape: en-us/production/ad-placements/1speed.md
+- Adopt Me: en-us/production/ad-placements/adoptme.md
+- Barry's Prison Run: en-us/production/ad-placements/barrysprisonrun.md
+- Blue Lock Rivals: en-us/production/ad-placements/bluelock.md
+- Brookhaven: en-us/production/ad-placements/brookhaven.md
+- Evade: en-us/production/ad-placements/evade.md
+- Grow a Garden: en-us/production/ad-placements/growagarden.md
+- RIVALS: en-us/production/ad-placements/rivals.md
+- Sols RNG: en-us/production/ad-placements/sols.md
+- Engagement-based payouts: en-us/production/monetization/engagement-based-payouts.md
+- Deep links: en-us/production/promotion/deeplinks.md
+- Game descriptions: en-us/production/publishing/descriptions.md
+
+## Sound
+- Sound: en-us/sound.md
+
+## Creator Programs
+- Bring Your Existing Game to Roblox: en-us/creator-programs/convert.md
+- Creator Affiliate Pilot Program: en-us/creator-programs/creator-affiliate.md
+- Notable Translators Program: en-us/creator-programs/notable-translators.md
+
+## Other Guides
+- Creator Affiliate Program: en-us/affiliates.md
+- MCP servers: en-us/assistant/mcp.md
+- Assistant: en-us/assistant/overview.md
+- Creator Hub: en-us/creator-hub.md
+- Roblox Archive (.rbx) format: en-us/format/rbx.md
+- Learn: en-us/index.md
+- Monetize your creator assets: en-us/projects/assets/monetize.md
+- Roblox.AssetPermissionsApi: en-us/reference/cloud/asset-permissions-api/v1.md
+- Assets API: en-us/reference/cloud/assets/v1.md
+- Cloud API: en-us/reference/cloud/cloud.docs.md
+- Ordered data stores (beta): en-us/reference/cloud/datastores-api/ordered-v1.md
+- Standard data stores: en-us/reference/cloud/datastores-api/v1.md
+- developer-products-api: en-us/reference/cloud/developer-products-api/v1.md
+- game-passes-http-service: en-us/reference/cloud/game-passes-http-service/v1.md
+- Messaging Service: en-us/reference/cloud/messaging-service/v1.md
+- OpenEvalApi: en-us/reference/cloud/open-eval-api/v1.md
+- Roblox API: en-us/reference/cloud/openapi.md
+- SecretsStoreService: en-us/reference/cloud/secrets-store-service/v1.md
+- Toolbox.Service: en-us/reference/cloud/toolbox-service/v1.md
+- Place publishing: en-us/reference/cloud/universes-api/v1.md
+- Builder font license: en-us/resources/builder-font-license.md
+- Feedback guidelines: en-us/resources/feedback-guidelines.md
+- Limited use license: en-us/resources/limited-use-license.md
+- What is Roblox?: en-us/what-is-roblox.md
+
+## Optional: Release Notes
+- Week of June 15, 2026: en-us/updates/2026-06-15.md
+- Week of June 22, 2026: en-us/updates/2026-06-22.md
+- Week of June 29, 2026: en-us/updates/2026-06-29.md
+- Week of July 6, 2026: en-us/updates/2026-07-06.md
+- Week of July 13, 2026: en-us/updates/2026-07-13.md
+- Week of July 20, 2026: en-us/updates/2026-07-20.md
+- Week of July 27, 2026: en-us/updates/2026-07-27.md
+- Week of August 3, 2026: en-us/updates/2026-08-03.md
+- Week of August 10, 2026: en-us/updates/2026-08-10.md
+- Week of August 17, 2026: en-us/updates/2026-08-17.md
+- Week of August 24, 2026: en-us/updates/2026-08-24.md
+- Week of August 31, 2026: en-us/updates/2026-08-31.md
+- Week of September 7, 2026: en-us/updates/2026-09-07.md
+- Week of September 14, 2026: en-us/updates/2026-09-14.md
+- Week of September 21, 2026: en-us/updates/2026-09-21.md
+
+## Optional: Video transcripts
+Spoken captions of Roblox Creators videos, newest first. Captions are automatic and can misname APIs, so prefer the written page a transcript links to.
+- Roblox made a friendslop template: en-us/videos/roblox-made-a-friendslop-template.md
+- How to add rain to Roblox games: en-us/videos/how-to-add-rain-to-roblox-games.md
+- Get a sneak peek at Bungie co-founder's new Roblox game: en-us/videos/get-a-sneak-peek-at-bungie-co-founders-new-roblox-game.md
+- How Procedural Models work on Roblox: en-us/videos/how-procedural-models-work-on-roblox.md
+- How to start using Server Authority on Roblox: en-us/videos/how-to-start-using-server-authority-on-roblox.md
+- How to make a top down camera system (MOBAs, RTS) on Roblox: en-us/videos/how-to-make-a-top-down-camera-system-mobas-rts-on-roblox.md
+- How to build a simple dialog system on Roblox: en-us/videos/how-to-build-a-simple-dialog-system-on-roblox.md
+- How Server Authority works on Roblox: en-us/videos/how-server-authority-works-on-roblox.md
+- Recommended for you algorithm Q&A: en-us/videos/recommended-for-you-algorithm-q-a.md
+- How to not hate editing your 3D models on Roblox: en-us/videos/how-to-not-hate-editing-your-3d-models-on-roblox.md
+- Hardware Testing Guide: en-us/videos/hardware-testing-guide.md
+- How the Input Action System works on Roblox: en-us/videos/how-the-input-action-system-works-on-roblox.md
+- How to make a game using AI on Roblox: en-us/videos/how-to-make-a-game-using-ai-on-roblox.md
+- How to start coding with AI on Roblox (MCP): en-us/videos/how-to-start-coding-with-ai-on-roblox-mcp.md
+- How to do video ads the right way on Roblox: en-us/videos/how-to-do-video-ads-the-right-way-on-roblox.md
+- Next-gen workflows on Roblox: Q&A: en-us/videos/next-gen-workflows-on-roblox-q-a.md
+- Next-gen workflows on Roblox: en-us/videos/next-gen-workflows-on-roblox.md
+- How to make guard NPCs using a state machine: en-us/videos/how-to-make-guard-npcs-using-a-state-machine.md
+- How to sell assets on the Creator Store: en-us/videos/how-to-sell-assets-on-the-creator-store.md
+- What's the Creator Store?: en-us/videos/whats-the-creator-store.md
+- Assistant, MCP server, and more: Roblox staff Q&A: en-us/videos/assistant-mcp-server-and-more-roblox-staff-q-a.md
+- How client-server architecture works on Roblox: en-us/videos/how-client-server-architecture-works-on-roblox.md
+- How avatar head validation works on Roblox: en-us/videos/how-avatar-head-validation-works-on-roblox.md
+- How to polish a 3-lane FPS map on Roblox: en-us/videos/how-to-polish-a-3-lane-fps-map-on-roblox.md
+- How to make an ad campaign with Roblox Ads Manager: en-us/videos/how-to-make-an-ad-campaign-with-roblox-ads-manager.md
+- How to create shoes for Roblox (using auto setup!): en-us/videos/how-to-create-shoes-for-roblox-using-auto-setup.md
+- Manage level of detail settings on Roblox: en-us/videos/manage-level-of-detail-settings-on-roblox.md
+- How to use Configs and Experimentation to grow your game faster: en-us/videos/how-to-use-configs-and-experimentation-to-grow-your-game.md
+- How to design a 3-lane FPS map on Roblox: en-us/videos/how-to-design-a-3-lane-fps-map-on-roblox.md
+- Learn more about Video Previews on Roblox: en-us/videos/learn-more-about-video-previews-on-roblox.md
+- How Home Recommendations & Ads Actually Work: en-us/videos/how-home-recommendations-ads-actually-work.md
+- Videos: en-us/videos.md
