@@ -289,6 +289,15 @@ local liquidBase = liquid and liquid:GetAttribute("FillBase") or 0
 local liquidLength = liquid and liquid:GetAttribute("FillLength") or 0
 check("у жидкости есть основание и длина", liquidBase > 0 and liquidLength > 0,
 	liquidBase and string.format("%.2f / %.2f", liquidBase, liquidLength))
+-- Колба знаний — большая и круглая: широкое тело плюс сферический купол.
+local flaskBody = researchLab and researchLab:FindFirstChild("ResearchFlaskBody") or nil
+local flaskDome = researchLab and researchLab:FindFirstChild("ResearchFlaskDome") or nil
+-- У цилиндра диаметр лежит в Size.Y/Size.Z, высота — в Size.X.
+local flaskWide = flaskBody and math.max(flaskBody.Size.Y, flaskBody.Size.Z) or 0
+local domeWide = flaskDome and math.max(flaskDome.Size.X, flaskDome.Size.Y, flaskDome.Size.Z) or 0
+check("колба знаний широкая и круглая",
+	flaskBody ~= nil and flaskDome ~= nil and flaskWide >= 7 and domeWide >= 7,
+	string.format("тело %.1f, купол %.1f", flaskWide, domeWide))
 
 -- 8.2. Пока владелец на участке, знания капают и колба наполняется.
 check("лаборатория привязана к владельцу", ResearchService.getOwner(newIndex) == again)
@@ -335,25 +344,27 @@ check("шкала переходит на следующую технологи�
 check("заполнение началось заново", ResearchService.getProgress(newIndex) < 0.05,
 	string.format("%.3f", ResearchService.getProgress(newIndex)))
 
--- 8.5. Реактор башни ДНК вынесен наружу и пуст.
+-- 8.5. Реактор башни ДНК стоит в центре зала и пуст внутри.
 local upgradePlot = newIndex and PlotService.getPlotByIndex(newIndex) or nil
 local upgradeLab = upgradePlot and labOf(upgradePlot, "Upgrade") or nil
 check("цех «БАШНЯ ДНК» найден", upgradeLab ~= nil)
-check("внутренней колбы больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("FlaskGlass") == nil)
-check("внутренней жидкости больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("FlaskLiquid") == nil)
+local reactorGlass = upgradeLab and upgradeLab:FindFirstChild("ReactorGlass") or nil
+local reactorSocket = upgradeLab and upgradeLab:FindFirstChild("ReactorSocket") or nil
+check("колба реактора собрана", reactorGlass ~= nil)
+check("гнездо реактора на месте", reactorSocket ~= nil)
+check("внутри колбы нет жидкости", upgradeLab == nil or upgradeLab:FindFirstChild("ReactorLiquid") == nil)
+check("старой жидкости нет", upgradeLab == nil or upgradeLab:FindFirstChild("FlaskLiquid") == nil)
 check("спирали внутри больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("HelixHub") == nil)
-local outerFlask = upgradeLab and upgradeLab:FindFirstChild("ExteriorFlaskBody") or nil
-check("колба вынесена наружу", outerFlask ~= nil)
-check("у наружной колбы нет жидкости",
-	upgradeLab == nil or upgradeLab:FindFirstChild("ExteriorFlaskLiquid") == nil)
-if outerFlask then
+check("наружной колбы больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("ExteriorFlaskBody") == nil)
+if reactorGlass and reactorSocket then
 	local upFrame = upgradeLab:FindFirstChild("InteriorReferenceFrame")
-	local outerLocal = upFrame.Value:ToObjectSpace(outerFlask.CFrame).Position
-	local facadeZ = -(MapConfig.Plots.Labs.Upgrade.size.Z / 2)
-	check("колба стоит перед фасадом", outerLocal.Z < facadeZ - 1, string.format("%.1f", outerLocal.Z))
-	local pathZ = MapConfig.Plots.Labs.Upgrade.offset.Z - 30
-	check("колба не стоит на дорожке к фасаду", outerLocal.Z < pathZ - 1 or math.abs(outerLocal.X) > 8,
-		string.format("x=%.1f z=%.1f", outerLocal.X, outerLocal.Z))
+	local glassLocal = upFrame.Value:ToObjectSpace(reactorGlass.CFrame).Position
+	local socketLocal = upFrame.Value:ToObjectSpace(reactorSocket.CFrame).Position
+	check("колба стоит в центре зала", math.abs(glassLocal.X) < 1 and glassLocal.Z > 6,
+		string.format("x=%.1f z=%.1f", glassLocal.X, glassLocal.Z))
+	check("колба стоит на круге гнезда",
+		math.abs(glassLocal.X - socketLocal.X) < 0.6 and math.abs(glassLocal.Z - socketLocal.Z) < 0.6,
+		string.format("x=%.1f z=%.1f", socketLocal.X, socketLocal.Z))
 end
 
 -- 8.6. Без владельца знания не капают, но накопленное остаётся.
