@@ -40,6 +40,12 @@ local DOOR_W = MapConfig.Plots.DoorWidth
 local DOOR_TOP = MapConfig.Plots.DoorTop
 local FLOOR_TOP = LEVELS.LabFloorTop
 
+-- Корпус аннекса-хранилища: по этим деталям считается, где крыло стоит
+-- на участке — внутри отмостки и не на дорожке.
+local VAULT_SITE_PARTS = {
+	"VaultFloor", "VaultRoof", "VaultWallBack", "VaultWallFront", "VaultWallOuter",
+}
+
 local function darken(c: Color3, k: number): Color3
 	return c:Lerp(Color3.new(0, 0, 0), k)
 end
@@ -393,8 +399,9 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	for _, sx in { -1, 1 } do
 		local ribZ = { -11.0, 0.0, 11.0 }
 		if vault and sx > 0 then
-			-- у правой стены банка проём — ребро напротив него убираем
-			ribZ = { -11.0, 0.0, 16.2 }
+			-- у правой стены банка проём — рёбра разводим в стороны от него,
+			-- иначе ребро встало бы прямо в круглый проём (проём в центре стены)
+			ribZ = { -14.0, -7.0, 7.0, 14.0 }
 		end
 		for _, z in ribZ do
 			part({
@@ -732,6 +739,17 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 			name = "RoofSeam", parent = m,
 		})
 		seam.CanCollide = false
+	end
+
+	-- Карниз по верхнему краю длинных стен: скаты ложатся на него, и под
+	-- кровлей не остаётся щели — зал банка закрыт целиком.
+	for _, sx in { -1, 1 } do
+		part({
+			pos = cf * CFrame.new(sx * (hx - WALL_T / 2), wallTop + 0.10, 0),
+			size = Vector3.new(WALL_T + 0.26, 0.30, Z - 0.4),
+			color = d3, material = Enum.Material.Metal,
+			name = "RoofEaveTrim", shadow = true, parent = m,
+		})
 	end
 
 	part({
@@ -1379,6 +1397,59 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 							plot:GetAttribute("PlotIndex") or 0, key, spec.holeY - spec.leafR))
 					end
 				end
+
+				-- 4в. Аннекс-хранилище стоит внутри участка и не задевает
+				-- дорожки. Проверяем фактически построенное крыло: его
+				-- габариты переносим в координаты участка.
+				if L.vault then
+					local plotIndex = plot:GetAttribute("PlotIndex") or 1
+					local plotFrame = config.Plots.frame(plotIndex)
+					local limit = P.Size.X / 2 - P.BorderWidth
+					local siteMinX, siteMaxX = math.huge, -math.huge
+					local siteMinZ, siteMaxZ = math.huge, -math.huge
+					local found = false
+					for _, partName in ipairs(VAULT_SITE_PARTS) do
+						local item = factory:FindFirstChild(partName)
+						if item and item:IsA("BasePart") then
+							found = true
+							local b = partBox(factoryFrame, item)
+							for _, cz in ipairs({ b.z0, b.z1 }) do
+								for _, cx in ipairs({ b.x0, b.x1 }) do
+									local p = plotFrame:ToObjectSpace(factoryFrame * CFrame.new(cx, 0, cz)).Position
+									siteMinX = math.min(siteMinX, p.X)
+									siteMaxX = math.max(siteMaxX, p.X)
+									siteMinZ = math.min(siteMinZ, p.Z)
+									siteMaxZ = math.max(siteMaxZ, p.Z)
+								end
+							end
+						end
+					end
+					local label = string.format("Plot %02d/%s", plotIndex, key)
+					if not found then
+						table.insert(problems, label .. ": крыло-хранилище не собрано")
+					else
+						-- Крыло посажено по центру стены: проём — в середине,
+						-- аннекс — симметричен относительно оси цеха.
+						chk(label .. ": проём хранилища не в центре стены",
+							math.abs(L.vault.doorZ))
+						chk(label .. ": крыло хранилища не симметрично оси цеха",
+							math.abs(L.vault.annexZ0 + L.vault.annexZ1))
+						if siteMinX < -limit or siteMaxX > limit or siteMinZ < -limit or siteMaxZ > limit then
+							table.insert(problems, string.format(
+								"%s: аннекс хранилища вышел за отмостку участка (x %.1f..%.1f, z %.1f..%.1f)",
+								label, siteMinX, siteMaxX, siteMinZ, siteMaxZ))
+						end
+						for _, path in P.Paths do
+							local ox = math.min(siteMaxX, path.x1) - math.max(siteMinX, path.x0)
+							local oz = math.min(siteMaxZ, path.z1) - math.max(siteMinZ, path.z0)
+							if ox > EPS and oz > EPS then
+								table.insert(problems, string.format(
+									"%s: аннекс хранилища задевает дорожку %s (%.2f)", label, path.name, math.min(ox, oz)))
+							end
+						end
+					end
+					checks += 1
+				end
 			end
 
 				-- 5. Площадки слотов: каждая деталь должна лежать в своей ячейке.
@@ -1421,9 +1492,13 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	local m = MapBuilder.model(L.key .. "Lab", nil, Enum.ModelStreamingMode.Nonatomic)
 	local accent, floorColor, wallTop, roofTop = buildShell(m, labFrame, L, config)
 
-	if L.silhouette == "stepped" then
+	-- Силуэт выбирается по КЛЮЧУ цеха, а не по строке silhouette:
+	-- иначе все три фабрики уезжают в общий запасной вариант и остаются
+	-- без своей крыши. Банк — двускатная кровля, лаборатория — купол,
+	-- башня ДНК — неоновая башня.
+	if L.key == "Money" then
 		dressMoney(m, labFrame, L, config, accent, wallTop)
-	elseif L.silhouette == "dome" then
+	elseif L.key == "Research" then
 		dressResearch(m, labFrame, L, config, accent, roofTop)
 	else
 		dressUpgrade(m, labFrame, L, config, accent, roofTop)

@@ -250,12 +250,12 @@ MapConfig.Plots = {
 		},
 		aisle = { x0 = -4.5, x1 = 4.5, y0 = 1.32, y1 = 6.4, z0 = -16.12, z1 = 14 },
 		props = {
-		{ name = "VaultSwitchStand", group = "vault", kind = "block", pos = Vector3.new(20.8, 2.22, 10.2), size = Vector3.new(0.8, 1.8, 0.8), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "VaultSwitchBox", group = "vault", kind = "block", pos = Vector3.new(20.8, 3.62, 10.2), size = Vector3.new(0.7, 1, 1.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "VaultSwitchButton", group = "vault", kind = "ball", pos = Vector3.new(20.8, 3.62, 9.2), size = Vector3.new(0.5, 0.5, 0.5), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.15 },
-		{ name = "VaultSwitchPlate", group = "vault", kind = "block", pos = Vector3.new(20.4, 4.5, 10.2), size = Vector3.new(0.16, 0.7, 2.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ДВЕРЬ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "VaultStatusPlate", group = "vault", kind = "block", pos = Vector3.new(21.95, 10.8, 11.4), size = Vector3.new(0.2, 1.6, 4.4), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ХРАНИЛИЩЕ\nЗАЩИЩЕНО", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "VaultStatusLamp", group = "vault", kind = "ball", pos = Vector3.new(21.7, 12.4, 11.4), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.18 },
+		{ name = "VaultSwitchStand", group = "vault", kind = "block", pos = Vector3.new(20.8, 2.22, -5.6), size = Vector3.new(0.8, 1.8, 0.8), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "VaultSwitchBox", group = "vault", kind = "block", pos = Vector3.new(20.8, 3.62, -5.6), size = Vector3.new(0.7, 1, 1.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "VaultSwitchButton", group = "vault", kind = "ball", pos = Vector3.new(20.8, 3.62, -6.6), size = Vector3.new(0.5, 0.5, 0.5), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.15 },
+		{ name = "VaultSwitchPlate", group = "vault", kind = "block", pos = Vector3.new(20.4, 4.5, -5.6), size = Vector3.new(0.16, 0.7, 2.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ДВЕРЬ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "VaultStatusPlate", group = "vault", kind = "block", pos = Vector3.new(21.95, 10.8, 0), size = Vector3.new(0.2, 1.6, 4.4), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ХРАНИЛИЩЕ\nЗАЩИЩЕНО", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "VaultStatusLamp", group = "vault", kind = "ball", pos = Vector3.new(21.7, 12.4, 0), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.18 },
 		{ name = "CoreMount", group = "core", kind = "cyl", pos = Vector3.new(0, 15.1, 7), size = Vector3.new(5.2, 5.2, 0.5), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
 		{ name = "CoreMountRing", group = "core", kind = "cyl", pos = Vector3.new(0, 14.75, 7), size = Vector3.new(4.2, 4.2, 0.2), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
 		{ name = "CoreHanger_1", group = "core", kind = "beam", pos = Vector3.new(1.4722, 14.7, 7.85), to = Vector3.new(0.7794, 11.8, 7.45), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
@@ -317,14 +317,14 @@ MapConfig.Plots = {
 		{ name = "PipeHanger_m2p9", group = "pipe", kind = "beam", pos = Vector3.new(-18.4, 15.3, -2.9), to = Vector3.new(-18.4, 13.6, -2.9), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
 		{ name = "PipeHanger_2p9", group = "pipe", kind = "beam", pos = Vector3.new(-18.4, 15.3, 2.9), to = Vector3.new(-18.4, 13.6, 2.9), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
 		{ name = "PipeHanger_8p7", group = "pipe", kind = "beam", pos = Vector3.new(-18.4, 15.3, 8.7), to = Vector3.new(-18.4, 13.6, 8.7), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
-		{ name = "GaugeCase", group = "gauge", kind = "cyl", pos = Vector3.new(21.5, 8, 1), size = Vector3.new(4.6, 4.6, 0.6), axis = "X", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "GaugeFace", group = "gauge", kind = "cyl", pos = Vector3.new(21.15, 8, 1), size = Vector3.new(3.9, 3.9, 0.14), axis = "X", color = Color3.fromHex("#0E1420"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "GaugeNeedle", group = "gauge", kind = "beam", pos = Vector3.new(21, 8, 1), to = Vector3.new(21, 9.6, 0.2), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon },
-		{ name = "GaugeHub", group = "gauge", kind = "cyl", pos = Vector3.new(20.95, 8, 1), size = Vector3.new(0.6, 0.6, 0.2), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal },
-		{ name = "GaugeTick_1", group = "gauge", kind = "ball", pos = Vector3.new(21, 9.4722, 0.15), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GaugeTick_2", group = "gauge", kind = "ball", pos = Vector3.new(21, 8, -0.7), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GaugeTick_3", group = "gauge", kind = "ball", pos = Vector3.new(21, 6.5278, 0.15), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GaugePlate", group = "gauge", kind = "block", pos = Vector3.new(21.2, 11.2, 1), size = Vector3.new(0.2, 1, 3), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "0 · 5 · MAX", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "GaugeCase", group = "gauge", kind = "cyl", pos = Vector3.new(21.5, 8, 11), size = Vector3.new(4.6, 4.6, 0.6), axis = "X", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "GaugeFace", group = "gauge", kind = "cyl", pos = Vector3.new(21.15, 8, 11), size = Vector3.new(3.9, 3.9, 0.14), axis = "X", color = Color3.fromHex("#0E1420"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "GaugeNeedle", group = "gauge", kind = "beam", pos = Vector3.new(21, 8, 11), to = Vector3.new(21, 9.6, 10.2), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon },
+		{ name = "GaugeHub", group = "gauge", kind = "cyl", pos = Vector3.new(20.95, 8, 11), size = Vector3.new(0.6, 0.6, 0.2), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal },
+		{ name = "GaugeTick_1", group = "gauge", kind = "ball", pos = Vector3.new(21, 9.4722, 10.15), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "GaugeTick_2", group = "gauge", kind = "ball", pos = Vector3.new(21, 8, 9.3), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "GaugeTick_3", group = "gauge", kind = "ball", pos = Vector3.new(21, 6.5278, 10.15), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "GaugePlate", group = "gauge", kind = "block", pos = Vector3.new(21.2, 11.2, 11), size = Vector3.new(0.2, 1, 3), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "0 · 5 · MAX", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
 		{ name = "BoostBody", group = "boost", kind = "block", pos = Vector3.new(19.6, 2.4, -8), size = Vector3.new(2.4, 2.2, 2.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "BoostScreen", group = "boost", kind = "block", pos = Vector3.new(18.3, 3.4, -8), size = Vector3.new(0.14, 1.4, 1.8), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "+5%  +10%\n+20%", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
 		{ name = "BoostMast", group = "boost", kind = "cyl", pos = Vector3.new(19.6, 4.4, -8), size = Vector3.new(0.3, 0.3, 2.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
@@ -332,20 +332,20 @@ MapConfig.Plots = {
 		{ name = "BoostButton_1", group = "boost", kind = "ball", pos = Vector3.new(18.35, 2.1, -8.6), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
 		{ name = "BoostButton_2", group = "boost", kind = "ball", pos = Vector3.new(18.35, 2.1, -8), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
 		{ name = "BoostButton_3", group = "boost", kind = "ball", pos = Vector3.new(18.35, 2.1, -7.4), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GuardPedestal", group = "guard", kind = "block", pos = Vector3.new(20.9, 1.82, 15.2), size = Vector3.new(1.4, 1, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "GuardPost", group = "guard", kind = "cyl", pos = Vector3.new(20.9, 4.05, 15.2), size = Vector3.new(0.5, 0.5, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "GuardLamp", group = "guard", kind = "ball", pos = Vector3.new(20.9, 6.3, 15.2), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.2 },
-		{ name = "GuardLever", group = "guard", kind = "block", pos = Vector3.new(20.9, 5, 14.2), size = Vector3.new(0.35, 0.35, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "GuardPlate", group = "guard", kind = "block", pos = Vector3.new(20.5, 4.6, 15.2), size = Vector3.new(0.16, 0.6, 1.6), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ПОСТ ОХРАНЫ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "TrophyPedestal_1", group = "trophy", kind = "block", pos = Vector3.new(19.8, 2, -2), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "TrophyCup_1", group = "trophy", kind = "cyl", pos = Vector3.new(19.8, 3.2, -2), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
-		{ name = "TrophyGlow_1", group = "trophy", kind = "cyl", pos = Vector3.new(19.8, 1.36, -2), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
-		{ name = "TrophyPedestal_2", group = "trophy", kind = "block", pos = Vector3.new(19.8, 2, 3), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "TrophyCup_2", group = "trophy", kind = "cyl", pos = Vector3.new(19.8, 3.2, 3), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
-		{ name = "TrophyGlow_2", group = "trophy", kind = "cyl", pos = Vector3.new(19.8, 1.36, 3), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
-		{ name = "TrophyPedestal_3", group = "trophy", kind = "block", pos = Vector3.new(19.8, 2, 8), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "TrophyCup_3", group = "trophy", kind = "cyl", pos = Vector3.new(19.8, 3.2, 8), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
-		{ name = "TrophyGlow_3", group = "trophy", kind = "cyl", pos = Vector3.new(19.8, 1.36, 8), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
+		{ name = "GuardPedestal", group = "guard", kind = "block", pos = Vector3.new(20.9, 1.82, 5.4), size = Vector3.new(1.4, 1, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "GuardPost", group = "guard", kind = "cyl", pos = Vector3.new(20.9, 4.05, 5.4), size = Vector3.new(0.5, 0.5, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "GuardLamp", group = "guard", kind = "ball", pos = Vector3.new(20.9, 6.3, 5.4), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.2 },
+		{ name = "GuardLever", group = "guard", kind = "block", pos = Vector3.new(20.9, 5, 4.4), size = Vector3.new(0.35, 0.35, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "GuardPlate", group = "guard", kind = "block", pos = Vector3.new(20.5, 4.6, 5.4), size = Vector3.new(0.16, 0.6, 1.6), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ПОСТ ОХРАНЫ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "TrophyPedestal_1", group = "trophy", kind = "block", pos = Vector3.new(15, 2, -14.6), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "TrophyCup_1", group = "trophy", kind = "cyl", pos = Vector3.new(15, 3.2, -14.6), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
+		{ name = "TrophyGlow_1", group = "trophy", kind = "cyl", pos = Vector3.new(15, 1.36, -14.6), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
+		{ name = "TrophyPedestal_2", group = "trophy", kind = "block", pos = Vector3.new(17.8, 2, -14.6), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "TrophyCup_2", group = "trophy", kind = "cyl", pos = Vector3.new(17.8, 3.2, -14.6), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
+		{ name = "TrophyGlow_2", group = "trophy", kind = "cyl", pos = Vector3.new(17.8, 1.36, -14.6), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
+		{ name = "TrophyPedestal_3", group = "trophy", kind = "block", pos = Vector3.new(20.6, 2, -14.6), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "TrophyCup_3", group = "trophy", kind = "cyl", pos = Vector3.new(20.6, 3.2, -14.6), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
+		{ name = "TrophyGlow_3", group = "trophy", kind = "cyl", pos = Vector3.new(20.6, 1.36, -14.6), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
 		{ name = "RankBoard", group = "board", kind = "block", pos = Vector3.new(-13.5, 9.5, 15.85), size = Vector3.new(7.4, 4.6, 0.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "РЕЙТИНГ ФАБРИК\n1. —\n2. —\n3. —", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
 		{ name = "RankBoardFrame", group = "board", kind = "block", pos = Vector3.new(-13.5, 9.5, 15.65), size = Vector3.new(8, 5.2, 0.16), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
 		{ name = "RunwayLine_L", group = "floor", kind = "block", pos = Vector3.new(-3.6, 1.35, 0), size = Vector3.new(0.22, 0.06, 28), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
@@ -378,116 +378,119 @@ MapConfig.Plots = {
 		-- openAngle — ЗНАКОВЫЙ угол: «+» = уходит в аннекс (+X),
 		-- «−» = уходит в зал цеха (−X). Здесь +105°: петля стоит
 		-- на краю проёма со стороны −Z, аннекс — за стеной (+X).
+		-- Проём стоит в середине правой стены цеха (doorZ = 0),
+		-- аннекс симметричен относительно оси цеха: крыло-хранилище
+		-- посажено по центру, а не висит на дальнем углу.
 		vault = {
 			wallX = 22.6,
 			holeR = 3.8,
 			holeY = 5.12,
-			doorZ = 11.4,
+			doorZ = 0,
 			leafR = 4.2,
 			leafT = 0.5,
 			leafX = 23.25,
-			hingeZ = 6.85,
+			hingeZ = -4.55,
 			openAngle = 105,
 			annexX0 = 23,
 			annexX1 = 47,
-			annexZ0 = 2.2,
-			annexZ1 = 18.8,
+			annexZ0 = -8.3,
+			annexZ1 = 8.3,
 			ceilY = 13,
 			gaugeX = 40,
 			gaugeY = 7.4,
-			gaugeZ = 17.6,
+			gaugeZ = 7.1,
 			leverX = 20.9,
 			leverY = 5,
-			leverZ = 14.9,
+			leverZ = 5.1,
 		},
 		vaultProps = {
-		{ name = "VaultDoorLeaf", group = "door", kind = "cyl", pos = Vector3.new(23.25, 5.12, 11.4), size = Vector3.new(8.4, 8.4, 0.5), axis = "X", color = Color3.fromHex("#39445A"), material = Enum.Material.Metal, collide = true, shadow = true, dynamic = true },
-		{ name = "VaultDoorFace", group = "door", kind = "cyl", pos = Vector3.new(22.95, 5.12, 11.4), size = Vector3.new(7.4, 7.4, 0.12), axis = "X", color = Color3.fromHex("#232B3D"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_01", group = "door", kind = "ball", pos = Vector3.new(22.86, 6.3446, 14.3564), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_02", group = "door", kind = "ball", pos = Vector3.new(22.86, 8.0764, 12.6246), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_03", group = "door", kind = "ball", pos = Vector3.new(22.86, 8.0764, 10.1754), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_04", group = "door", kind = "ball", pos = Vector3.new(22.86, 6.3446, 8.4436), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_05", group = "door", kind = "ball", pos = Vector3.new(22.86, 3.8954, 8.4436), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_06", group = "door", kind = "ball", pos = Vector3.new(22.86, 2.1636, 10.1754), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_07", group = "door", kind = "ball", pos = Vector3.new(22.86, 2.1636, 12.6246), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultBolt_08", group = "door", kind = "ball", pos = Vector3.new(22.86, 3.8954, 14.3564), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelHub", group = "door", kind = "cyl", pos = Vector3.new(22.66, 5.12, 11.4), size = Vector3.new(1.5, 1.5, 0.5), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_01", group = "door", kind = "beam", pos = Vector3.new(22.66, 5.12, 14.1), to = Vector3.new(22.66, 6.2915, 13.8326), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_02", group = "door", kind = "beam", pos = Vector3.new(22.66, 6.2915, 13.8326), to = Vector3.new(22.66, 7.2309, 13.0834), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_03", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.2309, 13.0834), to = Vector3.new(22.66, 7.7523, 12.0008), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_04", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.7523, 12.0008), to = Vector3.new(22.66, 7.7523, 10.7992), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_05", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.7523, 10.7992), to = Vector3.new(22.66, 7.2309, 9.7166), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_06", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.2309, 9.7166), to = Vector3.new(22.66, 6.2915, 8.9674), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_07", group = "door", kind = "beam", pos = Vector3.new(22.66, 6.2915, 8.9674), to = Vector3.new(22.66, 5.12, 8.7), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_08", group = "door", kind = "beam", pos = Vector3.new(22.66, 5.12, 8.7), to = Vector3.new(22.66, 3.9485, 8.9674), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_09", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.9485, 8.9674), to = Vector3.new(22.66, 3.0091, 9.7166), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_10", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.0091, 9.7166), to = Vector3.new(22.66, 2.4877, 10.7992), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_11", group = "door", kind = "beam", pos = Vector3.new(22.66, 2.4877, 10.7992), to = Vector3.new(22.66, 2.4877, 12.0008), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_12", group = "door", kind = "beam", pos = Vector3.new(22.66, 2.4877, 12.0008), to = Vector3.new(22.66, 3.0091, 13.0834), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_13", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.0091, 13.0834), to = Vector3.new(22.66, 3.9485, 13.8326), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelRim_14", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.9485, 13.8326), to = Vector3.new(22.66, 5.12, 14.1), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelSpoke_1", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.12, 12.15), to = Vector3.new(22.58, 5.12, 14), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelSpoke_2", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.7695, 11.775), to = Vector3.new(22.58, 7.3717, 12.7), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelSpoke_3", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.7695, 11.025), to = Vector3.new(22.58, 7.3717, 10.1), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelSpoke_4", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.12, 10.65), to = Vector3.new(22.58, 5.12, 8.8), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelSpoke_5", group = "door", kind = "beam", pos = Vector3.new(22.58, 4.4705, 11.025), to = Vector3.new(22.58, 2.8683, 10.1), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultWheelSpoke_6", group = "door", kind = "beam", pos = Vector3.new(22.58, 4.4705, 11.775), to = Vector3.new(22.58, 2.8683, 12.7), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultHingePost", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 5.25, 6.85), size = Vector3.new(0.55, 0.55, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "VaultHingeCap", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 9.22, 6.85), size = Vector3.new(0.6, 0.6, 0.4), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "VaultGaugeFrame", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 17.85), size = Vector3.new(6.4, 6.4, 0.18), axis = "Z", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
-		{ name = "VaultGaugeDial", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 17.7), size = Vector3.new(5.5, 5.5, 0.14), axis = "Z", color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "VaultGaugeTick_1", group = "gauge", kind = "block", pos = Vector3.new(40, 10, 17.63), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
-		{ name = "VaultGaugeTick_2", group = "gauge", kind = "block", pos = Vector3.new(37.8, 6.05, 17.63), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
-		{ name = "VaultGaugeTick_3", group = "gauge", kind = "block", pos = Vector3.new(42.2, 6.05, 17.63), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
-		{ name = "VaultGaugeNeedle", group = "gaugeNeedle", kind = "beam", pos = Vector3.new(40, 7.4, 17.53), to = Vector3.new(40, 9.8, 17.53), size = Vector3.new(0.2, 0.2, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, dynamic = true },
-		{ name = "VaultGaugeHub", group = "gaugeNeedle", kind = "cyl", pos = Vector3.new(40, 7.4, 17.48), size = Vector3.new(0.6, 0.6, 0.22), axis = "Z", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultGoldLayer_1", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 1.67, 10.5), size = Vector3.new(6.6, 0.7, 5.28), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 0 },
-		{ name = "VaultGoldLayer_2", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 2.37, 10.5), size = Vector3.new(5.8, 0.7, 4.64), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100 },
-		{ name = "VaultGoldLayer_3", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.07, 10.5), size = Vector3.new(5, 0.7, 4), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 500 },
-		{ name = "VaultGoldLayer_4", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.77, 10.5), size = Vector3.new(4.2, 0.7, 3.36), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 2000 },
-		{ name = "VaultGoldLayer_5", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 4.47, 10.5), size = Vector3.new(3.4, 0.7, 2.72), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultGoldLayer_6", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 5.17, 10.5), size = Vector3.new(2.6, 0.7, 2.08), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartTub_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 2.27, 4.8), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 8000 },
-		{ name = "VaultCartLoad_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 3.12, 4.8), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_1", group = "fillCart1", kind = "cyl", pos = Vector3.new(32.9, 1.62, 4), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_2", group = "fillCart1", kind = "cyl", pos = Vector3.new(35.1, 1.62, 4), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_3", group = "fillCart1", kind = "cyl", pos = Vector3.new(32.9, 1.62, 5.6), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_4", group = "fillCart1", kind = "cyl", pos = Vector3.new(35.1, 1.62, 5.6), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartTub_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 2.27, 16.8), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 30000 },
-		{ name = "VaultCartLoad_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 3.12, 16.8), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_1", group = "fillCart2", kind = "cyl", pos = Vector3.new(32.9, 1.62, 16), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_2", group = "fillCart2", kind = "cyl", pos = Vector3.new(35.1, 1.62, 16), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_3", group = "fillCart2", kind = "cyl", pos = Vector3.new(32.9, 1.62, 17.6), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_4", group = "fillCart2", kind = "cyl", pos = Vector3.new(35.1, 1.62, 17.6), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartTub_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.6, 2.27, 10.5), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 100000 },
-		{ name = "VaultCartLoad_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.6, 3.12, 10.5), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_1", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, 9.7), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_2", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.7, 1.62, 9.7), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_3", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, 11.3), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_4", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.7, 1.62, 11.3), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultBag_1", group = "fillBag1", kind = "ball", pos = Vector3.new(43, 2.07, 4.4), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 2000 },
-		{ name = "VaultBagTie_1", group = "fillBag1", kind = "block", pos = Vector3.new(43, 2.82, 4.4), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 2000 },
-		{ name = "VaultBag_2", group = "fillBag2", kind = "ball", pos = Vector3.new(43, 2.07, 6.8), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 8000 },
-		{ name = "VaultBagTie_2", group = "fillBag2", kind = "block", pos = Vector3.new(43, 2.82, 6.8), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultBag_3", group = "fillBag3", kind = "ball", pos = Vector3.new(37, 2.07, 16.8), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 30000 },
-		{ name = "VaultBagTie_3", group = "fillBag3", kind = "block", pos = Vector3.new(37, 2.82, 16.8), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultBag_4", group = "fillBag4", kind = "ball", pos = Vector3.new(39.6, 2.07, 16.8), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 100000 },
-		{ name = "VaultBagTie_4", group = "fillBag4", kind = "block", pos = Vector3.new(39.6, 2.82, 16.8), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultPack_1", group = "fillPack1", kind = "block", pos = Vector3.new(36.6, 1.545, 4.4), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100 },
-		{ name = "VaultPack_2", group = "fillPack2", kind = "block", pos = Vector3.new(39.8, 1.545, 4.4), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 500 },
-		{ name = "VaultPack_3", group = "fillPack3", kind = "block", pos = Vector3.new(33.6, 1.545, 8.4), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 2000 },
-		{ name = "VaultPack_4", group = "fillPack4", kind = "block", pos = Vector3.new(33.6, 1.545, 11.6), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 8000 },
-		{ name = "VaultPack_5", group = "fillPack5", kind = "block", pos = Vector3.new(44.6, 1.545, 13.4), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 30000 },
-		{ name = "VaultPack_6", group = "fillPack6", kind = "block", pos = Vector3.new(41.6, 1.545, 16.8), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100000 },
-		{ name = "VaultTower_1_1", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 1.57, 13.6), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
-		{ name = "VaultTower_1_2", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 2.07, 13.6), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
-		{ name = "VaultTower_1_3", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 2.57, 13.6), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
-		{ name = "VaultTower_2_1", group = "fillTower2", kind = "block", pos = Vector3.new(38, 1.57, 6), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
-		{ name = "VaultTower_2_2", group = "fillTower2", kind = "block", pos = Vector3.new(38, 2.07, 6), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
-		{ name = "VaultTower_2_3", group = "fillTower2", kind = "block", pos = Vector3.new(38, 2.57, 6), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
-		{ name = "VaultTower_3_1", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 1.57, 15.4), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
-		{ name = "VaultTower_3_2", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.07, 15.4), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
-		{ name = "VaultTower_3_3", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.57, 15.4), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
+		{ name = "VaultDoorLeaf", group = "door", kind = "cyl", pos = Vector3.new(23.25, 5.12, 0), size = Vector3.new(8.4, 8.4, 0.5), axis = "X", color = Color3.fromHex("#39445A"), material = Enum.Material.Metal, collide = true, shadow = true, dynamic = true },
+		{ name = "VaultDoorFace", group = "door", kind = "cyl", pos = Vector3.new(22.95, 5.12, 0), size = Vector3.new(7.4, 7.4, 0.12), axis = "X", color = Color3.fromHex("#232B3D"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_01", group = "door", kind = "ball", pos = Vector3.new(22.86, 6.3446, 2.9564), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_02", group = "door", kind = "ball", pos = Vector3.new(22.86, 8.0764, 1.2246), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_03", group = "door", kind = "ball", pos = Vector3.new(22.86, 8.0764, -1.2246), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_04", group = "door", kind = "ball", pos = Vector3.new(22.86, 6.3446, -2.9564), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_05", group = "door", kind = "ball", pos = Vector3.new(22.86, 3.8954, -2.9564), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_06", group = "door", kind = "ball", pos = Vector3.new(22.86, 2.1636, -1.2246), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_07", group = "door", kind = "ball", pos = Vector3.new(22.86, 2.1636, 1.2246), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultBolt_08", group = "door", kind = "ball", pos = Vector3.new(22.86, 3.8954, 2.9564), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#F2DC9A"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelHub", group = "door", kind = "cyl", pos = Vector3.new(22.66, 5.12, 0), size = Vector3.new(1.5, 1.5, 0.5), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_01", group = "door", kind = "beam", pos = Vector3.new(22.66, 5.12, 2.7), to = Vector3.new(22.66, 6.2915, 2.4326), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_02", group = "door", kind = "beam", pos = Vector3.new(22.66, 6.2915, 2.4326), to = Vector3.new(22.66, 7.2309, 1.6834), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_03", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.2309, 1.6834), to = Vector3.new(22.66, 7.7523, 0.6008), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_04", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.7523, 0.6008), to = Vector3.new(22.66, 7.7523, -0.6008), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_05", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.7523, -0.6008), to = Vector3.new(22.66, 7.2309, -1.6834), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_06", group = "door", kind = "beam", pos = Vector3.new(22.66, 7.2309, -1.6834), to = Vector3.new(22.66, 6.2915, -2.4326), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_07", group = "door", kind = "beam", pos = Vector3.new(22.66, 6.2915, -2.4326), to = Vector3.new(22.66, 5.12, -2.7), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_08", group = "door", kind = "beam", pos = Vector3.new(22.66, 5.12, -2.7), to = Vector3.new(22.66, 3.9485, -2.4326), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_09", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.9485, -2.4326), to = Vector3.new(22.66, 3.0091, -1.6834), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_10", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.0091, -1.6834), to = Vector3.new(22.66, 2.4877, -0.6008), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_11", group = "door", kind = "beam", pos = Vector3.new(22.66, 2.4877, -0.6008), to = Vector3.new(22.66, 2.4877, 0.6008), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_12", group = "door", kind = "beam", pos = Vector3.new(22.66, 2.4877, 0.6008), to = Vector3.new(22.66, 3.0091, 1.6834), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_13", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.0091, 1.6834), to = Vector3.new(22.66, 3.9485, 2.4326), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelRim_14", group = "door", kind = "beam", pos = Vector3.new(22.66, 3.9485, 2.4326), to = Vector3.new(22.66, 5.12, 2.7), size = Vector3.new(0.32, 0.32, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelSpoke_1", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.12, 0.75), to = Vector3.new(22.58, 5.12, 2.6), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelSpoke_2", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.7695, 0.375), to = Vector3.new(22.58, 7.3717, 1.3), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelSpoke_3", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.7695, -0.375), to = Vector3.new(22.58, 7.3717, -1.3), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelSpoke_4", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.12, -0.75), to = Vector3.new(22.58, 5.12, -2.6), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelSpoke_5", group = "door", kind = "beam", pos = Vector3.new(22.58, 4.4705, -0.375), to = Vector3.new(22.58, 2.8683, -1.3), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultWheelSpoke_6", group = "door", kind = "beam", pos = Vector3.new(22.58, 4.4705, 0.375), to = Vector3.new(22.58, 2.8683, 1.3), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultHingePost", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 5.25, -4.55), size = Vector3.new(0.55, 0.55, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "VaultHingeCap", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 9.22, -4.55), size = Vector3.new(0.6, 0.6, 0.4), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "VaultGaugeFrame", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 7.35), size = Vector3.new(6.4, 6.4, 0.18), axis = "Z", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
+		{ name = "VaultGaugeDial", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 7.2), size = Vector3.new(5.5, 5.5, 0.14), axis = "Z", color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "VaultGaugeTick_1", group = "gauge", kind = "block", pos = Vector3.new(40, 10, 7.13), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
+		{ name = "VaultGaugeTick_2", group = "gauge", kind = "block", pos = Vector3.new(37.8, 6.05, 7.13), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
+		{ name = "VaultGaugeTick_3", group = "gauge", kind = "block", pos = Vector3.new(42.2, 6.05, 7.13), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
+		{ name = "VaultGaugeNeedle", group = "gaugeNeedle", kind = "beam", pos = Vector3.new(40, 7.4, 7.03), to = Vector3.new(40, 9.8, 7.03), size = Vector3.new(0.2, 0.2, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, dynamic = true },
+		{ name = "VaultGaugeHub", group = "gaugeNeedle", kind = "cyl", pos = Vector3.new(40, 7.4, 6.98), size = Vector3.new(0.6, 0.6, 0.22), axis = "Z", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, dynamic = true },
+		{ name = "VaultGoldLayer_1", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 1.67, 0), size = Vector3.new(6.6, 0.7, 5.28), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 0 },
+		{ name = "VaultGoldLayer_2", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 2.37, 0), size = Vector3.new(5.8, 0.7, 4.64), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100 },
+		{ name = "VaultGoldLayer_3", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.07, 0), size = Vector3.new(5, 0.7, 4), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 500 },
+		{ name = "VaultGoldLayer_4", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.77, 0), size = Vector3.new(4.2, 0.7, 3.36), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 2000 },
+		{ name = "VaultGoldLayer_5", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 4.47, 0), size = Vector3.new(3.4, 0.7, 2.72), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultGoldLayer_6", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 5.17, 0), size = Vector3.new(2.6, 0.7, 2.08), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartTub_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 2.27, -5.7), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 8000 },
+		{ name = "VaultCartLoad_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 3.12, -5.7), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartWheel_1_1", group = "fillCart1", kind = "cyl", pos = Vector3.new(32.9, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartWheel_1_2", group = "fillCart1", kind = "cyl", pos = Vector3.new(35.1, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartWheel_1_3", group = "fillCart1", kind = "cyl", pos = Vector3.new(32.9, 1.62, -4.9), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartWheel_1_4", group = "fillCart1", kind = "cyl", pos = Vector3.new(35.1, 1.62, -4.9), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartTub_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 2.27, 6.3), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 30000 },
+		{ name = "VaultCartLoad_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 3.12, 6.3), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartWheel_2_1", group = "fillCart2", kind = "cyl", pos = Vector3.new(32.9, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartWheel_2_2", group = "fillCart2", kind = "cyl", pos = Vector3.new(35.1, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartWheel_2_3", group = "fillCart2", kind = "cyl", pos = Vector3.new(32.9, 1.62, 7.1), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartWheel_2_4", group = "fillCart2", kind = "cyl", pos = Vector3.new(35.1, 1.62, 7.1), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartTub_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.6, 2.27, 0), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 100000 },
+		{ name = "VaultCartLoad_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.6, 3.12, 0), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultCartWheel_3_1", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, -0.8), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultCartWheel_3_2", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.7, 1.62, -0.8), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultCartWheel_3_3", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, 0.8), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultCartWheel_3_4", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.7, 1.62, 0.8), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultBag_1", group = "fillBag1", kind = "ball", pos = Vector3.new(43, 2.07, -6.1), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 2000 },
+		{ name = "VaultBagTie_1", group = "fillBag1", kind = "block", pos = Vector3.new(43, 2.82, -6.1), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 2000 },
+		{ name = "VaultBag_2", group = "fillBag2", kind = "ball", pos = Vector3.new(43, 2.07, -3.7), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 8000 },
+		{ name = "VaultBagTie_2", group = "fillBag2", kind = "block", pos = Vector3.new(43, 2.82, -3.7), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultBag_3", group = "fillBag3", kind = "ball", pos = Vector3.new(37, 2.07, 6.3), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 30000 },
+		{ name = "VaultBagTie_3", group = "fillBag3", kind = "block", pos = Vector3.new(37, 2.82, 6.3), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultBag_4", group = "fillBag4", kind = "ball", pos = Vector3.new(39.6, 2.07, 6.3), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 100000 },
+		{ name = "VaultBagTie_4", group = "fillBag4", kind = "block", pos = Vector3.new(39.6, 2.82, 6.3), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultPack_1", group = "fillPack1", kind = "block", pos = Vector3.new(36.6, 1.545, -6.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100 },
+		{ name = "VaultPack_2", group = "fillPack2", kind = "block", pos = Vector3.new(39.8, 1.545, -6.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 500 },
+		{ name = "VaultPack_3", group = "fillPack3", kind = "block", pos = Vector3.new(33.6, 1.545, -2.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 2000 },
+		{ name = "VaultPack_4", group = "fillPack4", kind = "block", pos = Vector3.new(33.6, 1.545, 1.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 8000 },
+		{ name = "VaultPack_5", group = "fillPack5", kind = "block", pos = Vector3.new(44.6, 1.545, 2.9), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 30000 },
+		{ name = "VaultPack_6", group = "fillPack6", kind = "block", pos = Vector3.new(41.6, 1.545, 6.3), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100000 },
+		{ name = "VaultTower_1_1", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 1.57, 3.1), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
+		{ name = "VaultTower_1_2", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 2.07, 3.1), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
+		{ name = "VaultTower_1_3", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 2.57, 3.1), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
+		{ name = "VaultTower_2_1", group = "fillTower2", kind = "block", pos = Vector3.new(38, 1.57, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
+		{ name = "VaultTower_2_2", group = "fillTower2", kind = "block", pos = Vector3.new(38, 2.07, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
+		{ name = "VaultTower_2_3", group = "fillTower2", kind = "block", pos = Vector3.new(38, 2.57, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
+		{ name = "VaultTower_3_1", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 1.57, 4.9), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
+		{ name = "VaultTower_3_2", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.07, 4.9), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
+		{ name = "VaultTower_3_3", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.57, 4.9), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
 		},
 	},
 
@@ -1314,6 +1317,66 @@ function MapConfig.validate(): boolean
 			end
 		end
 	end
+	-- ── 3c. Аннекс-хранилище банка: крыло-хранилище за корпусом цеха.
+	-- Крыло стоит в координатах участка, поэтому проверяем его на отмостку
+	-- участка, дорожки к фасадам и корпуса соседних цехов: вынести его
+	-- за участок или зацепить дорожку нельзя.
+	local vaultLab = P.Labs.Money
+	local vaultSpec = vaultLab.vault
+	if vaultSpec then
+		local wallT = P.WallThickness
+		local r = math.rad(vaultLab.rotY)
+		local c, s = math.cos(r), math.sin(r)
+		-- Габариты крыла в локальных осях цеха (x — вглубь, z — вдоль стены).
+		local ax0 = vaultSpec.annexX0 - wallT
+		local ax1 = vaultSpec.annexX1 + wallT / 2
+		local az0 = vaultSpec.annexZ0 - wallT / 2
+		local az1 = vaultSpec.annexZ1 + wallT / 2
+		-- Углы крыла в координатах участка.
+		local minX, maxX = math.huge, -math.huge
+		local minZ, maxZ = math.huge, -math.huge
+		for _, lx in ipairs({ ax0, ax1 }) do
+			for _, lz in ipairs({ az0, az1 }) do
+				local px = vaultLab.offset.X + lx * c + lz * s
+				local pz = vaultLab.offset.Z - lx * s + lz * c
+				minX = math.min(minX, px)
+				maxX = math.max(maxX, px)
+				minZ = math.min(minZ, pz)
+				maxZ = math.max(maxZ, pz)
+			end
+		end
+		-- Внутри отмостки участка.
+		local limit = half - P.BorderWidth
+		chk("аннекс хранилища: минус X за отмосткой", -limit - minX)
+		chk("аннекс хранилища: плюс X за отмосткой", maxX - limit)
+		chk("аннекс хранилища: минус Z за отмосткой", -limit - minZ)
+		chk("аннекс хранилища: плюс Z за отмосткой", maxZ - limit)
+		-- Крыло посажено по центру правой стены: проём — в середине стены,
+		-- аннекс — симметричен относительно оси цеха.
+		chk("аннекс хранилища: проём не в центре стены", math.abs(vaultSpec.doorZ))
+		chk("аннекс хранилища: крыло не симметрично оси цеха",
+			math.abs(vaultSpec.annexZ0 + vaultSpec.annexZ1))
+		-- Дорожки к фасадам.
+		for _, path in P.Paths do
+			local ox = math.min(maxX, path.x1) - math.max(minX, path.x0)
+			local oz = math.min(maxZ, path.z1) - math.max(minZ, path.z0)
+			if ox > EPS and oz > EPS then
+				chk("аннекс хранилища × " .. path.name, math.min(ox, oz))
+			end
+		end
+		-- Корпуса соседних цехов (свой цех — родитель крыла, его пропускаем).
+		for _, key in ipairs(orderedLabKeys) do
+			if key ~= "Money" then
+				local b = boxes[key]
+				local ox = math.min(maxX, b[4]) - math.max(minX, b[1])
+				local oz = math.min(maxZ, b[4]) - math.max(minZ, b[2])
+				if ox > EPS and oz > EPS then
+					chk("аннекс хранилища × " .. key, math.min(ox, oz))
+				end
+			end
+		end
+	end
+
 	if math.abs(MapConfig.Slots.PadSize.Y - (MapConfig.SurfaceLevels.SlotPadTop - MapConfig.SurfaceLevels.SlotPadBottom)) > EPS
 		or math.abs(MapConfig.Slots.LockCrystalHeight - (MapConfig.SurfaceLevels.SlotLockTop - MapConfig.SurfaceLevels.SlotLockBottom)) > EPS then
 		table.insert(problems, "слот: размеры площадки/замка не совпадают с уровнями SurfaceLevels")

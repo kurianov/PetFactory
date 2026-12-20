@@ -11,7 +11,8 @@
 переносятся из предыдущей поставки без изменений.
 
 Запуск:
-    python3 tools/build_release.py                       # пересобрать PetFactory_v6.1.zip
+    python3 tools/build_release.py --version 6.1 --sources current/v6.1 \
+        --out PetFactory_v6.1.zip --base PetFactory_v6.0.zip   # пересобрать поставку v6.1
     python3 tools/build_release.py --version 6.0 --sources current/v6.0 --out PetFactory_v6.0.zip
 """
 import argparse
