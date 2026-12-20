@@ -140,6 +140,8 @@ class Prop:
         spin_axis=None,
         model=None,
         allow_door=False,
+        dynamic=False,
+        reveal=None,
     ):
         self.name = name
         self.group = group
@@ -162,6 +164,8 @@ class Prop:
         self.spin_axis = spin_axis
         self.model = model
         self.allow_door = allow_door
+        self.dynamic = dynamic
+        self.reveal = reveal
 
     # ── геометрия ──────────────────────────────────────────────────────────
     def frame(self):
@@ -243,9 +247,61 @@ MIN_GAP = 0.08
 FLOOR_Y = 1.32
 DOOR_TOP = 11.6
 
+# ── АННЕКС-ХРАНИЛИЩЕ БАНКА ──────────────────────────────────────────────
+#  Круглый проём в ПРАВОЙ стене цеха (локально +X), за стеной — отдельный
+#  аннекс с наполнением. Створка вращается вокруг вертикальной петли и
+#  уходит внутрь аннекса; в зале цеха она не ходит.
+VAULT = {
+    # ── проём в правой стене цеха ─────────────────────────────────────
+    "wallX": 22.6,        # центр плоскости правой стены цеха
+    "holeR": 3.0,         # радиус круглого проёма (апогема 16-угольника)
+    "holeY": 4.32,        # центр проёма по высоте; низ проёма = пол цеха
+    "doorZ": 12.0,        # центр проёма вдоль стены
+    "leafR": 3.4,         # радиус створки (перекрывает проём)
+    "leafT": 0.45,        # толщина створки
+    "leafX": 23.225,      # плоскость створки (у наружной грани стены цеха)
+    "hingeZ": 8.25,       # вертикальная петля створки
+    # ЗНАКОВЫЙ угол открывания (градусы):
+    #   + — створка уходит в аннекс (в системе координат цеха это +X),
+    #   − — створка уходит в зал цеха (−X).
+    # Петля стоит на краю проёма со стороны −Z (hingeZ < doorZ), а аннекс
+    # вынесен за стену цеха (+X), поэтому створка уходит в аннекс: +105°.
+    # Отрицательный угол здесь недопустим: створка ушла бы в зал цеха
+    # (проверяется check_door_sweep — она бы упала).
+    "openAngle": 105,
+
+    # ── аннекс-хранилище за правой стеной ────────────────────────────
+    "annexX0": 23.0,      # внутренняя грань аннекса (наружная грань стены)
+    "annexX1": 43.0,      # центр наружной стены аннекса
+    "annexZ0": 3.8,       # центр передней стены аннекса
+    "annexZ1": 16.8,      # центр задней стены аннекса
+    "ceilY": 11.0,        # потолок хранилища
+    "gaugeX": 37.0,       # манометр на задней стене аннекса
+    "gaugeY": 6.6,
+    "gaugeZ": 15.6,       # плоскость стрелки манометра
+
+    # ── пост охраны в зале цеха (у края проёма) ─────────────────────
+    "leverX": 20.9,       # вертикальная ось рычага замка
+    "leverY": 5.0,
+    "leverZ": 14.9,
+}
+
+# Границы аудита для деталей аннекса-хранилища (локальные координаты цеха).
+# Проём и створка лежат у правой стены, поэтому граница шире по X.
+VAULT_BOUNDS = {
+    "x0": 22.2, "x1": 42.6,
+    "z0": 4.6, "z1": 16.0,
+    "y0": 0.8, "y1": VAULT["ceilY"],
+}
+
 LABS = {
     "Money": {
         "size": (46, 16, 34),
+        "offset": (-50, 0, 0),
+        "rotY": -90,
+        "label": "БАНК",
+        "signEn": "MONEY FACTORY",
+        "silhouette": "vault",
         "accent": PAL["gold"],
         "accent2": PAL["goldDeep"],
         "wall": "#1A1F2E",
@@ -257,6 +313,11 @@ LABS = {
     },
     "Research": {
         "size": (46, 15, 34),
+        "offset": (50, 0, 0),
+        "rotY": 90,
+        "label": "ЛАБОРАТОРИЯ",
+        "signEn": "RESEARCH LAB",
+        "silhouette": "core",
         "accent": PAL["cyan"],
         "accent2": PAL["cyanDeep"],
         "wall": "#141D2E",
@@ -268,6 +329,11 @@ LABS = {
     },
     "Upgrade": {
         "size": (44, 16, 34),
+        "offset": (0, 0, 50),
+        "rotY": 0,
+        "label": "БАШНЯ ДНК",
+        "signEn": "DNA UPGRADE LAB",
+        "silhouette": "flask",
         "accent": PAL["violet"],
         "accent2": PAL["violetDeep"],
         "wall": "#1A1626",
@@ -347,29 +413,25 @@ def money_props():
     gold_deep = PAL["goldDeep"]
     d1, d2, d3 = PAL["shell1"], PAL["shell2"], PAL["shell3"]
 
-    # ── круглый сейф в проёме задней стены ────────────────────────────────
-    p.append(Prop("VaultRimOuter", "vault", kind="cyl", axis="Z", pos=(0, 6.6, 15.55),
-                  size=(8.6, 8.6, 0.5), color=d3, material="Metal", collide=True, shadow=True))
-    p.append(Prop("VaultRimGlow", "vault", kind="cyl", axis="Z", pos=(0, 6.6, 15.35),
-                  size=(7.8, 7.8, 0.2), color=gold, material="Neon"))
-    p.append(Prop("VaultDoorLeaf", "vault", kind="cyl", axis="Z", pos=(0, 6.6, 15.0),
-                  size=(6.8, 6.8, 0.45), color="#39445A", material="Metal", collide=True, shadow=True))
-    p.append(Prop("VaultDoorFace", "vault", kind="cyl", axis="Z", pos=(0, 6.6, 14.72),
-                  size=(5.4, 5.4, 0.14), color=gold_deep, material="Metal", shadow=True))
-    add_ring_of_balls(p, "VaultBolt", "vault", V(0, 6.6, 14.6), 2.9, 6, 0.24, "#F2DC9A")
-    p.append(Prop("VaultWheelHub", "vault", kind="cyl", axis="Z", pos=(0, 6.6, 14.4),
-                  size=(0.9, 0.9, 0.3), color=gold, material="Metal", shadow=True))
-    for i in range(4):
-        a = math.radians(i * 90 + 45)
-        p.append(Prop("VaultWheelSpoke_%d" % (i + 1), "vault", kind="beam",
-                      pos=(math.cos(a) * 0.45, 6.6 + math.sin(a) * 0.45, 14.36),
-                      to=(math.cos(a) * 1.9, 6.6 + math.sin(a) * 1.9, 14.36),
-                      size=(0.16, 0.16, 0), color=gold, material="Metal", shadow=True))
-    p.append(Prop("VaultStatusLamp", "vault", kind="ball", pos=(-6.2, 11.8, 15.6),
+    # ── пульт управления дверью у круглого проёма (правый бок цеха) ───────
+    #    Стойка стоит перед стеной: проём в стене на x = 22.6, z = 12.
+    p.append(Prop("VaultSwitchStand", "vault", kind="block", pos=(20.8, 2.22, 10.2),
+                  size=(0.8, 1.8, 0.8), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("VaultSwitchBox", "vault", kind="block", pos=(20.8, 3.62, 10.2),
+                  size=(0.7, 1.0, 1.2), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("VaultSwitchButton", "vault", kind="ball", pos=(20.8, 3.62, 9.2),
+                  size=(0.5, 0.5, 0.5), color=gold, material="Neon", pulse=0.15))
+    p.append(Prop("VaultSwitchPlate", "vault", kind="block", pos=(20.4, 4.5, 10.2),
+                  size=(0.16, 0.7, 2.2), color="#10141F", material="SmoothPlastic", shadow=True,
+                  text="ДВЕРЬ", text_color=gold, text_face="Left"))
+
+    # ── табло и лампа состояния хранилища над проёмом ─────────────────────
+    p.append(Prop("VaultStatusPlate", "vault", kind="block", pos=(21.95, 9.0, 12.0),
+                  size=(0.2, 1.6, 4.4), color="#10141F", material="SmoothPlastic", shadow=True,
+                  text="ХРАНИЛИЩЕ\nЗАЩИЩЕНО", text_color=gold, text_face="Left"))
+    p.append(Prop("VaultStatusLamp", "vault", kind="ball", pos=(21.7, 10.4, 12.0),
                   size=(0.8, 0.8, 0.8), color=PAL["green"], material="Neon", pulse=0.18))
-    p.append(Prop("VaultStatusPlate", "vault", kind="block", pos=(0, 13.0, 15.85),
-                  size=(4.4, 1.0, 0.2), color="#10141F", material="SmoothPlastic", shadow=True,
-                  text="ХРАНИЛИЩЕ\nЗАЩИЩЕНО", text_color=gold, text_face="Front"))
+
 
     # ── денежное ядро: подвесной шар с орбом и кольцами ───────────────────
     p.append(Prop("CoreMount", "core", kind="cyl", axis="Y", pos=(0, 15.1, 7.0),
@@ -499,18 +561,20 @@ def money_props():
                       pos=(18.35, 2.1, -8.6 + i * 0.6), size=(0.3, 0.3, 0.3),
                       color=gold, material="Neon"))
 
-    # ── пост охраны у хранилища ───────────────────────────────────────────
-    p.append(Prop("GuardPedestal", "guard", pos=(6.0, 1.92, 13.0), size=(1.6, 1.2, 1.6),
+    # ── пост охраны у круглого проёма (правый бок цеха) ───────────────────
+    p.append(Prop("GuardPedestal", "guard", pos=(20.9, 1.82, 15.2), size=(1.4, 1.0, 1.4),
                   color=d2, material="Metal", collide=True, shadow=True))
-    p.append(Prop("GuardPost", "guard", kind="cyl", axis="Y", pos=(6.0, 3.4, 13.0),
-                  size=(0.4, 0.4, 2.0), color=PAL["steelDark"], material="Metal", shadow=True))
-    p.append(Prop("GuardLamp", "guard", kind="ball", pos=(6.0, 4.6, 13.0),
-                  size=(0.6, 0.6, 0.6), color=PAL["green"], material="Neon", pulse=0.2))
-    p.append(Prop("GuardLever", "guard", kind="beam", pos=(6.0, 2.9, 13.0),
-                  to=(6.7, 3.4, 13.0), size=(0.18, 0.18, 0), color=gold, material="Metal"))
-    p.append(Prop("GuardPlate", "guard", pos=(6.0, 5.4, 12.75), size=(1.8, 0.8, 0.16),
+    p.append(Prop("GuardPost", "guard", kind="cyl", axis="Y", pos=(20.9, 4.05, 15.2),
+                  size=(0.5, 0.5, 3.4), color=PAL["steelDark"], material="Metal", shadow=True))
+    p.append(Prop("GuardLamp", "guard", kind="ball", pos=(20.9, 6.3, 15.2),
+                  size=(0.7, 0.7, 0.7), color=PAL["green"], material="Neon", pulse=0.2))
+    p.append(Prop("GuardLever", "guard", kind="block",
+                  pos=(VAULT["leverX"], VAULT["leverY"], VAULT["leverZ"] - 0.7),
+                  size=(0.35, 0.35, 1.4), color=gold, material="Metal", shadow=True,
+                  dynamic=True))
+    p.append(Prop("GuardPlate", "guard", pos=(20.5, 4.6, 15.2), size=(0.16, 0.6, 1.6),
                   color="#10141F", material="SmoothPlastic", shadow=True,
-                  text="ПОСТ ОХРАНЫ", text_color=gold, text_face="Front"))
+                  text="ПОСТ ОХРАНЫ", text_color=gold, text_face="Left"))
 
     # ── золотые трофеи у восточной стены ──────────────────────────────────
     for i, (z, col) in enumerate(((-2.0, "#B87333"), (3.0, "#C8D0DA"), (8.0, gold))):
@@ -568,6 +632,151 @@ def money_props():
 # ════════════════════════════════════════════════════════════════════════════
 #  ЦЕХ «ИССЛЕДОВАТЕЛЬСКАЯ ЛАБОРАТОРИЯ» (Igra: Research Lab)
 # ════════════════════════════════════════════════════════════════════════════
+
+
+def money_vault_props():
+    """Аннекс-хранилище за правой стеной банка.
+
+    Круглая створка в проёме боковой стены, манометр на дальней стене
+    аннекса и наполнение, которое растёт ступенями по накоплению денег
+    (порог `reveal` — см. MapConfig.Vault.Thresholds).
+
+    Створка и её маховик помечены `dynamic`: сервер вращает их вокруг
+    вертикальной петли. Всё остальное — статичная обвязка и наполнение.
+    """
+    p = []
+    gold = PAL["gold"]
+    gold_deep = PAL["goldDeep"]
+    d2 = PAL["shell2"]
+    steel = PAL["steel"]
+    v = VAULT
+
+    hole_y = v["holeY"]
+    door_z = v["doorZ"]
+    leaf_x = v["leafX"]
+    leaf_t = v["leafT"]
+    face_x = leaf_x - leaf_t / 2          # плоскость створки со стороны зала
+
+    # ── створка двери: круглая пластина в проёме боковой стены ─────────
+    p.append(Prop("VaultDoorLeaf", "door", kind="cyl", axis="X",
+                  pos=(leaf_x, hole_y, door_z),
+                  size=(v["leafR"] * 2, v["leafR"] * 2, leaf_t),
+                  color="#39445A", material="Metal", collide=True, shadow=True,
+                  dynamic=True))
+    p.append(Prop("VaultDoorFace", "door", kind="cyl", axis="X",
+                  pos=(face_x - 0.05, hole_y, door_z),
+                  size=(5.6, 5.6, 0.1), color=gold_deep, material="Metal",
+                  shadow=True, dynamic=True))
+    for i in range(8):
+        a = math.radians(i * 45 + 22.5)
+        p.append(Prop("VaultBolt_%02d" % (i + 1), "door", kind="ball",
+                      pos=(face_x - 0.12,
+                           hole_y + math.sin(a) * 2.6,
+                           door_z + math.cos(a) * 2.6),
+                      size=(0.26, 0.26, 0.26), color="#F2DC9A", material="Metal",
+                      shadow=True, dynamic=True))
+    p.append(Prop("VaultWheelHub", "door", kind="cyl", axis="X",
+                  pos=(face_x - 0.24, hole_y, door_z),
+                  size=(0.9, 0.9, 0.3), color=gold, material="Metal",
+                  shadow=True, dynamic=True))
+    for i in range(4):
+        a = math.radians(i * 90 + 45)
+        p.append(Prop("VaultWheelSpoke_%d" % (i + 1), "door", kind="beam",
+                      pos=(face_x - 0.29,
+                           hole_y + math.sin(a) * 0.45, door_z + math.cos(a) * 0.45),
+                      to=(face_x - 0.29,
+                          hole_y + math.sin(a) * 1.95, door_z + math.cos(a) * 1.95),
+                      size=(0.16, 0.16, 0), color=gold, material="Metal",
+                      shadow=True, dynamic=True))
+
+    # ── вертикальная петля створки (статичная) ─────────────────────────
+    p.append(Prop("VaultHingePost", "frame", kind="cyl", axis="Y",
+                  pos=(leaf_x, hole_y + 0.13, v["hingeZ"]),
+                  size=(0.5, 0.5, 7.3), color="#4A5261", material="Metal",
+                  shadow=True))
+    p.append(Prop("VaultHingeCap", "frame", kind="cyl", axis="Y",
+                  pos=(leaf_x, hole_y + 3.83, v["hingeZ"]),
+                  size=(0.8, 0.8, 0.35), color=gold, material="Metal", shadow=True))
+
+    # ── манометр на задней стене аннекса ──────────────────────────────
+    gx, gy, gz = v["gaugeX"], v["gaugeY"], v["gaugeZ"]
+    p.append(Prop("VaultGaugeFrame", "gauge", kind="cyl", axis="Z",
+                  pos=(gx, gy, gz + 0.25), size=(5.8, 5.8, 0.16),
+                  color=gold_deep, material="Metal", shadow=True))
+    p.append(Prop("VaultGaugeDial", "gauge", kind="cyl", axis="Z",
+                  pos=(gx, gy, gz + 0.1), size=(5.0, 5.0, 0.12),
+                  color="#10141F", material="SmoothPlastic", shadow=True))
+    for i, (tx, ty) in enumerate(((0, gy + 2.3), (-1.95, gy - 1.2), (1.95, gy - 1.2))):
+        p.append(Prop("VaultGaugeTick_%d" % (i + 1), "gauge", kind="block",
+                      pos=(gx + tx, ty, gz + 0.03), size=(0.5, 0.16, 0.08),
+                      color=steel, material="Neon"))
+    p.append(Prop("VaultGaugeNeedle", "gaugeNeedle", kind="beam",
+                  pos=(gx, gy, gz - 0.05), to=(gx, gy + 2.1, gz - 0.05),
+                  size=(0.18, 0.18, 0), color=PAL["red"], material="Neon",
+                  dynamic=True))
+    p.append(Prop("VaultGaugeHub", "gaugeNeedle", kind="cyl", axis="Z",
+                  pos=(gx, gy, gz - 0.1), size=(0.5, 0.5, 0.2),
+                  color=steel, material="Metal", shadow=True, dynamic=True))
+
+    # ── наполнение: золотая куча в дальней части аннекса ───────────────
+    pile_x, pile_z = 36.4, 10.3
+    for i in range(6):
+        w = 4.4 - i * 0.4
+        p.append(Prop("VaultGoldLayer_%d" % (i + 1), "fillPile", kind="block",
+                      pos=(pile_x, FLOOR_Y + 0.35 + i * 0.7, pile_z),
+                      size=(w, 0.7, w), color=gold_deep if i % 2 == 0 else gold,
+                      material="Metal", shadow=True,
+                      reveal=(0, 100, 500, 2000, 8000, 30000)[i]))
+
+    # ── наполнение: тележки с пачками денег ────────────────────────────
+    for i, (cx, cz) in enumerate(((32.0, 5.9), (32.0, 14.5), (40.6, 10.3))):
+        group = "fillCart%d" % (i + 1)
+        reveal = (8000, 30000, 100000)[i]
+        p.append(Prop("VaultCartTub_%d" % (i + 1), group, kind="block",
+                      pos=(cx, FLOOR_Y + 0.95, cz), size=(2.8, 1.2, 2.0),
+                      color=d2, material="Metal", collide=True, shadow=True,
+                      reveal=reveal))
+        p.append(Prop("VaultCartLoad_%d" % (i + 1), group, kind="block",
+                      pos=(cx, FLOOR_Y + 1.8, cz), size=(2.2, 0.5, 1.4),
+                      color=gold, material="Metal", shadow=True, reveal=reveal))
+        for j, (ox, oz) in enumerate(((-1.1, -0.8), (1.1, -0.8), (-1.1, 0.8), (1.1, 0.8))):
+            p.append(Prop("VaultCartWheel_%d_%d" % (i + 1, j + 1), group,
+                          kind="cyl", axis="X",
+                          pos=(cx + ox, FLOOR_Y + 0.3, cz + oz), size=(0.6, 0.6, 0.3),
+                          color=PAL["steelDark"], material="Metal", shadow=True,
+                          reveal=reveal))
+
+    # ── наполнение: мешки ──────────────────────────────────────────────
+    for i, (bx, bz) in enumerate(((41.2, 5.4), (41.2, 7.2), (35.0, 14.9), (38.2, 14.9))):
+        group = "fillBag%d" % (i + 1)
+        reveal = (2000, 8000, 30000, 100000)[i]
+        p.append(Prop("VaultBag_%d" % (i + 1), group, kind="ball",
+                      pos=(bx, FLOOR_Y + 0.75, bz), size=(1.5, 1.5, 1.5),
+                      color="#6B5A3A", material="Fabric", shadow=True, reveal=reveal))
+        p.append(Prop("VaultBagTie_%d" % (i + 1), group, kind="block",
+                      pos=(bx, FLOOR_Y + 1.5, bz), size=(0.3, 0.3, 0.3),
+                      color=gold, material="Metal", shadow=True, reveal=reveal))
+
+    # ── наполнение: пачки купюр на полу ─────────────────────────────────
+    for i, (px, pz) in enumerate(((34.5, 5.2), (38.8, 5.2), (31.6, 9.4),
+                                  (31.6, 11.6), (40.8, 12.9), (36.3, 13.3))):
+        group = "fillPack%d" % (i + 1)
+        reveal = (100, 500, 2000, 8000, 30000, 100000)[i]
+        p.append(Prop("VaultPack_%d" % (i + 1), group, kind="block",
+                      pos=(px, FLOOR_Y + 0.225, pz), size=(1.8, 0.45, 1.1),
+                      color="#3E8E68", material="SmoothPlastic", shadow=True,
+                      reveal=reveal))
+
+    # ── наполнение: башни купюр (верхние пороги) ───────────────────────
+    for i, (tx, tz) in enumerate(((31.9, 7.9), (37.2, 6.7), (40.9, 14.6))):
+        group = "fillTower%d" % (i + 1)
+        reveal = (300000, 1000000, 3000000)[i]
+        for k in range(3):
+            p.append(Prop("VaultTower_%d_%d" % (i + 1, k + 1), group, kind="block",
+                          pos=(tx, FLOOR_Y + 0.25 + k * 0.5, tz), size=(2.6, 0.5, 1.8),
+                          color=gold if k == 2 else "#3E8E68", material="Metal",
+                          shadow=True, reveal=reveal))
+    return p
 
 
 def research_props():
@@ -918,12 +1127,184 @@ def audit_lab(key, props, problems):
     return len(boxes)
 
 
+def sweep_sector():
+    """Сектор, который обходит створка двери при открывании (плоскость XZ).
+
+    Петля стоит в точке (leafX, hingeZ), центр створки — в (leafX, doorZ).
+    При повороте на openAngle створка описывает кольцевой сектор.
+
+    Угол ЗНАКОВЫЙ: отсчитывается от оси +Z (от петли к центру проёма) в
+    сторону +X (внутрь аннекса) при положительном openAngle и в сторону −X
+    (в зал цеха) при отрицательном.
+    """
+    v = VAULT
+    r_mid = v["doorZ"] - v["hingeZ"]
+    return {
+        "hx": v["leafX"],
+        "hz": v["hingeZ"],
+        "r_in": r_mid - v["leafR"],
+        "r_out": r_mid + v["leafR"],
+        "ang": math.radians(v["openAngle"]),
+    }
+
+
+def sweep_hit(box, sw, margin=0.15):
+    """Пересекает ли AABB сектор, который обходит створка двери.
+
+    Углы считаются в (−π, π]: 0 — направление +Z от петли, положительные
+    углы — поворот в сторону +X (в аннекс), отрицательные — в сторону −X
+    (в зал цеха). Сектор закрытый: от 0 до angMax по короткой дуге.
+    """
+    x = box["x0"]
+    while x <= box["x1"] + 1e-9:
+        z = box["z0"]
+        while z <= box["z1"] + 1e-9:
+            dx = x - sw["hx"]
+            dz = z - sw["hz"]
+            r = math.hypot(dx, dz)
+            if sw["r_in"] - margin <= r <= sw["r_out"] + margin:
+                if r < 1e-6:
+                    return True
+                ang = math.atan2(dx, dz)          # (−π, π]
+                slack = math.asin(min(1.0, margin / r))
+                if sw["ang"] >= 0:
+                    lo, hi = 0.0, sw["ang"] + slack
+                else:
+                    lo, hi = sw["ang"] - slack, 0.0
+                if lo <= ang <= hi:
+                    return True
+            z += 0.2
+        x += 0.2
+    return False
+
+
+def door_sweep_box():
+    """AABB, который занимает створка за весь ход открывания.
+
+    Сворка — диск радиуса leafR и толщины leafT, висящий на петле: при
+    повороте на угол θ её центр уходит из (leafX, doorZ) по дуге радиуса
+    doorZ − hingeZ, а сам диск наклоняется. Считаем габариты по
+    направлениям u (в плоскости диска) и n (нормаль к нему).
+    """
+    v = VAULT
+    r_mid = v["doorZ"] - v["hingeZ"]
+    half_t = v["leafT"] / 2.0
+    ang = math.radians(v["openAngle"])
+    box = {"x0": None, "x1": None, "z0": None, "z1": None}
+    steps = 180
+    for i in range(steps + 1):
+        theta = ang * (i / float(steps))
+        sin_t, cos_t = math.sin(theta), math.cos(theta)
+        # центр створки: поворот вектора (0, r_mid) на угол θ
+        cx = v["leafX"] + r_mid * sin_t
+        cz = v["hingeZ"] + r_mid * cos_t
+        # u — направление в плоскости диска, n — нормаль (толщина)
+        ex = v["leafR"] * abs(sin_t) + half_t * abs(cos_t)
+        ez = v["leafR"] * abs(cos_t) + half_t * abs(sin_t)
+        for key, value in (("x0", cx - ex), ("x1", cx + ex),
+                           ("z0", cz - ez), ("z1", cz + ez)):
+            if box[key] is None:
+                box[key] = value
+            else:
+                box[key] = min(box[key], value) if key in ("x0", "z0") else max(box[key], value)
+    return box
+
+
+def check_door_sweep(problems):
+    """Ход створки не должен выходить из аннекса и заходить в зал цеха."""
+    v = VAULT
+    b = VAULT_BOUNDS
+    box = door_sweep_box()
+    if box["x0"] < b["x0"] - EPS:
+        problems.append("ход створки: заходит в зал цеха (x=%.2f < %.2f)"
+                        % (box["x0"], b["x0"]))
+    if box["x1"] > b["x1"] + EPS:
+        problems.append("ход створки: выходит за дальнюю стенку аннекса (x=%.2f)" % box["x1"])
+    if box["z0"] < b["z0"] - EPS:
+        problems.append("ход створки: перед проёмом (z=%.2f < %.2f)" % (box["z0"], b["z0"]))
+    if box["z1"] > b["z1"] + EPS:
+        problems.append("ход створки: за дальней стеной аннекса (z=%.2f)" % box["z1"])
+    if v["openAngle"] > 0 and box["x0"] < v["annexX0"] - EPS:
+        problems.append("ход створки: створка пересекает стену цеха (x=%.2f < %.2f)"
+                        % (box["x0"], v["annexX0"]))
+    return box
+
+
+def audit_vault(props, hall_props, problems):
+    """Аудит аннекса-хранилища: свои границы, пересечения и ход створки."""
+    b = VAULT_BOUNDS
+    sw = sweep_sector()
+    leaf_y0 = VAULT["holeY"] - VAULT["leafR"]
+    leaf_y1 = VAULT["holeY"] + VAULT["leafR"]
+    boxes = []
+    for pr in props:
+        pb = pr.box()
+        boxes.append((pr, pb))
+        tag = "Money/vault/%s" % pr.name
+        if pb["x0"] < b["x0"] - EPS:
+            problems.append("%s: левее стенки хранилища (%.2f)" % (tag, b["x0"] - pb["x0"]))
+        if pb["x1"] > b["x1"] + EPS:
+            problems.append("%s: правее стенки хранилища (%.2f)" % (tag, pb["x1"] - b["x1"]))
+        if pb["z0"] < b["z0"] - EPS:
+            problems.append("%s: перед проёмом (%.2f)" % (tag, b["z0"] - pb["z0"]))
+        if pb["z1"] > b["z1"] + EPS:
+            problems.append("%s: за дальней стеной (%.2f)" % (tag, pb["z1"] - b["z1"]))
+        if pb["y0"] < b["y0"] - EPS:
+            problems.append("%s: ниже пола (%.2f)" % (tag, b["y0"] - pb["y0"]))
+        if pb["y1"] > b["y1"] + EPS:
+            problems.append("%s: выше потолка (%.2f)" % (tag, pb["y1"] - b["y1"]))
+        # Ход створки: статичные детали не должны попадать в сектор вращения.
+        # Группа "frame" (петля) стоит на самой оси вращения — её пропускаем.
+        if pr.group not in ("door", "frame"):
+            if pb["y1"] > leaf_y0 and pb["y0"] < leaf_y1 and sweep_hit(pb, sw):
+                problems.append("%s: попадает в ход створки двери" % tag)
+
+    # пересечения внутри аннекса
+    for i in range(len(boxes)):
+        pa, ba = boxes[i]
+        for j in range(i + 1, len(boxes)):
+            pb, bb = boxes[j]
+            if pa.group == pb.group:
+                continue
+            if bb["x0"] >= ba["x1"] - EPS:
+                continue
+            ov = overlap(ba, bb)
+            if ov > EPS:
+                problems.append("%s × %s: пересечение %.2f" % (pa.name, pb.name, ov))
+
+    # пересечения аннекса с залом цеха
+    hall_boxes = [(pr, pr.box()) for pr in hall_props]
+    for pr, pbx in boxes:
+        for hr, hbx in hall_boxes:
+            if pr.group == hr.group:
+                continue
+            if hbx["x0"] >= pbx["x1"] - EPS or pbx["x0"] >= hbx["x1"] - EPS:
+                continue
+            if hbx["y0"] >= pbx["y1"] - EPS or pbx["y0"] >= hbx["y1"] - EPS:
+                continue
+            if hbx["z0"] >= pbx["z1"] - EPS or pbx["z0"] >= hbx["z1"] - EPS:
+                continue
+            ov = overlap(pbx, hbx)
+            if ov > EPS:
+                problems.append("%s × %s: пересечение %.2f" % (pr.name, hr.name, ov))
+
+    # ход створки не должен задевать и зал цеха
+    for hr, hbx in hall_boxes:
+        if hbx["y1"] > leaf_y0 and hbx["y0"] < leaf_y1 and sweep_hit(hbx, sw):
+            problems.append("Money/%s: попадает в ход створки двери" % hr.name)
+
+    # весь ход створки должен помещаться в аннекс
+    check_door_sweep(problems)
+    return len(boxes)
+
+
 def audit_all():
     problems = []
     total = 0
     for key in ("Money", "Research", "Upgrade"):
         props = PROP_BUILDERS[key]()
         total += audit_lab(key, props, problems)
+    total += audit_vault(money_vault_props(), PROP_BUILDERS["Money"](), problems)
     return total, problems
 
 
@@ -967,6 +1348,12 @@ def luau_prop(pr):
         fields.append("pulse = %s" % num(pr.pulse))
     if pr.spin is not None:
         fields.append("spin = %s" % num(pr.spin))
+    if pr.allow_door:
+        fields.append("allowDoor = true")
+    if pr.dynamic:
+        fields.append("dynamic = true")
+    if pr.reveal is not None:
+        fields.append("reveal = %s" % num(pr.reveal))
     return "\t\t{ %s }," % ", ".join(fields)
 
 
@@ -982,7 +1369,13 @@ def emit():
         out.append("")
         out.append("\t%s = {" % key)
         out.append("\t\tkey = \"%s\"," % key)
-        out.append("\t\taccent = \"%s\"," % spec["accent"])
+        out.append("\t\toffset = Vector3.new(%s, %s, %s)," % tuple(num(v) for v in spec["offset"]))
+        out.append("\t\tsize   = Vector3.new(%s, %s, %s)," % tuple(num(v) for v in spec["size"]))
+        out.append("\t\trotY   = %s," % num(spec["rotY"]))
+        out.append("\t\tlabel  = \"%s\"," % spec["label"])
+        out.append("\t\tsignEn = \"%s\"," % spec["signEn"])
+        out.append("\t\tsilhouette = \"%s\"," % spec["silhouette"])
+        out.append("\t\taccent  = \"%s\"," % spec["accent"])
         out.append("\t\taccent2 = \"%s\"," % spec["accent2"])
         out.append("\t\twall = \"%s\"," % spec["wall"])
         out.append("\t\tslots = {")
@@ -996,6 +1389,22 @@ def emit():
         for pr in PROP_BUILDERS[key]():
             out.append(luau_prop(pr))
         out.append("\t\t},")
+        if key == "Money":
+            out.append("\t\t-- Аннекс-хранилище за правой стеной цеха. Створка круглая,")
+            out.append("\t\t-- openAngle — ЗНАКОВЫЙ угол: «+» = уходит в аннекс (+X),")
+            out.append("\t\t-- «−» = уходит в зал цеха (−X). Здесь +105°: петля стоит")
+            out.append("\t\t-- на краю проёма со стороны −Z, аннекс — за стеной (+X).")
+            out.append("\t\tvault = {")
+            for field in ("wallX", "holeR", "holeY", "doorZ", "leafR", "leafT",
+                          "leafX", "hingeZ", "openAngle", "annexX0", "annexX1",
+                          "annexZ0", "annexZ1", "ceilY", "gaugeX", "gaugeY",
+                          "gaugeZ", "leverX", "leverY", "leverZ"):
+                out.append("\t\t\t%s = %s," % (field, num(VAULT[field])))
+            out.append("\t\t},")
+            out.append("\t\tvaultProps = {")
+            for pr in money_vault_props():
+                out.append(luau_prop(pr))
+            out.append("\t\t},")
         out.append("\t},")
     return "\n".join(out)
 
@@ -1009,4 +1418,11 @@ if __name__ == "__main__":
         for pr in problems:
             print("  • " + pr)
         sys.exit(1)
-    print("АУДИТ OK · пропов всего %d" % total)
+    # В счёт цеха входят и детали аннекса-хранилища.
+    per_lab = {
+        "Money": len(PROP_BUILDERS["Money"]()) + len(money_vault_props()),
+        "Research": len(PROP_BUILDERS["Research"]()),
+        "Upgrade": len(PROP_BUILDERS["Upgrade"]()),
+    }
+    print("АУДИТ OK · пропов всего %d (Money %d / Research %d / Upgrade %d)"
+          % (total, per_lab["Money"], per_lab["Research"], per_lab["Upgrade"]))

@@ -109,7 +109,7 @@ function MapBuilder.cyl(props: { [string]: any }): Part
 	elseif axis == "X" then
 		-- цилиндр Roblox уже лежит вдоль X
 	elseif axis == "Z" then
-		cf = cf * CFrame.Angles(0, math.rad(90), 0)        -- X → Z
+		cf = cf * CFrame.Angles(0, math.rad(90), 0)        -- X → −Z (цилиндр симметричен)
 	else
 		-- произвольное направление: локальная X совмещается с axis
 		local dir = axis.Unit

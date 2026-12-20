@@ -31,8 +31,24 @@ local function isVector3(v)
 	return type(v) == "table" and rawget(v, "_kind") == "Vector3"
 end
 
-Vector3MT.__add = function(a, b) return vec3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
-Vector3MT.__sub = function(a, b) return vec3(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+local function isCFrame(v)
+	return type(v) == "table" and rawget(v, "_kind") == "CFrame"
+end
+
+Vector3MT.__add = function(a, b)
+	if isCFrame(b) then -- Vector3 + CFrame → CFrame
+		local mt = getmetatable(b)
+		return mt.__add(b, a)
+	end
+	return vec3(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+end
+Vector3MT.__sub = function(a, b)
+	if isCFrame(b) then
+		local mt = getmetatable(b)
+		return mt.__sub(b, a)
+	end
+	return vec3(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+end
 Vector3MT.__mul = function(a, b)
 	if type(a) == "number" then return vec3(a * b.X, a * b.Y, a * b.Z) end
 	if type(b) == "number" then return vec3(a.X * b, a.Y * b, a.Z * b) end
@@ -140,6 +156,25 @@ function CFrameMT.__eq(a, b)
 		and rawget(a, "_c2") == rawget(b, "_c2")
 		and rawget(a, "_c3") == rawget(b, "_c3")
 end
+
+-- CFrame ± Vector3 — сдвиг кадра (Roblox); Vector3 ± CFrame — тоже кадр.
+function CFrameMT.__add(a, b)
+	if isVector3(b) then
+		local p = rawget(a, "_p")
+		return cframe(vec3(p.X + b.X, p.Y + b.Y, p.Z + b.Z),
+			rawget(a, "_c1"), rawget(a, "_c2"), rawget(a, "_c3"))
+	end
+	return a
+end
+
+function CFrameMT.__sub(a, b)
+	if isVector3(b) then
+		local p = rawget(a, "_p")
+		return cframe(vec3(p.X - b.X, p.Y - b.Y, p.Z - b.Z),
+			rawget(a, "_c1"), rawget(a, "_c2"), rawget(a, "_c3"))
+	end
+	return a
+end
 function CFrameMT.__tostring(a)
 	return string.format("%s %s %s", tostring(rawget(a, "_p")), tostring(rawget(a, "_c1")), tostring(rawget(a, "_c2")))
 end
@@ -151,24 +186,26 @@ function CFrameMT.new(x, y, z)
 	return cframe(vec3(x or 0, y or 0, z or 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1))
 end
 
--- Одноосевые повороты (знаки как в Roblox).
+-- Одноосевые повороты. Знаки — как в Roblox: столбцы базиса кадра равны
+-- столбцам матрицы поворота, поэтому
+--   Angles(0, +90°, 0) переводит X в −Z,  Angles(0, 0, +90°) переводит X в +Y.
 local function rotX(a)
 	local c, s = math.cos(a), math.sin(a)
-	return cframe(vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, c, -s), vec3(0, s, c))
+	return cframe(vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, c, s), vec3(0, -s, c))
 end
 local function rotY(a)
 	local c, s = math.cos(a), math.sin(a)
-	return cframe(vec3(0, 0, 0), vec3(c, 0, s), vec3(0, 1, 0), vec3(-s, 0, c))
+	return cframe(vec3(0, 0, 0), vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c))
 end
 local function rotZ(a)
 	local c, s = math.cos(a), math.sin(a)
-	return cframe(vec3(0, 0, 0), vec3(c, -s, 0), vec3(s, c, 0), vec3(0, 0, 1))
+	return cframe(vec3(0, 0, 0), vec3(c, s, 0), vec3(-s, c, 0), vec3(0, 0, 1))
 end
 
--- Roblox: CFrame.Angles(rx, ry, rz) ≈ fromEulerAnglesXYZ.
--- В проекте Angles используется только по одной оси, поэтому порядок не влияет.
+-- Roblox: CFrame.Angles(rx, ry, rz) = fromEulerAnglesXYZ =
+-- Angles(rx,0,0) * Angles(0,ry,0) * Angles(0,0,rz).
 function CFrameMT.Angles(rx, ry, rz)
-	return rotY(ry) * rotX(rx) * rotZ(rz)
+	return rotZ(rz) * rotY(ry) * rotX(rx)
 end
 
 -- Roblox: −Z (LookVector) смотрит на цель, Up ≈ мировой +Y.
@@ -252,6 +289,59 @@ local CFrame = { new = CFrameMT.new, Angles = CFrameMT.Angles, lookAt = CFrameMT
 -- ════════════════════════════════════════════════════════════
 --  INSTANCES
 -- ════════════════════════════════════════════════════════════
+-- ════════════════════════════════════════════════════════════════════════
+--  СИГНАЛЫ (RBloxScriptSignal): Connect / Once / Fire / Wait
+-- ════════════════════════════════════════════════════════════════════════
+-- Текущая «спящая» корутина (nil = главный поток CLI, который не умеет yield)
+local activeCoroutineRef = nil
+
+local function makeSignal()
+	local handlers = {}
+	local signal = {}
+
+	function signal:Connect(fn)
+		table.insert(handlers, fn)
+		local conn = { Connected = true }
+		function conn:Disconnect()
+			self.Connected = false
+			for i, h in ipairs(handlers) do
+				if h == fn then table.remove(handlers, i) break end
+			end
+		end
+		return conn
+	end
+
+	function signal:Once(fn)
+		local wrapper
+		wrapper = function(...)
+			for i, h in ipairs(handlers) do
+				if h == wrapper then table.remove(handlers, i) break end
+			end
+			fn(...)
+		end
+		return self:Connect(wrapper)
+	end
+
+	function signal:Fire(...)
+		local snapshot = {}
+		for i, h in ipairs(handlers) do snapshot[i] = h end
+		-- обработчики в Roblox выполняются в отдельных потоках:
+		-- сбрасываем активную корутину, чтобы task.wait() внутри них не уступал управление
+		local prev = activeCoroutineRef
+		activeCoroutineRef = nil
+		for _, h in ipairs(snapshot) do
+			h(...)
+		end
+		activeCoroutineRef = prev
+	end
+
+	function signal:Wait()
+		return nil
+	end
+
+	return signal
+end
+
 local InstanceMT = {}
 
 local ClassParents = {
@@ -269,6 +359,13 @@ local ClassParents = {
 	UICorner = "GuiBase",
 	ProximityPrompt = "GuiBase",
 	CFrameValue = "Instance",
+	IntValue = "Instance",
+	NumberValue = "Instance",
+	StringValue = "Instance",
+	BoolValue = "Instance",
+	BindableEvent = "Instance",
+	RemoteEvent = "Instance",
+	Player = "Instance",
 	Atmosphere = "Instance",
 	BloomEffect = "Instance",
 	ColorCorrectionEffect = "Instance",
@@ -276,12 +373,24 @@ local ClassParents = {
 	PointLight = "Instance",
 }
 
+-- События, которые есть у конкретных классов
+local CLASS_EVENTS = {
+	ProximityPrompt = { "Triggered" },
+	BindableEvent = { "Event" },
+	RemoteEvent = { "FireServer", "OnServerEvent" },
+	Player = { "CharacterAdded", "AncestryChanged" },
+}
+
 local function newInstance(className)
 	local inst = setmetatable({}, InstanceMT)
 	rawset(inst, "_class", className)
 	rawset(inst, "_children", {})
 	rawset(inst, "_attributes", {})
+	rawset(inst, "_signals", {})
 	rawset(inst, "Name", className)
+	for _, eventName in ipairs(CLASS_EVENTS[className] or {}) do
+		inst._signals[eventName] = makeSignal()
+	end
 	return inst
 end
 
@@ -294,6 +403,9 @@ InstanceMT.__index = function(self, key)
 	end
 	local value = rawget(self, key)
 	if value ~= nil then return value end
+	-- сигналы событий
+	local signals = rawget(self, "_signals")
+	if signals and signals[key] then return signals[key] end
 	-- методы экземпляра (IsA, GetChildren, SetAttribute, ...)
 	local method = InstanceMT[key]
 	if method ~= nil then return method end
@@ -401,6 +513,13 @@ function InstanceMT.SetAttribute(self, key, value)
 	rawget(self, "_attributes")[key] = value
 end
 
+-- BindableEvent:Fire — серверные события между сервисами (PlotService.plotClaimed).
+function InstanceMT.Fire(self, ...)
+	local signals = rawget(self, "_signals")
+	local signal = signals and signals["Event"]
+	if signal then signal:Fire(...) end
+end
+
 function InstanceMT.GetAttribute(self, key)
 	return rawget(self, "_attributes")[key]
 end
@@ -490,6 +609,29 @@ local Lighting = newInstance("Lighting")
 local Workspace = newInstance("Folder")
 rawset(Workspace, "Name", "Workspace")
 
+-- Игроки: сервис с событиями PlayerAdded / PlayerRemoving
+local Players = newInstance("Players")
+rawset(Players, "Name", "Players")
+Players._signals.PlayerAdded = makeSignal()
+Players._signals.PlayerRemoving = makeSignal()
+
+function Players:GetPlayers()
+	local out = {}
+	for _, child in ipairs(rawget(self, "_children") or {}) do
+		if rawget(child, "_class") == "Player" then table.insert(out, child) end
+	end
+	return out
+end
+
+function Players:GetPlayerByUserId(userId)
+	for _, child in ipairs(rawget(self, "_children") or {}) do
+		if rawget(child, "_class") == "Player" and rawget(child, "UserId") == userId then
+			return child
+		end
+	end
+	return nil
+end
+
 local services = {
 	ReplicatedStorage = ReplicatedStorage,
 	ServerStorage = ServerStorage,
@@ -500,7 +642,7 @@ local services = {
 	CollectionService = CollectionService,
 	RunService = makeService("RunService"),
 	DataStoreService = makeService("DataStoreService"),
-	Players = makeService("Players"),
+	Players = Players,
 	HttpService = makeService("HttpService"),
 }
 
@@ -530,12 +672,48 @@ local function makeRandom(seed)
 	return rand
 end
 
-local taskLib = {
-	wait = function() end,
-	defer = function(fn) fn() end,
-	spawn = function(fn) fn() end,
-	delay = function(_, fn) fn() end,
-}
+-- ════════════════════════════════════════════════════════════════════════
+--  ЗАДАЧИ (task) НА КОРУТИНАХ
+--  Главный поток CLI не умеет уступать управление, поэтому task.wait()
+--  вне task.spawn() — мгновенный no-op (как раньше). Внутри task.spawn()
+--  корутина реально засыпает, и MOCK.step() её будит.
+-- ════════════════════════════════════════════════════════════════════════
+local taskLib = {}
+local suspendedCoroutines = {}
+local delayedTasks = {}
+local activeCoroutine = nil
+
+local function resumeOne(co)
+	local prev = activeCoroutineRef
+	activeCoroutineRef = co
+	local ok, err = coroutine.resume(co)
+	activeCoroutineRef = prev
+	if not ok then
+		error("Ошибка в задаче: " .. tostring(err), 0)
+	end
+	if coroutine.status(co) == "suspended" then
+		table.insert(suspendedCoroutines, co)
+	end
+end
+
+function taskLib.wait(_t)
+	if activeCoroutineRef == nil then return end
+	coroutine.yield()
+end
+
+function taskLib.spawn(fn, ...)
+	local co = coroutine.create(fn)
+	resumeOne(co)
+	return co
+end
+
+function taskLib.defer(fn, ...)
+	return taskLib.spawn(fn, ...)
+end
+
+function taskLib.delay(_t, fn, ...)
+	table.insert(delayedTasks, { fn = fn, args = table.pack(...) })
+end
 
 -- ════════════════════════════════════════════════════════════
 --  ОКРУЖЕНИЕ (ЭМУЛЯЦИЯ ГЛОБАЛОВ ROBLOX)
@@ -588,6 +766,17 @@ ENV.Random = { new = makeRandom }
 ENV.task = taskLib
 ENV.warn = function(...) print("[warn]", ...) end
 
+-- Roblox-совместимая математика: math.atan(y, x) в Roblox работает как atan2,
+-- а в чистом Luau второй аргумент молча игнорируется. Сектор хода двери
+-- считается именно через math.atan(dx, dz), поэтому подменяем atan.
+local mathCompat = {}
+for key, value in pairs(math) do mathCompat[key] = value end
+mathCompat.atan = function(y, x)
+	if x ~= nil then return math.atan2(y, x) end
+	return math.atan(y)
+end
+ENV.math = mathCompat
+
 -- ════════════════════════════════════════════════════════════
 --  ЗАГРУЗЧИК МОДУЛЕЙ
 -- ════════════════════════════════════════════════════════════
@@ -621,6 +810,7 @@ end
 -- ════════════════════════════════════════════════════════════
 local MOCK = {}
 MOCK.ENV = ENV
+ENV.MOCK = MOCK
 MOCK.loadWithEnv = function(code, name)
 	local chunk, err = loadstring(code, name)
 	if not chunk then error("Синтаксическая ошибка: " .. tostring(err)) end
@@ -633,6 +823,52 @@ ENV.LoadScript = function(code, name)
 	return MOCK.loadWithEnv(code, name)
 end
 
+-- Создать игрока (для офлайн-проверок экономики и владения участком)
+function MOCK.addPlayer(userId, name)
+	local pl = newInstance("Player")
+	rawset(pl, "Name", name)
+	rawset(pl, "UserId", userId)
+	-- Персонаж с HumanoidRootPart: PlotService телепортирует игрока на его участок.
+	local character = newInstance("Model")
+	rawset(character, "Name", "Character")
+	local hrp = Instance.new("Part")
+	rawset(hrp, "Name", "HumanoidRootPart")
+	hrp.Parent = character
+	character.Parent = pl
+	rawset(pl, "Character", character)
+	pl.Parent = Players
+	Players._signals.PlayerAdded:Fire(pl)
+	return pl
+end
+
+-- Удалить игрока: событие PlayerRemoving + отписка от Players.
+function MOCK.removePlayer(userId)
+	local pl = Players:GetPlayerByUserId(userId)
+	if not pl then return nil end
+	Players._signals.PlayerRemoving:Fire(pl)
+	pl.Parent = nil
+	return pl
+end
+
+-- Продвинуть симуляцию: разбудить все засыпающие корутины N раз
+function MOCK.step(frames)
+	frames = frames or 1
+	for _ = 1, frames do
+		local current = suspendedCoroutines
+		suspendedCoroutines = {}
+		for _, co in ipairs(current) do
+			if coroutine.status(co) == "suspended" then resumeOne(co) end
+		end
+		local queue = delayedTasks
+		delayedTasks = {}
+		for _, item in ipairs(queue) do
+			local co = coroutine.create(item.fn)
+			table.insert(suspendedCoroutines, co)
+			resumeOne(co)
+		end
+	end
+end
+
 function MOCK.setup(sources)
 	local shared = Instance.new("Folder")
 	rawset(shared, "Name", "Shared")
@@ -642,11 +878,20 @@ function MOCK.setup(sources)
 	shared.PlotBuilder = registerModule(shared, "PlotBuilder", sources.PlotBuilder)
 
 	local serverScriptService = ServerScriptService
-	serverScriptService.PlotService = registerModule(serverScriptService, "PlotService", [[
+	-- Настоящие сервисы подключаются, когда их исходники переданы (проверка
+	-- сценариев PlotService/VaultService); иначе — заглушки.
+	serverScriptService.PlotService = registerModule(serverScriptService, "PlotService",
+		sources.PlotService or [[
 local PlotService = {}
 function PlotService.start(mapFolder: Instance) end
 function PlotService.init(mapFolder: Instance) end
 return PlotService
+]])
+	serverScriptService.VaultService = registerModule(serverScriptService, "VaultService",
+		sources.VaultService or [[
+local VaultService = {}
+function VaultService.start(mapFolder: Instance) end
+return VaultService
 ]])
 	MOCK.sources = sources
 	return MOCK

@@ -129,6 +129,7 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	local wallHeight = wallTop - FLOOR_TOP
 	local roofTop = wallTop + 0.34
 	local sideW = (X - 2 * WALL_T - DOOR_W) / 2
+	local cladH = 4.2
 
 	-- Пол: тёмное основание + 2×3 панельной плитки со швами.
 	local floorW = X - 2 * WALL_T - 0.16
@@ -174,27 +175,182 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		})
 	end
 	local wallCenterY = FLOOR_TOP + wallHeight / 2
+	local vault = L.vault
+
+	-- Задняя стена цеха — сплошная.
 	wall(CFrame.new(0, wallCenterY, hz - WALL_T / 2), Vector3.new(X - 2 * WALL_T, wallHeight, WALL_T), "WallBack")
+
+	-- Границы круглого проёма в правой стене (банк) — хранилище сбоку.
+	local holeZ0, holeZ1, holeY0, holeY1 = 0, 0, 0, 0
+	if vault then
+		holeZ0 = vault.doorZ - vault.holeR
+		holeZ1 = vault.doorZ + vault.holeR
+		holeY0 = vault.holeY - vault.holeR
+		holeY1 = vault.holeY + vault.holeR
+	end
+
 	for _, sx in { -1, 1 } do
-		wall(CFrame.new(sx * (hx - WALL_T / 2), wallCenterY, 0), Vector3.new(WALL_T, wallHeight, Z - 2 * WALL_T), "WallSide")
+		if vault and sx > 0 then
+			-- Правая стена цеха с круглым проёмом в аннекс-хранилище.
+			-- Вырез квадратный (2 × holeR), его закрывает золотое кольцо.
+			local wallX = hx - WALL_T / 2
+			local zFront = -(hz - WALL_T)
+			local zBack = hz - WALL_T
+			wall(
+				CFrame.new(wallX, wallCenterY, (zFront + holeZ0) / 2),
+				Vector3.new(WALL_T, wallHeight, holeZ0 - zFront), "WallSide"
+			)
+			wall(
+				CFrame.new(wallX, wallCenterY, (holeZ1 + zBack) / 2),
+				Vector3.new(WALL_T, wallHeight, zBack - holeZ1), "WallSide"
+			)
+			local topH = wallTop - holeY1
+			if topH > 0.05 then
+				wall(
+					CFrame.new(wallX, holeY1 + topH / 2, vault.doorZ),
+					Vector3.new(WALL_T, topH, holeZ1 - holeZ0), "WallSide"
+				)
+			end
+			local sillH = holeY0 - FLOOR_TOP
+			if sillH > 0.05 then
+				wall(
+					CFrame.new(wallX, FLOOR_TOP + sillH / 2, vault.doorZ),
+					Vector3.new(WALL_T, sillH, holeZ1 - holeZ0), "VaultSill"
+				)
+			end
+		else
+			wall(CFrame.new(sx * (hx - WALL_T / 2), wallCenterY, 0), Vector3.new(WALL_T, wallHeight, Z - 2 * WALL_T), "WallSide")
+		end
 		wall(
 			CFrame.new(sx * (DOOR_W / 2 + sideW / 2), wallCenterY, -(hz - WALL_T / 2)),
 			Vector3.new(sideW, wallHeight, WALL_T),
 			"WallFront"
 		)
 	end
+
+	if vault then
+		-- Золотое обрамление круглого проёма: 15 сегментов кольца.
+		-- Нижний сегмент пропущен — там порог пола, а сам круглый
+		-- вырез в стене идёт до пола цеха.
+		local rimR = vault.holeR + 0.675
+		local rimX = hx - WALL_T - 0.175
+		for i = 0, 15 do
+			local a = math.rad(i * 22.5)
+			if math.abs(a - math.rad(270)) > 0.01 then
+				local seg = part({
+					pos = cf * CFrame.new(rimX, vault.holeY + math.sin(a) * rimR, vault.doorZ + math.cos(a) * rimR)
+						* CFrame.Angles(math.rad(90) - a, 0, 0),
+					size = Vector3.new(0.35, 1.35, 1.4),
+					color = accent, material = Enum.Material.Metal,
+					name = "VaultCollar", shadow = true, parent = m,
+				})
+				seg.CanCollide = false
+			end
+		end
+
+		-- ── АННЕКС-ХРАНИЛИЩЕ за правой стеной цеха ──────────────────
+		local ax0, ax1 = vault.annexX0, vault.annexX1
+		local az0, az1 = vault.annexZ0, vault.annexZ1
+		local ceilY = vault.ceilY
+		local depth = az1 - az0
+		local midZ = (az0 + az1) / 2
+		local floorX1 = ax1 + WALL_T / 2
+		local floorZ0, floorZ1 = az0 - WALL_T / 2, az1 + WALL_T / 2
+		-- пол аннекса: толстая плита, нижний край створки уходит в пол
+		part({
+			pos = cf * CFrame.new((ax0 + floorX1) / 2, (0.5 + FLOOR_TOP) / 2, midZ),
+			size = Vector3.new(floorX1 - ax0, FLOOR_TOP - 0.5, floorZ1 - floorZ0),
+			color = d0, material = Enum.Material.Metal,
+			name = "VaultFloor", collide = true, shadow = true, parent = m,
+		})
+		-- потолок и крыша аннекса
+		part({
+			pos = cf * CFrame.new((ax0 + floorX1) / 2, ceilY + 0.2, midZ),
+			size = Vector3.new(floorX1 - ax0 + 0.8, 0.4, floorZ1 - floorZ0 + 0.8),
+			color = d2, material = Enum.Material.Metal,
+			name = "VaultRoof", shadow = true, parent = m,
+		})
+		-- дальняя стена (за манометром) и передняя стена
+		part({
+			pos = cf * CFrame.new((ax0 + floorX1) / 2, (FLOOR_TOP + ceilY) / 2, az1 - WALL_T / 2),
+			size = Vector3.new(floorX1 - ax0, ceilY - FLOOR_TOP, WALL_T),
+			color = theme.wall, material = Enum.Material.SmoothPlastic,
+			name = "VaultWallBack", collide = true, shadow = true, parent = m,
+		})
+		part({
+			pos = cf * CFrame.new((ax0 + floorX1) / 2, (FLOOR_TOP + ceilY) / 2, az0 + WALL_T / 2),
+			size = Vector3.new(floorX1 - ax0, ceilY - FLOOR_TOP, WALL_T),
+			color = theme.wall, material = Enum.Material.SmoothPlastic,
+			name = "VaultWallFront", collide = true, shadow = true, parent = m,
+		})
+		-- наружная стена аннекса
+		part({
+			pos = cf * CFrame.new(ax1 - WALL_T / 2, (FLOOR_TOP + ceilY) / 2, midZ),
+			size = Vector3.new(WALL_T, ceilY - FLOOR_TOP, floorZ1 - floorZ0),
+			color = theme.wall, material = Enum.Material.SmoothPlastic,
+			name = "VaultWallOuter", collide = true, shadow = true, parent = m,
+		})
+		-- цоколь снаружи
+		part({
+			pos = cf * CFrame.new(ax1 + WALL_T / 2 + 0.16, FLOOR_TOP + 0.40, midZ),
+			size = Vector3.new(0.32, 0.56, floorZ1 - floorZ0 + 0.8),
+			color = d0, material = Enum.Material.SmoothPlastic,
+			name = "BaseCourse", shadow = true, parent = m,
+		})
+		-- неоновая подсветка по периметру пола хранилища
+		for _, sz in { -1, 1 } do
+			local strip = part({
+				pos = cf * CFrame.new((ax0 + ax1) / 2, FLOOR_TOP + 0.06, midZ + sz * (depth / 2 - 0.5)),
+				size = Vector3.new(ax1 - ax0 - 1.6, 0.12, 0.16),
+				color = accent, material = Enum.Material.Neon,
+				name = "VaultFloorGlow", parent = m,
+			})
+			strip.CanCollide = false
+		end
+		-- золотая дорожка от проёма вглубь аннекса
+		local path = part({
+			pos = cf * CFrame.new(ax0 + 3.4, FLOOR_TOP + 0.04, vault.doorZ),
+			size = Vector3.new(6.8, 0.08, 2.4),
+			color = accent, material = Enum.Material.Neon,
+			name = "VaultPathGlow", parent = m,
+		})
+		path.CanCollide = false
+	end
 	local lintelH = wallTop - DOOR_TOP
 	wall(CFrame.new(0, DOOR_TOP + lintelH / 2, -(hz - WALL_T / 2)), Vector3.new(DOOR_W, lintelH, WALL_T), "WallLintel")
 
 	-- Панельная обшивка по низу стен.
-	local cladH = 4.2
 	for _, sx in { -1, 1 } do
-		part({
-			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.06), FLOOR_TOP + cladH / 2, 0),
-			size = Vector3.new(0.12, cladH, Z - 2 * WALL_T - 0.6),
-			color = d2, material = Enum.Material.Metal,
-			name = "WallCladding", shadow = true, parent = m,
-		})
+		if vault and sx > 0 then
+			-- обшивка правой стены идёт двумя полосами: до проёма и за ним
+			local zA = -(hz - WALL_T) + 0.3
+			local zB = holeZ0 - 0.4
+			local zC = holeZ1 + 0.4
+			local zD = hz - WALL_T - 0.3
+			if zB - zA > 0.2 then
+				part({
+					pos = cf * CFrame.new(sx * (hx - WALL_T - 0.06), FLOOR_TOP + cladH / 2, (zA + zB) / 2),
+					size = Vector3.new(0.12, cladH, zB - zA),
+					color = d2, material = Enum.Material.Metal,
+					name = "WallCladding", shadow = true, parent = m,
+				})
+			end
+			if zD - zC > 0.2 then
+				part({
+					pos = cf * CFrame.new(sx * (hx - WALL_T - 0.06), FLOOR_TOP + cladH / 2, (zC + zD) / 2),
+					size = Vector3.new(0.12, cladH, zD - zC),
+					color = d2, material = Enum.Material.Metal,
+					name = "WallCladding", shadow = true, parent = m,
+				})
+			end
+		else
+			part({
+				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.06), FLOOR_TOP + cladH / 2, 0),
+				size = Vector3.new(0.12, cladH, Z - 2 * WALL_T - 0.6),
+				color = d2, material = Enum.Material.Metal,
+				name = "WallCladding", shadow = true, parent = m,
+			})
+		end
 	end
 	part({
 		pos = cf * CFrame.new(0, FLOOR_TOP + cladH / 2, hz - WALL_T - 0.06),
@@ -205,7 +361,12 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 
 	-- Вертикальные рёбра и неоновые «жилы» на них.
 	for _, sx in { -1, 1 } do
-		for _, z in { -11.0, 0.0, 11.0 } do
+		local ribZ = { -11.0, 0.0, 11.0 }
+		if vault and sx > 0 then
+			-- у правой стены банка проём — ребро напротив него убираем
+			ribZ = { -11.0, 0.0, 16.2 }
+		end
+		for _, z in ribZ do
 			part({
 				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.17), FLOOR_TOP + (wallHeight - 0.8) / 2, z),
 				size = Vector3.new(0.34, wallHeight - 0.8, 0.70),
@@ -225,12 +386,27 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	-- Плинтус и карниз.
 	local skirtY = FLOOR_TOP + 0.25
 	for _, sx in { -1, 1 } do
-		part({
-			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.13), skirtY, 0),
-			size = Vector3.new(0.26, 0.50, Z - 2 * WALL_T - 0.4),
-			color = theme.accent2, material = Enum.Material.Metal,
-			name = "WallBaseboard", shadow = true, parent = m,
-		})
+		if vault and sx > 0 then
+			-- плинтус справа разрывается: у проёма входа в хранилище нет
+			for _, zr in { { -(hz - WALL_T) + 0.2, holeZ0 - 0.3 }, { holeZ1 + 0.3, hz - WALL_T - 0.2 } } do
+				local len = zr[2] - zr[1]
+				if len > 0.2 then
+					part({
+						pos = cf * CFrame.new(sx * (hx - WALL_T - 0.13), skirtY, (zr[1] + zr[2]) / 2),
+						size = Vector3.new(0.26, 0.50, len),
+						color = theme.accent2, material = Enum.Material.Metal,
+						name = "WallBaseboard", shadow = true, parent = m,
+					})
+				end
+			end
+		else
+			part({
+				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.13), skirtY, 0),
+				size = Vector3.new(0.26, 0.50, Z - 2 * WALL_T - 0.4),
+				color = theme.accent2, material = Enum.Material.Metal,
+				name = "WallBaseboard", shadow = true, parent = m,
+			})
+		end
 	end
 	part({
 		pos = cf * CFrame.new(0, skirtY, hz - WALL_T - 0.13),
@@ -256,13 +432,23 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 
 	-- Горизонтальные световые швы на панелях.
 	for _, sx in { -1, 1 } do
-		local seam = part({
-			pos = cf * CFrame.new(sx * (hx - WALL_T - 0.05), FLOOR_TOP + 6.4, 0),
-			size = Vector3.new(0.08, 0.16, Z - 2 * WALL_T - 1.0),
-			color = accent, material = Enum.Material.Neon,
-			name = "WallLightSeam", parent = m,
-		})
-		seam.CanCollide = false
+		if vault and sx > 0 then
+			local seam = part({
+				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.05), FLOOR_TOP + 6.4, 0),
+				size = Vector3.new(0.08, 0.16, Z - 2 * WALL_T - 1.0),
+				color = accent, material = Enum.Material.Neon,
+				name = "WallLightSeam", parent = m,
+			})
+			seam.CanCollide = false
+		else
+			local seam = part({
+				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.05), FLOOR_TOP + 6.4, 0),
+				size = Vector3.new(0.08, 0.16, Z - 2 * WALL_T - 1.0),
+				color = accent, material = Enum.Material.Neon,
+				name = "WallLightSeam", parent = m,
+			})
+			seam.CanCollide = false
+		end
 	end
 
 	-- Потолок: поперечные планки и световые полосы между ними.
@@ -700,6 +886,80 @@ local function buildPropPart(m: Model, cf: CFrame, prop): BasePart
 	})
 end
 
+-- Крыло-хранилище: детали из L.vaultProps, точки вращения двери и стрелки.
+-- Детали с порогом reveal ждут своего часа: их раскрывает сервер по мере
+-- накопления денег (MapConfig.Vault.Thresholds).
+local function buildVault(m: Model, cf: CFrame, L, config)
+	local V = L.vault
+	if not V or not L.vaultProps then return nil end
+
+	local vaultModel = MapBuilder.model("Vault", m)
+	local previousCallback = MapBuilder.onPartCreated
+	local currentGroup = ""
+	MapBuilder.onPartCreated = function(created)
+		if previousCallback then previousCallback(created) end
+		created:SetAttribute("InteriorPart", true)
+		created:SetAttribute("InteriorGroup", currentGroup)
+		created:SetAttribute("VaultPart", true)
+	end
+
+	for _, prop in L.vaultProps do
+		currentGroup = prop.group
+		local created = buildPropPart(vaultModel, cf, prop)
+		if prop.dynamic then
+			created:SetAttribute("DynamicPart", true)
+		end
+		if prop.reveal then
+			created:SetAttribute("RevealAt", prop.reveal)
+			if prop.reveal > 0 then
+				created.Transparency = 1
+				created.CanCollide = false
+				created.CanQuery = false
+			end
+		end
+		if prop.text then
+			addTextFace(created, Enum.NormalId[prop.textFace] or Enum.NormalId.Front, prop.text, prop.textColor, prop.name .. "Text")
+		end
+		if prop.pulse then
+			MapBuilder.tag(created, "Pulse")
+			created:SetAttribute("PulseAmount", prop.pulse)
+		end
+	end
+	MapBuilder.onPartCreated = previousCallback
+
+	-- Вертикальная петля створки двери (в аннексе, у края проёма).
+	local hinge = Instance.new("CFrameValue")
+	hinge.Name = "VaultHinge"
+	hinge.Value = cf * CFrame.new(V.leafX, V.holeY, V.hingeZ)
+	hinge.Parent = vaultModel
+
+	-- Ось стрелки манометра (на дальней стене аннекса).
+	local pivot = Instance.new("CFrameValue")
+	pivot.Name = "VaultGaugePivot"
+	pivot.Value = cf * CFrame.new(V.gaugeX, V.gaugeY, V.gaugeZ)
+	pivot.Parent = vaultModel
+
+	-- Ось рычага поста охраны (в зале цеха, у края проёма).
+	local leverPivot = Instance.new("CFrameValue")
+	leverPivot.Name = "VaultLeverPivot"
+	leverPivot.Value = cf * CFrame.new(V.leverX, V.leverY, V.leverZ)
+	leverPivot.Parent = vaultModel
+
+	-- Промпты управления: пульт двери и рычаг поста охраны.
+	local switch = m:FindFirstChild("VaultSwitchButton")
+	if switch and switch:IsA("BasePart") then
+		MapBuilder.prompt(switch, "Открыть дверь", "Хранилище")
+		switch:SetAttribute("VaultPrompt", "door")
+	end
+	local lever = m:FindFirstChild("GuardLever")
+	if lever and lever:IsA("BasePart") then
+		MapBuilder.prompt(lever, "Запереть хранилище", "Пост охраны")
+		lever:SetAttribute("VaultPrompt", "lock")
+	end
+
+	return vaultModel
+end
+
 local function buildInterior(m: Model, cf: CFrame, L, config)
 	local currentGroup, currentAllowDoor = "", false
 	local previousCallback = MapBuilder.onPartCreated
@@ -714,6 +974,10 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 			currentGroup = prop.group
 			currentAllowDoor = prop.allowDoor == true
 			local p = buildPropPart(m, cf, prop)
+			if prop.dynamic then
+				-- деталь двигает сервер (рычаг замка): её AABB меняется
+				p:SetAttribute("DynamicPart", true)
+			end
 			if prop.text then
 				addTextFace(p, Enum.NormalId[prop.textFace] or Enum.NormalId.Front, prop.text, prop.textColor, prop.name .. "Text")
 			end
@@ -771,6 +1035,66 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 		}
 	end
 
+	-- Попадает ли AABB в кольцевой сектор, который описывает створка.
+	-- Угол ЗНАКОВЫЙ: отсчитывается от оси +Z (от петли в сторону центра
+	-- проёма) в сторону +X (внутрь аннекса) при положительном угле и в
+	-- сторону −X (в зал цеха) при отрицательном.
+	local function sweepHit(b, hx: number, hz: number, rIn: number, rOut: number, angMax: number): boolean
+		local step = 0.25
+		local x = b.x0
+		while x <= b.x1 + 1e-6 do
+			local z = b.z0
+			while z <= b.z1 + 1e-6 do
+				local dx = x - hx
+				local dz = z - hz
+				local r = math.sqrt(dx * dx + dz * dz)
+				if r >= rIn - 0.15 and r <= rOut + 0.15 then
+					if r < 1e-6 then return true end
+					local ang = math.atan(dx, dz)       -- в Roblox это atan2: угол в (−π, π]
+					local slack = math.asin(math.min(1, 0.15 / r))
+					local lo, hi
+					if angMax >= 0 then
+						lo, hi = 0, angMax + slack
+					else
+						lo, hi = angMax - slack, 0
+					end
+					if ang >= lo and ang <= hi then return true end
+				end
+				z += step
+			end
+			x += step
+		end
+		return false
+	end
+
+	-- AABB, который створка занимает за весь ход открывания: диск радиуса
+	-- leafR и толщины leafT, висящий на петле. Возвращает габариты и
+	-- минимальный X — по нему видно, куда уходит створка: в аннекс (+X)
+	-- или в зал цеха (−X).
+	local function doorSweepBox(v)
+		local rMid = v.doorZ - v.hingeZ
+		local halfT = v.leafT / 2
+		local total = math.rad(v.openAngle)
+		local steps = 180
+		local function frameAt(theta)
+			local sinT, cosT = math.sin(theta), math.cos(theta)
+			local cx = v.leafX + rMid * sinT
+			local cz = v.hingeZ + rMid * cosT
+			local ex = v.leafR * math.abs(sinT) + halfT * math.abs(cosT)
+			local ez = v.leafR * math.abs(cosT) + halfT * math.abs(sinT)
+			return cx - ex, cx + ex, cz - ez, cz + ez
+		end
+		local x0, x1, z0, z1 = frameAt(0)
+		for i = 1, steps do
+			local bx0, bx1, bz0, bz1 = frameAt(total * (i / steps))
+			x0 = math.min(x0, bx0)
+			x1 = math.max(x1, bx1)
+			z0 = math.min(z0, bz0)
+			z1 = math.max(z1, bz1)
+		end
+		return { x0 = x0, x1 = x1, z0 = z0, z1 = z1 }
+	end
+
 	local P = config.Plots
 	for _, plot in plotModels do
 		for _, factory in plot:GetDescendants() do
@@ -811,6 +1135,10 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 					local item = builtByName[prop.name]
 					if not item then
 						table.insert(problems, string.format("Plot %02d/%s: деталь %s не построена", plot:GetAttribute("PlotIndex") or 0, key, prop.name))
+					elseif item:GetAttribute("DynamicPart") == true then
+						-- Створка двери и стрелка манометра двигает сервер:
+						-- их фактический AABB меняется, сверять нельзя.
+						checks += 1
 					else
 						local declared = MapConfig.propBox(prop)
 						local actual = partBox(factoryFrame, item)
@@ -826,6 +1154,31 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 					end
 				end
 
+				-- Детали крыла-хранилища сверяем по той же таблице.
+				local V = L.vault
+				if V and L.vaultProps then
+					for _, prop in L.vaultProps do
+						local item = builtByName[prop.name]
+						if not item then
+							table.insert(problems, string.format("Plot %02d/%s: деталь хранилища %s не построена", plot:GetAttribute("PlotIndex") or 0, key, prop.name))
+						elseif item:GetAttribute("DynamicPart") ~= true then
+							local declared = MapConfig.propBox(prop)
+							local actual = partBox(factoryFrame, item)
+							local diff = math.max(
+								math.abs(declared.x0 - actual.x0), math.abs(declared.x1 - actual.x1),
+								math.abs(declared.y0 - actual.y0), math.abs(declared.y1 - actual.y1),
+								math.abs(declared.z0 - actual.z0), math.abs(declared.z1 - actual.z1)
+							)
+							checks += 1
+							if diff > 0.01 then
+								table.insert(problems, string.format("Plot %02d/%s/хранилище/%s: AABB детали отличается от таблицы на %.3f", plot:GetAttribute("PlotIndex") or 0, key, prop.name, diff))
+							end
+						else
+							checks += 1
+						end
+					end
+				end
+
 				-- 2. Проверка фактических деталей.
 				local interiorParts = {}
 				for _, item in factory:GetDescendants() do
@@ -836,12 +1189,25 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						local b = partBox(factoryFrame, item)
 						table.insert(interiorParts, { item = item, box = b })
 						local name = string.format("Plot %02d/%s/%s", plot:GetAttribute("PlotIndex") or 0, key, item.Name)
-						chk(name .. " × левая стена", -innerX - b.x0)
-						chk(name .. " × правая стена", b.x1 - innerX)
-						chk(name .. " × передняя стена", -innerZ - b.z0)
-						chk(name .. " × задняя стена", b.z1 - innerZ)
-						chk(name .. " × пол", floorY - b.y0)
-						chk(name .. " × потолок", b.y1 - ceilingY)
+						if item:GetAttribute("VaultPart") == true and L.vault then
+							-- Деталь аннекса-хранилища: свои границы вместо границ зала.
+							-- Нижняя граница ниже пола: створка уходит в пол цеха.
+							local v = L.vault
+							local wallT = config.Plots.WallThickness
+							chk(name .. " × проём хранилища", (v.annexX0 - 0.8) - b.x0)
+							chk(name .. " × стенка хранилища справа", b.x1 - (v.annexX1 - wallT))
+							chk(name .. " × передняя стена хранилища", (v.annexZ0 + wallT) - b.z0)
+							chk(name .. " × дальняя стена хранилища", b.z1 - (v.annexZ1 - wallT))
+							chk(name .. " × пол хранилища", 0.8 - b.y0)
+							chk(name .. " × потолок хранилища", b.y1 - v.ceilY)
+						else
+							chk(name .. " × левая стена", -innerX - b.x0)
+							chk(name .. " × правая стена", b.x1 - innerX)
+							chk(name .. " × передняя стена", -innerZ - b.z0)
+							chk(name .. " × задняя стена", b.z1 - innerZ)
+							chk(name .. " × пол", floorY - b.y0)
+							chk(name .. " × потолок", b.y1 - ceilingY)
+						end
 						if not item:GetAttribute("InteriorAllowDoor") then
 							chk(name .. " × проход", overlap(b, aisle))
 						end
@@ -876,7 +1242,69 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 				perLab[key] += #interiorParts
 				totalInteriorParts += #interiorParts
 
-				-- 4. Площадки слотов: каждая деталь должна лежать в своей ячейке.
+				-- 4. Ход створки двери: кольцевой сектор, который она описывает.
+				if L.vault then
+					local v = L.vault
+					local rMid = v.doorZ - v.hingeZ
+					local leafY0 = v.holeY - v.leafR
+					local leafY1 = v.holeY + v.leafR
+					for _, entry in ipairs(interiorParts) do
+						local item = entry.item
+						local group = item:GetAttribute("InteriorGroup")
+						-- «door» едет вместе со створкой, «frame» стоит на оси вращения.
+						if group ~= "door" and group ~= "frame" then
+							local b = entry.box
+							if b.y1 > leafY0 and b.y0 < leafY1 then
+								local hit = sweepHit(b, v.leafX, v.hingeZ, rMid - v.leafR, rMid + v.leafR,
+									math.rad(v.openAngle))
+								checks += 1
+							if hit then
+								table.insert(problems, string.format(
+									"Plot %02d/%s/%s: попадает в ход створки двери",
+									plot:GetAttribute("PlotIndex") or 0, key, item.Name))
+							end
+						end
+					end
+				end
+
+				-- 4б. Весь ход створки помещается в аннекс: знак угла
+				-- открывания решает, уйдёт створка в аннекс (+) или в зал цеха (−).
+				if L.vault then
+					local spec = L.vault
+					local box = doorSweepBox(spec)
+					local wallT = P.WallThickness
+					checks += 1
+					if box.x0 < spec.annexX0 - EPS then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: ход створки заходит в зал цеха (x=%.2f < %.2f) — угол открывания должен быть положительным",
+							plot:GetAttribute("PlotIndex") or 0, key, box.x0, spec.annexX0))
+					end
+					if box.x1 > spec.annexX1 - wallT / 2 + EPS then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: ход створки выходит за дальнюю стенку аннекса (x=%.2f)",
+							plot:GetAttribute("PlotIndex") or 0, key, box.x1))
+					end
+					if box.z0 < spec.annexZ0 + wallT / 2 - EPS then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: ход створки заходит за переднюю стену аннекса (z=%.2f)",
+							plot:GetAttribute("PlotIndex") or 0, key, box.z0))
+					end
+					if box.z1 > spec.annexZ1 - wallT / 2 + EPS then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: ход створки заходит за дальнюю стену аннекса (z=%.2f)",
+							plot:GetAttribute("PlotIndex") or 0, key, box.z1))
+					end
+					-- Нижний край круглой створки уходит в плиту пола аннекса,
+					-- но не ниже её нижней грани.
+					if spec.holeY - spec.leafR < 0.5 - EPS then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: створка проваливается под пол аннекса (y=%.2f)",
+							plot:GetAttribute("PlotIndex") or 0, key, spec.holeY - spec.leafR))
+					end
+				end
+			end
+
+				-- 5. Площадки слотов: каждая деталь должна лежать в своей ячейке.
 				for _, cell in cells do
 					local slotModel = factory:FindFirstChild("Slots") and factory.Slots:FindFirstChild(string.format("PetSlot_%02d", cell.index))
 					if slotModel and slotModel:IsA("Model") then
@@ -926,6 +1354,7 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 
 	buildEntrance(m, labFrame, L, config, accent, plotIndex)
 	buildInterior(m, labFrame, L, config)
+	buildVault(m, labFrame, L, config)
 
 	-- 10 мест питомцев: 3 открыты, 7 закрыты «призрачной» плитой с замком.
 	local slots = MapBuilder.model("Slots", m)

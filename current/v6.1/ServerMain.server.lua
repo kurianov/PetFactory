@@ -18,6 +18,7 @@ local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
 local MapBuilder = require(ReplicatedStorage.Shared.MapBuilder)
 local PlotBuilder = require(ReplicatedStorage.Shared.PlotBuilder)
 local PlotService = require(ServerScriptService.PlotService)
+local VaultService = require(ServerScriptService.VaultService)
 
 local part = MapBuilder.part
 local cyl = MapBuilder.cyl
@@ -612,6 +613,11 @@ end
 local plots = PlotBuilder.buildAll(MapConfig, folders.Plots)
 local INTERIOR_OK = PlotBuilder.validateInteriors(plots, MapConfig)
 PlotService.start(Map)
+
+-- ═══════════════════════════════════════════════════════════════
+--  8b. ХРАНИЛИЩА БАНКА: доход, наполнение, створка двери и замок
+-- ═══════════════════════════════════════════════════════════════
+VaultService.start(Map)
 
 -- ═══════════════════════════════════════════════════════════════
 --  9. ОТЧЁТ

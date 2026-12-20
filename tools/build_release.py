@@ -2,8 +2,8 @@
 """Сборка поставляемого архива Pet Factory.
 
 Берёт исходники из current/v6.1 (по умолчанию), пересобирает:
-  • PetFactory_Map/src/*.lua                — шесть актуальных скриптов;
-  • PetFactory_Map_vX.Y_all_sources.md      — все шесть файлов одним документом;
+  • PetFactory_Map/src/*.lua                — семь актуальных скриптов;
+  • PetFactory_Map_vX.Y_all_sources.md      — все семь файлов одним документом;
   • PetFactory_Map_vX.Y_sources.zip         — README + документ + src/;
   • PetFactory_Map/README.md                — краткая инструкция для архива.
 
@@ -31,6 +31,7 @@ SOURCE_ORDER = [
     "PlotBuilder.lua",
     "ServerMain.server.lua",
     "PlotService.lua",
+    "VaultService.lua",
     "MapClientFX.client.lua",
 ]
 
@@ -40,12 +41,14 @@ TITLES = {
     "PlotBuilder.lua": "Участки, цеха Igra, декларативные интерьеры, runtime-аудит AABB",
     "ServerMain.server.lua": "Сборка карты: свет, хаб, дороги, общественные здания, десять участков",
     "PlotService.lua": "Владение участками, спавн, телепорты, сохранение выбора через pcall",
+    "VaultService.lua": "Хранилище банка: доход, наполнение, круглая створка, замок, манометр",
     "MapClientFX.client.lua": "Клиентские анимации Spin/Pulse/SlotGlow, LOD, авто-качество",
 }
 
 # Инструменты, которые едут в поставку: генератор интерьеров, офлайн-эмулятор и сборщик архива
 TOOL_FILES = [
     "igra_factories.py",
+    "splice_labs.py",
     "verify_map.py",
     "roblox_mock.luau",
     "build_release.py",
@@ -60,7 +63,7 @@ def read(path):
 
 def all_sources_markdown(sources, version, codename):
     out = []
-    out.append("# Pet Factory v%s — все шесть исходников\n\n" % version)
+    out.append("# Pet Factory v%s — все семь исходников\n\n" % version)
     out.append("Полные файлы проекта. Отдельные исходники также находятся в `src/`; "
                "в архиве сохранена та же структура.\n\n")
     for name in SOURCE_ORDER:
@@ -147,8 +150,11 @@ def build(version, codename, sources_dir, out_zip, base_zip=None):
                     elif item.startswith("PetFactory_Map/") and base.endswith("Plan.md"):
                         keep = True
                     elif item.startswith("PetFactory_Map/") and base.startswith("PetFactory_Map_v"):
-                        # исторические поставки v4.0 / v5.0 / v6.0
-                        keep = True
+                        # исторические поставки v4.0 / v5.0 / v6.0.
+                        # Файлы текущей версии (документ и внутренний ZIP)
+                        # собираются заново выше — из базы их не переносим,
+                        # иначе они перезапишут свежие.
+                        keep = not base.startswith("PetFactory_Map_v%s_" % version)
                     if not keep:
                         continue
                     dest = os.path.join(work, item)

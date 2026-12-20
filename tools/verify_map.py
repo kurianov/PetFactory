@@ -47,6 +47,8 @@ modules = {
     "MapConfig": read(os.path.join(SRC, "MapConfig.lua")),
     "MapBuilder": read(os.path.join(SRC, "MapBuilder.lua")),
     "PlotBuilder": read(os.path.join(SRC, "PlotBuilder.lua")),
+    "PlotService": read(os.path.join(SRC, "PlotService.lua")),
+    "VaultService": read(os.path.join(SRC, "VaultService.lua")),
     "ServerMain": read(os.path.join(SRC, "ServerMain.server.lua")),
 }
 
@@ -141,6 +143,131 @@ if not okServer then
 end
 
 line()
+print("7. Сценарии хранилища (PlotService + VaultService)")
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local PlotService = require(ServerScriptService.PlotService)
+local VaultService = require(ServerScriptService.VaultService)
+
+local function labOf(plot, key)
+	for _, child in ipairs(plot:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute("LabKey") == key then return child end
+	end
+	return nil
+end
+
+-- 7.1. Игрок заходит и получает участок с хранилищем.
+local player = MOCK.addPlayer(1001, "Тестер")
+MOCK.step(2)
+local index = PlotService.getPlotIndex(player)
+check("игрок получил участок", index ~= nil, index)
+local vault = index and VaultService.getVault(index) or nil
+check("хранилище подключено", vault ~= nil)
+check("владелец хранилища — игрок", index ~= nil and VaultService.getOwner(index) == player)
+
+-- 7.2. Открытые места и доход: деньги платят только живые питомцы.
+local slots = index and VaultService.getOpenSlots(index) or 0
+check("на участке 9 открытых мест (3 на цех)", slots == 9, slots)
+local expectedIncome = MapConfig.Vault.BaseIncome + slots * MapConfig.Vault.IncomePerSlot
+check("доход = база + вклад открытых мест",
+	index ~= nil and math.abs(VaultService.getIncome(index) - expectedIncome) < 0.001,
+	index and VaultService.getIncome(index))
+
+-- 7.3. Доход капает в хранилище и на счёт игрока.
+MOCK.step(200) -- 200 шагов по 0.05 сек = 10 секунд
+local balance = index and VaultService.getBalance(index) or 0
+local coins = index and VaultService.getCoins(player) or 0
+check("баланс хранилища растёт", balance > 0, string.format("%.1f", balance))
+check("монеты игрока растут", coins > 0, string.format("%.1f", coins))
+-- 200 шагов по 0.05 сек = 10 секунд: доход должен начислиться тиками IncomeTick
+check("доход начислен целыми тиками",
+	math.abs(balance - VaultService.getIncome(index) * 10) < 1,
+	string.format("%.2f vs %.2f", balance, VaultService.getIncome(index) * 10))
+check("leaderstats.Coins догоняет счёт", player.leaderstats.Coins.Value == math.floor(coins))
+check("в хранилище уходит вся доля (VaultShare = 1)", math.abs(balance - coins) < 0.001)
+
+-- 7.4. Дверь: промпт у пульта открывает и закрывает створку.
+local plot = index and PlotService.getPlotByIndex(index) or nil
+local lab = plot and labOf(plot, "Money") or nil
+check("цех «БАНК» найден", lab ~= nil)
+local switch = lab and lab:FindFirstChild("VaultSwitchButton") or nil
+local doorPrompt = switch and switch:FindFirstChildOfClass("ProximityPrompt") or nil
+check("у пульта двери есть промпт", doorPrompt ~= nil)
+local leaf = vault and vault.model:FindFirstChild("VaultDoorLeaf") or nil
+check("створка собрана", leaf ~= nil)
+local frameRef = lab and lab:FindFirstChild("InteriorReferenceFrame") or nil
+local closedX = frameRef and frameRef.Value:ToObjectSpace(leaf.CFrame).Position.X or 0
+doorPrompt.Triggered:Fire(player)
+check("створка открывается", VaultService.isOpen(index))
+MOCK.step(20) -- 1 секунда при 110 градусах в секунду
+local angle = VaultService.getDoorAngle(index)
+check("створка доехала до угла", math.abs(angle - MapConfig.Vault.DoorAngle) < 0.01, string.format("%.1f", angle))
+local openX = frameRef.Value:ToObjectSpace(leaf.CFrame).Position.X
+check("створка ушла в аннекс (X вырос)", openX > closedX + 1, string.format("%.2f -> %.2f", closedX, openX))
+check("створка осталась в аннексе",
+	openX >= MapConfig.Plots.Labs.Money.vault.annexX0 - MapConfig.Plots.Labs.Money.vault.leafT / 2 - 0.01,
+	openX)
+doorPrompt.Triggered:Fire(player)
+check("створка закрывается", not VaultService.isOpen(index))
+MOCK.step(20)
+check("створка вернулась в проём", math.abs(VaultService.getDoorAngle(index)) < 0.01)
+
+-- 7.5. Замок: рычаг поста охраны.
+local lever = lab and lab:FindFirstChild("GuardLever") or nil
+local lockPrompt = lever and lever:FindFirstChildOfClass("ProximityPrompt") or nil
+check("у рычага есть промпт", lockPrompt ~= nil)
+local plate = lab and lab:FindFirstChild("VaultStatusPlate") or nil
+local plateGui = plate and plate:FindFirstChild("VaultStatusPlateTextGui") or nil
+local board = plateGui and plateGui:FindFirstChild("VaultStatusPlateText") or nil
+check("табло состояния найдено", board ~= nil)
+lockPrompt.Triggered:Fire(player)
+check("хранилище заперто", VaultService.isLocked(index))
+check("запертая дверь закрыта", not VaultService.isOpen(index))
+check("табло пишет «ЗАПЕРТО»", board ~= nil and string.find(board.Text, "ЗАПЕРТО", 1, true) ~= nil,
+	board and board.Text)
+doorPrompt.Triggered:Fire(player)
+check("запертую дверь не открыть", not VaultService.isOpen(index))
+lockPrompt.Triggered:Fire(player)
+check("замок снят", not VaultService.isLocked(index))
+
+-- 7.6. Чужой игрок не управляет чужим хранилищем.
+local stranger = MOCK.addPlayer(1002, "Чужой")
+MOCK.step(2)
+local otherIndex = PlotService.getPlotIndex(stranger)
+check("второй игрок получил другой участок", otherIndex ~= nil and otherIndex ~= index, otherIndex)
+doorPrompt.Triggered:Fire(stranger)
+check("чужой не открывает чужое хранилище", not VaultService.isOpen(index))
+lockPrompt.Triggered:Fire(stranger)
+check("чужой не запирает чужое хранилище", not VaultService.isLocked(index))
+
+-- 7.7. Выход игрока: участок освобождается, хранилище обнуляется.
+local balanceBefore = VaultService.getBalance(index)
+check("перед выходом в хранилище были деньги", balanceBefore > 0, string.format("%.1f", balanceBefore))
+MOCK.removePlayer(1001)
+MOCK.step(2)
+check("владелец хранилища снят", VaultService.getOwner(index) == nil)
+check("участок освобождён", PlotService.getPlotIndex(player) == nil)
+check("баланс хранилища обнулён", VaultService.getBalance(index) == 0, VaultService.getBalance(index))
+check("монеты игрока сброшены", VaultService.getCoins(player) == 0, VaultService.getCoins(player))
+check("дверь закрыта", not VaultService.isOpen(index))
+check("замок снят", not VaultService.isLocked(index))
+local hidden = vault.model:FindFirstChild("VaultGoldLayer_2")
+check("наполнение снова спрятано", hidden ~= nil and hidden.Transparency == 1,
+	hidden and string.format("%.2f", hidden.Transparency))
+
+-- 7.8. Возврат игрока: участок выдаётся заново, доход идёт с нуля.
+local again = MOCK.addPlayer(1001, "Тестер")
+local newIndex = PlotService.getPlotIndex(again)
+check("участок выдан заново", newIndex ~= nil, newIndex)
+-- счёт проверяем сразу после входа: цикл дохода ещё не делал ни одного шага
+check("новый владелец начинает с нуля",
+	newIndex ~= nil and VaultService.getBalance(newIndex) == 0 and VaultService.getCoins(again) == 0,
+	newIndex and string.format("%.2f / %.2f", VaultService.getBalance(newIndex), VaultService.getCoins(again)))
+MOCK.step(100)
+check("доход пошёл заново", newIndex ~= nil and VaultService.getBalance(newIndex) > 0,
+	newIndex and VaultService.getBalance(newIndex))
+
+line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))
 if failures > 0 then error("проверки не пройдены: " .. failures) end
 '''
@@ -149,7 +276,7 @@ p = []
 p.append("--!nonstrict\n-- Драйвер офлайн-проверки (генерируется build_combined.py)\n\n")
 p.append("local MOCK = (loadstring(" + luau_str(mock_src) + ', "@mock.luau"))()\n')
 p.append("MOCK.setup({\n")
-for k in ("MapConfig", "MapBuilder", "PlotBuilder"):
+for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService"):
     p.append("\t%s = %s,\n" % (k, luau_str(modules[k])))
 p.append("})\n\n")
 p.append("MOCK.ENV.SERVERMAIN = %s\n\n" % luau_str(modules["ServerMain"]))
