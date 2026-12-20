@@ -28,8 +28,8 @@ DUMP_LUAU = r'''
 local ServerScriptService = game:GetService("ServerScriptService")
 LoadScript(SERVERMAIN, "@ServerMain.server.lua")()
 
--- Демонстрационное заполнение исследовательской колбы: офлайн-рендер
--- должен показать сосуд с жидкостью, а не пустое стекло.
+-- Демонстрационное заполнение колбы знаний: офлайн-рендер должен показать
+-- сосуд с жидкостью в цехе Upgrade, а не пустое стекло.
 local ResearchService = require(ServerScriptService.ResearchService)
 for index = 1, 10 do
 	ResearchService.setProgress(index, RESEARCH_FILL)

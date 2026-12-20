@@ -273,31 +273,46 @@ print("8. Сценарии исследовательской лаборатор
 
 local ResearchService = require(ServerScriptService.ResearchService)
 
--- 8.1. Лаборатория собрана: колба, мениск и полоса прогресса.
+-- 8.1. Сосуды собраны: пустая колба в Research, колба знаний с жидкостью — в Upgrade.
 local researchPlot = newIndex and PlotService.getPlotByIndex(newIndex) or nil
 local researchLab = researchPlot and labOf(researchPlot, "Research") or nil
+local upgradeLab0 = researchPlot and labOf(researchPlot, "Upgrade") or nil
 check("цех «ЛАБОРАТОРИЯ» найден", researchLab ~= nil)
-local liquid = researchLab and researchLab:FindFirstChild("ResearchFlaskLiquid") or nil
-local meniscus = researchLab and researchLab:FindFirstChild("ResearchFlaskMeniscus") or nil
+check("цех «БАШНЯ ДНК» найден", upgradeLab0 ~= nil)
+-- Жидкость и мениск — в цехе Upgrade, полоса прогресса остаётся в Research.
+local liquid = upgradeLab0 and upgradeLab0:FindFirstChild("UpgradeFlaskLiquid") or nil
+local meniscus = upgradeLab0 and upgradeLab0:FindFirstChild("UpgradeFlaskMeniscus") or nil
 local bar = researchLab and researchLab:FindFirstChild("ResearchProgress") or nil
-check("колба знаний собрана", liquid ~= nil)
-check("мениск собран", meniscus ~= nil)
-check("полоса прогресса собрана", bar ~= nil)
+check("колба знаний собрана в цехе Upgrade", liquid ~= nil)
+check("мениск собран в цехе Upgrade", meniscus ~= nil)
+check("полоса прогресса собрана в Research", bar ~= nil)
+check("в Research жидкости больше нет", researchLab == nil or researchLab:FindFirstChild("ResearchFlaskLiquid") == nil)
 check("жидкость помечена как наполняемая по Y", liquid ~= nil and liquid:GetAttribute("FillAxis") == "Y")
 check("полоса помечена как наполняемая по X", bar ~= nil and bar:GetAttribute("FillAxis") == "X")
 local liquidBase = liquid and liquid:GetAttribute("FillBase") or 0
 local liquidLength = liquid and liquid:GetAttribute("FillLength") or 0
 check("у жидкости есть основание и длина", liquidBase > 0 and liquidLength > 0,
 	liquidBase and string.format("%.2f / %.2f", liquidBase, liquidLength))
--- Колба знаний — большая и круглая: широкое тело плюс сферический купол.
-local flaskBody = researchLab and researchLab:FindFirstChild("ResearchFlaskBody") or nil
-local flaskDome = researchLab and researchLab:FindFirstChild("ResearchFlaskDome") or nil
+-- Колба знаний в Upgrade — большая и круглая: широкое тело плюс сферический купол.
+local flaskBody = upgradeLab0 and upgradeLab0:FindFirstChild("UpgradeFlaskBody") or nil
+local flaskDome = upgradeLab0 and upgradeLab0:FindFirstChild("UpgradeFlaskDome") or nil
 -- У цилиндра диаметр лежит в Size.Y/Size.Z, высота — в Size.X.
 local flaskWide = flaskBody and math.max(flaskBody.Size.Y, flaskBody.Size.Z) or 0
 local domeWide = flaskDome and math.max(flaskDome.Size.X, flaskDome.Size.Y, flaskDome.Size.Z) or 0
 check("колба знаний широкая и круглая",
 	flaskBody ~= nil and flaskDome ~= nil and flaskWide >= 7 and domeWide >= 7,
 	string.format("тело %.1f, купол %.1f", flaskWide, domeWide))
+-- В Research — пустая голубая футуристичная колба: стеклянная сфера без жидкости.
+local researchGlass = researchLab and researchLab:FindFirstChild("ResearchFlaskGlass") or nil
+check("пустая колба в Research собрана", researchGlass ~= nil)
+check("в пустой колбе нет жидкости", researchLab == nil or researchLab:FindFirstChild("ResearchFlaskLiquid") == nil)
+check("в пустой колбе нет мениска", researchLab == nil or researchLab:FindFirstChild("ResearchFlaskMeniscus") == nil)
+check("в цехе Upgrade нет пустой колбы Research",
+	upgradeLab0 == nil or upgradeLab0:FindFirstChild("ResearchFlaskGlass") == nil)
+check("в цехе Upgrade нет старой жидкости Research",
+	upgradeLab0 == nil or upgradeLab0:FindFirstChild("ResearchFlaskLiquid") == nil)
+check("в цехе Upgrade нет старой колбы реактора",
+	upgradeLab0 == nil or upgradeLab0:FindFirstChild("ReactorGlass") == nil)
 
 -- 8.2. Пока владелец на участке, знания капают и колба наполняется.
 check("лаборатория привязана к владельцу", ResearchService.getOwner(newIndex) == again)
@@ -344,28 +359,37 @@ check("шкала переходит на следующую технологи�
 check("заполнение началось заново", ResearchService.getProgress(newIndex) < 0.05,
 	string.format("%.3f", ResearchService.getProgress(newIndex)))
 
--- 8.5. Реактор башни ДНК стоит в центре зала и пуст внутри.
-local upgradePlot = newIndex and PlotService.getPlotByIndex(newIndex) or nil
-local upgradeLab = upgradePlot and labOf(upgradePlot, "Upgrade") or nil
-check("цех «БАШНЯ ДНК» найден", upgradeLab ~= nil)
-local reactorGlass = upgradeLab and upgradeLab:FindFirstChild("ReactorGlass") or nil
-local reactorSocket = upgradeLab and upgradeLab:FindFirstChild("ReactorSocket") or nil
-check("колба реактора собрана", reactorGlass ~= nil)
-check("гнездо реактора на месте", reactorSocket ~= nil)
-check("внутри колбы нет жидкости", upgradeLab == nil or upgradeLab:FindFirstChild("ReactorLiquid") == nil)
-check("старой жидкости нет", upgradeLab == nil or upgradeLab:FindFirstChild("FlaskLiquid") == nil)
-check("спирали внутри больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("HelixHub") == nil)
-check("наружной колбы больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("ExteriorFlaskBody") == nil)
-if reactorGlass and reactorSocket then
-	local upFrame = upgradeLab:FindFirstChild("InteriorReferenceFrame")
-	local glassLocal = upFrame.Value:ToObjectSpace(reactorGlass.CFrame).Position
-	local socketLocal = upFrame.Value:ToObjectSpace(reactorSocket.CFrame).Position
-	check("колба стоит в центре зала", math.abs(glassLocal.X) < 1 and glassLocal.Z > 6,
+-- 8.5. Пустая голубая колба в Research, колба знаний с фиолетовой жидкостью — в Upgrade.
+local researchSocket = researchLab and researchLab:FindFirstChild("ResearchFlaskSocket") or nil
+check("гнездо пустой колбы в Research на месте", researchSocket ~= nil)
+if researchGlass and researchSocket then
+	local rFrame = researchLab:FindFirstChild("InteriorReferenceFrame")
+	local glassLocal = rFrame.Value:ToObjectSpace(researchGlass.CFrame).Position
+	local socketLocal = rFrame.Value:ToObjectSpace(researchSocket.CFrame).Position
+	check("пустая колба стоит в центре зала Research", math.abs(glassLocal.X) < 1 and glassLocal.Z > 6,
 		string.format("x=%.1f z=%.1f", glassLocal.X, glassLocal.Z))
-	check("колба стоит на круге гнезда",
+	check("пустая колба стоит на круге гнезда",
 		math.abs(glassLocal.X - socketLocal.X) < 0.6 and math.abs(glassLocal.Z - socketLocal.Z) < 0.6,
 		string.format("x=%.1f z=%.1f", socketLocal.X, socketLocal.Z))
 end
+-- Жидкость в колбе знаний Upgrade — фиолетовая и наполняется снизу вверх.
+if liquid then
+	local upFrame = upgradeLab0:FindFirstChild("InteriorReferenceFrame")
+	local liquidLocal = upFrame.Value:ToObjectSpace(liquid.CFrame).Position
+	local liquidBaseLocal = liquidBase
+	check("колба знаний стоит в центре зала Upgrade", math.abs(liquidLocal.X) < 1 and liquidLocal.Z > 6,
+		string.format("x=%.1f z=%.1f", liquidLocal.X, liquidLocal.Z))
+	check("жидкость наполняется снизу вверх от основания колбы",
+		liquidBaseLocal > 0 and liquidBaseLocal < liquidLocal.Y,
+		string.format("основание %.2f, центр %.2f", liquidBaseLocal, liquidLocal.Y))
+	local liquidColor = liquid.Color
+	local r, g, b = liquidColor.R, liquidColor.G, liquidColor.B
+	check("жидкость фиолетовая", r > 0.3 and b > 0.5 and g < r,
+		string.format("%.2f/%.2f/%.2f", r, g, b))
+end
+check("старой жидкости больше нет", upgradeLab0 == nil or upgradeLab0:FindFirstChild("FlaskLiquid") == nil)
+check("спирали внутри больше нет", upgradeLab0 == nil or upgradeLab0:FindFirstChild("HelixHub") == nil)
+check("наружной колбы больше нет", upgradeLab0 == nil or upgradeLab0:FindFirstChild("ExteriorFlaskBody") == nil)
 
 -- 8.6. Без владельца знания не капают, но накопленное остаётся.
 MOCK.removePlayer(1001)

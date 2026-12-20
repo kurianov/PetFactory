@@ -808,40 +808,49 @@ def research_props():
     cyan_deep = PAL["cyanDeep"]
     d1, d2, d3 = PAL["shell1"], PAL["shell2"], PAL["shell3"]
 
-    # ── КОЛБА ЗНАНИЙ у дальней стены ──────────────────────────────────────
-    # Вместо голографического ядра — большая круглая стеклянная колба:
-    # широкое цилиндрическое тело со сферическим куполом, без узкого
-    # горлышка. Жидкость в ней наполняется снизу вверх (fill = "Y"):
-    # сервер ведёт её размер от накопленных очков знаний, 0 % → 100 %.
+    # ── ПУСТАЯ ФУТУРИСТИЧНАЯ КОЛБА в центре зала ──────────────────────────
+    # Стеклянная сфера на пьедестале: горлышко, металлический воротник и
+    # неоновая крышка, вокруг — каркас и сканирующая арка. Внутри пусто:
+    # ни жидкости, ни спирали — сосуд показывает только форму цеха.
     FZ = 11.0
-    p.append(Prop("ResearchFlaskPlinth", "flask", kind="cyl", axis="Y", pos=(0, 1.85, FZ),
-                  size=(8.0, 8.0, 1.0), color=d2, material="Metal", collide=True, shadow=True))
-    p.append(Prop("ResearchFlaskPlinthRing", "flask", kind="cyl", axis="Y", pos=(0, 2.45, FZ),
-                  size=(7.0, 7.0, 0.2), color=cyan, material="Neon"))
-    p.append(Prop("ResearchFlaskBody", "flask", kind="cyl", axis="Y", pos=(0, 5.15, FZ),
-                  size=(7.4, 7.4, 5.6), color=PAL["glass"], material="Glass", transparency=0.42))
-    p.append(Prop("ResearchFlaskDome", "flask", kind="ball", pos=(0, 7.95, FZ),
-                  size=(7.4, 7.4, 7.4), color=PAL["glass"], material="Glass", transparency=0.42))
-    p.append(Prop("ResearchFlaskOrb", "flask", kind="ball", pos=(0, 11.25, FZ),
-                  size=(1.9, 1.9, 1.9), color=cyan, material="Neon"))
-    # Ободок на стыке корпуса и купола — кольцо из сегментов по окружности:
-    # сплошной диск внутри стекла читался бы как уровень жидкости.
-    p += band_ring("ResearchFlaskBand", "flask", 0.0, 7.80, FZ, 3.82, 8, 22.5,
-                   (0.5, 0.5, 0.34), PAL["steel"], "Metal", shadow=True)
-    p += band_ring("ResearchFlaskBandGlow", "flask", 0.0, 7.58, FZ, 3.94, 8, 0.0,
-                   (0.3, 0.3, 0.12), cyan, "Neon")
-    # Засечки уровня 25 / 50 / 75 % на корпусе колбы.
-    for i, frac in enumerate((0.25, 0.5, 0.75)):
-        p.append(Prop("ResearchFlaskTick_%d" % (i + 1), "flask", kind="block",
-                      pos=(3.95, 2.50 + 5.30 * frac, FZ), size=(0.55, 0.14, 0.55),
-                      color="#BFF3FF", material="Neon"))
-    # Жидкость: сервер тянет её размер снизу вверх по мере роста знаний.
-    p.append(Prop("ResearchFlaskLiquid", "flask", kind="cyl", axis="Y", pos=(0, 5.15, FZ),
-                  size=(6.2, 6.2, 5.30), color=cyan, material="Neon", transparency=0.15,
-                  fill="Y", dynamic=True))
-    # Мениск: тонкий диск, который едет по поверхности жидкости.
-    p.append(Prop("ResearchFlaskMeniscus", "flask", kind="cyl", axis="Y", pos=(0, 5.15, FZ),
-                  size=(6.6, 6.6, 0.16), color="#BFF3FF", material="Neon", dynamic=True))
+    p.append(Prop("ResearchFlaskSocket", "socket", kind="cyl", axis="Y", pos=(0, 1.36, FZ),
+                  size=(8.0, 8.0, 0.08), color=cyan, material="Neon", transparency=0.55))
+    p.append(Prop("ResearchFlaskSocketPlate", "socket", kind="cyl", axis="Y", pos=(0, 1.35, FZ),
+                  size=(7.2, 7.2, 0.06), color=d2, material="Metal"))
+    p.append(Prop("ResearchFlaskPlinth", "flask", kind="cyl", axis="Y", pos=(0, 1.70, FZ),
+                  size=(7.0, 7.0, 0.6), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("ResearchFlaskPlinthRing", "flask", kind="cyl", axis="Y", pos=(0, 2.10, FZ),
+                  size=(6.0, 6.0, 0.2), color=cyan, material="Neon"))
+    p.append(Prop("ResearchFlaskGlass", "flask", kind="ball", pos=(0, 4.7, FZ),
+                  size=(6.4, 6.4, 6.4), color=PAL["glass"], material="Glass", transparency=0.55))
+    p.append(Prop("ResearchFlaskNeck", "flask", kind="cyl", axis="Y", pos=(0, 8.6, FZ),
+                  size=(2.4, 2.4, 1.4), color=PAL["glass"], material="Glass", transparency=0.4))
+    p.append(Prop("ResearchFlaskCollar", "flask", kind="cyl", axis="Y", pos=(0, 9.5, FZ),
+                  size=(3.2, 3.2, 0.4), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("ResearchFlaskCap", "flask", kind="cyl", axis="Y", pos=(0, 10.0, FZ),
+                  size=(2.0, 2.0, 0.6), color=cyan, material="Neon"))
+    # Ободки по контуру сферы — сегментами по окружности: сплошной диск
+    # внутри стекла читался бы как уровень жидкости, а колба пустая.
+    for k, (by, br) in enumerate(((3.0, 2.80), (6.2, 2.92))):
+        p += band_ring("ResearchFlaskBand_%d" % (k + 1), "flask", 0.0, by, FZ, br, 8, 22.5,
+                       (0.44, 0.44, 0.3), d3, "Metal", shadow=True)
+        p += band_ring("ResearchFlaskBandGlow_%d" % (k + 1), "flask", 0.0, by - 0.22, FZ, br + 0.12,
+                       8, 0.0, (0.26, 0.26, 0.12), cyan, "Neon")
+    # Каркас вокруг колбы.
+    for i in range(4):
+        a = math.radians(i * 90 + 45)
+        p.append(Prop("ResearchFlaskRail_%d" % (i + 1), "flask", kind="cyl", axis="Y",
+                      pos=(math.cos(a) * 3.6, 5.35, FZ + math.sin(a) * 3.3),
+                      size=(0.34, 0.34, 7.9), color=PAL["steelDark"], material="Metal", shadow=True))
+    # Сканирующая арка вокруг колбы: без неё сосуд выглядит пустым баканом.
+    for sx in (-1, 1):
+        p.append(Prop("ResearchFlaskArc_%s" % ("L" if sx < 0 else "R"), "flask", kind="cyl",
+                      axis="Y", pos=(sx * 4.6, 5.42, FZ),
+                      size=(0.44, 0.44, 8.2), color=PAL["steelDark"], material="Metal",
+                      shadow=True))
+        p.append(Prop("ResearchFlaskArcGlow_%s" % ("L" if sx < 0 else "R"), "flask", kind="cyl",
+                      axis="Y", pos=(sx * 4.6, 5.42, FZ - 0.24),
+                      size=(0.2, 0.2, 7.4), color=cyan, material="Neon"))
 
     # ── экран исследования и вывеска ──────────────────────────────────────
     p.append(Prop("ResearchScreen", "screen", pos=(-13.5, 10.2, 15.85), size=(10.0, 4.8, 0.2),
@@ -956,39 +965,40 @@ def upgrade_props():
     cyan = PAL["cyan"]
     d1, d2, d3 = PAL["shell1"], PAL["shell2"], PAL["shell3"]
 
-    # ── КОЛБА-РЕАКТОР в центре зала ────────────────────────────────────────
-    # Большая футуристичная стеклянная колба на пьедестале в центре зала,
-    # на фиолетовом круге гнезда. Внутри пусто: ни жидкости, ни спирали.
+    # ── КОЛБА ЗНАНИЙ в центре зала ────────────────────────────────────────
+    # Широкая круглая стеклянная колба: цилиндрическое тело со сферическим
+    # куполом, без узкого горлышка. Фиолетовая жидкость в ней наполняется
+    # снизу вверх (fill = "Y"): сервер ведёт её размер от накопленных очков
+    # знаний, 0 % → 100 %.
     RZ = 11.0
-    p.append(Prop("ReactorSocket", "socket", kind="cyl", axis="Y", pos=(0, 1.36, RZ),
-                  size=(8.0, 8.0, 0.08), color=violet, material="Neon", transparency=0.55))
-    p.append(Prop("ReactorSocketPlate", "socket", kind="cyl", axis="Y", pos=(0, 1.35, RZ),
-                  size=(7.2, 7.2, 0.06), color=d2, material="Metal"))
-    p.append(Prop("ReactorPlinth", "flask", kind="cyl", axis="Y", pos=(0, 1.70, RZ),
-                  size=(7.0, 7.0, 0.6), color=d2, material="Metal", collide=True, shadow=True))
-    p.append(Prop("ReactorPlinthRing", "flask", kind="cyl", axis="Y", pos=(0, 2.10, RZ),
-                  size=(6.0, 6.0, 0.2), color=violet, material="Neon"))
-    p.append(Prop("ReactorGlass", "flask", kind="ball", pos=(0, 4.7, RZ),
-                  size=(6.4, 6.4, 6.4), color=PAL["glass"], material="Glass", transparency=0.55))
-    p.append(Prop("ReactorNeck", "flask", kind="cyl", axis="Y", pos=(0, 8.6, RZ),
-                  size=(2.4, 2.4, 1.4), color=PAL["glass"], material="Glass", transparency=0.4))
-    p.append(Prop("ReactorCollar", "flask", kind="cyl", axis="Y", pos=(0, 9.5, RZ),
-                  size=(3.2, 3.2, 0.4), color=PAL["steel"], material="Metal", shadow=True))
-    p.append(Prop("ReactorCap", "flask", kind="cyl", axis="Y", pos=(0, 10.0, RZ),
-                  size=(2.0, 2.0, 0.6), color=violet, material="Neon"))
-    # Ободки по контуру сферы — сегментами по окружности: сплошной диск
-    # внутри стекла читался бы как уровень жидкости, а колба пустая.
-    for k, (by, br) in enumerate(((3.0, 2.80), (6.2, 2.92))):
-        p += band_ring("ReactorBand_%d" % (k + 1), "flask", 0.0, by, RZ, br, 8, 22.5,
-                       (0.44, 0.44, 0.3), d3, "Metal", shadow=True)
-        p += band_ring("ReactorBandGlow_%d" % (k + 1), "flask", 0.0, by - 0.22, RZ, br + 0.12,
-                       8, 0.0, (0.26, 0.26, 0.12), violet, "Neon")
-    # Каркас вокруг колбы.
-    for i in range(4):
-        a = math.radians(i * 90 + 45)
-        p.append(Prop("ReactorRail_%d" % (i + 1), "flask", kind="cyl", axis="Y",
-                      pos=(math.cos(a) * 3.6, 5.35, RZ + math.sin(a) * 3.3),
-                      size=(0.34, 0.34, 7.9), color=PAL["steelDark"], material="Metal", shadow=True))
+    p.append(Prop("UpgradeFlaskPlinth", "flask", kind="cyl", axis="Y", pos=(0, 1.85, RZ),
+                  size=(8.0, 8.0, 1.0), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("UpgradeFlaskPlinthRing", "flask", kind="cyl", axis="Y", pos=(0, 2.45, RZ),
+                  size=(7.0, 7.0, 0.2), color=violet, material="Neon"))
+    p.append(Prop("UpgradeFlaskBody", "flask", kind="cyl", axis="Y", pos=(0, 5.15, RZ),
+                  size=(7.4, 7.4, 5.6), color=PAL["glass"], material="Glass", transparency=0.42))
+    p.append(Prop("UpgradeFlaskDome", "flask", kind="ball", pos=(0, 7.95, RZ),
+                  size=(7.4, 7.4, 7.4), color=PAL["glass"], material="Glass", transparency=0.42))
+    p.append(Prop("UpgradeFlaskOrb", "flask", kind="ball", pos=(0, 11.25, RZ),
+                  size=(1.9, 1.9, 1.9), color=violet, material="Neon"))
+    # Ободок на стыке корпуса и купола — кольцо из сегментов по окружности:
+    # сплошной диск внутри стекла читался бы как уровень жидкости.
+    p += band_ring("UpgradeFlaskBand", "flask", 0.0, 7.80, RZ, 3.82, 8, 22.5,
+                   (0.5, 0.5, 0.34), PAL["steel"], "Metal", shadow=True)
+    p += band_ring("UpgradeFlaskBandGlow", "flask", 0.0, 7.58, RZ, 3.94, 8, 0.0,
+                   (0.3, 0.3, 0.12), violet, "Neon")
+    # Засечки уровня 25 / 50 / 75 % на корпусе колбы.
+    for i, frac in enumerate((0.25, 0.5, 0.75)):
+        p.append(Prop("UpgradeFlaskTick_%d" % (i + 1), "flask", kind="block",
+                      pos=(3.95, 2.50 + 5.30 * frac, RZ), size=(0.55, 0.14, 0.55),
+                      color="#E3CBFF", material="Neon"))
+    # Жидкость: сервер тянет её размер снизу вверх по мере роста знаний.
+    p.append(Prop("UpgradeFlaskLiquid", "flask", kind="cyl", axis="Y", pos=(0, 5.15, RZ),
+                  size=(6.2, 6.2, 5.30), color=violet, material="Neon", transparency=0.15,
+                  fill="Y", dynamic=True))
+    # Мениск: тонкий диск, который едет по поверхности жидкости.
+    p.append(Prop("UpgradeFlaskMeniscus", "flask", kind="cyl", axis="Y", pos=(0, 5.15, RZ),
+                  size=(6.6, 6.6, 0.16), color="#E3CBFF", material="Neon", dynamic=True))
 
     # ── экран биолаборатории ───────────────────────────────────────────────
     p.append(Prop("BioScreen", "screen", pos=(12.0, 9.6, 15.85), size=(8.4, 4.4, 0.2),
@@ -1001,18 +1011,6 @@ def upgrade_props():
                   text="БИОЛАБОРАТОРИЯ", text_color=violet, text_face="Front"))
     p.append(Prop("BioWallSignGlow", "screen", pos=(-12.0, 11.3, 15.7), size=(15.0, 0.16, 0.12),
                   color=violet, material="Neon"))
-
-    # ── сканирующая арка стоит вокруг реактора в центре зала ──────────────
-    # Стойки-сканеры по обе стороны от колбы: без них сосуд выглядит пустым
-    # баканом, а не реактором.
-    for sx in (-1, 1):
-        p.append(Prop("ReactorArc_%s" % ("L" if sx < 0 else "R"), "flask", kind="cyl",
-                      axis="Y", pos=(sx * 4.6, 5.42, RZ),
-                      size=(0.44, 0.44, 8.2), color=PAL["steelDark"], material="Metal",
-                      shadow=True))
-        p.append(Prop("ReactorArcGlow_%s" % ("L" if sx < 0 else "R"), "flask", kind="cyl",
-                      axis="Y", pos=(sx * 4.6, 5.42, RZ - 0.24),
-                      size=(0.2, 0.2, 7.4), color=violet, material="Neon"))
 
     # ── котёл и шланги (западная стена) ────────────────────────────────────
     p.append(Prop("BoilerBody", "boiler", kind="cyl", axis="Y", pos=(-18.6, 3.52, -8.0),

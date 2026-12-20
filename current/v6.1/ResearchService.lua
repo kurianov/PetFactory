@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	ResearchService v6.1 — ИССЛЕДОВАТЕЛЬСКАЯ ЛАБОРАТОРИЯ: очки знаний и заполнение колбы.
+	ResearchService v6.1 — очки знаний и заполнение колбы знаний.
 	Путь: ServerScriptService/ResearchService  (ModuleScript)
 	Запуск из ServerMain (Script):
 		local ResearchService = require(ServerScriptService.ResearchService)
@@ -11,13 +11,15 @@
 	1) Питомцы на открытых местах лаборатории копят очки знаний. Скорость
 	   задаёт MapConfig.Research: база плюс вклад каждого открытого места
 	   питомца. Закрытые места («призрачные» плиты под замком) знаний
-	   не дают, пока их не купят.
-	2) Колба в зале наполняется снизу вверх: сервер тянет высоту столбика
+	   не дают, пока их не купят. Питомцы и открытые места считаются в цехе
+	   Research — это игровое правило, и оно никуда не переносится.
+	2) Колба знаний стоит в цехе Upgrade (широкая круглая биолабораторная
+	   колба) и наполняется снизу вверх: сервер тянет высоту столбика
 	   жидкости (fill = "Y"), а по поверхности едет мениск. Заполнение идёт
 	   от 0 % до 100 %; когда шкала дошла до конца, открывается очередная
 	   технология, счётчик технологий растёт, и заполнение начинается заново.
-	3) Та же доля показана полосой на стене (fill = "X") и числом на экране
-	   лаборатории: «ЗНАНИЙ 1234 · ПРОГРЕСС 42 %».
+	3) Та же доля показана полосой на стене лаборатории Research
+	   (fill = "X") и числом на экране: «ЗНАНИЙ 1234 · ПРОГРЕСС 42 %».
 	4) Знания копятся, пока за участком стоит владелец: без питомцев колба
 	   не растёт. Накопленные очки остаются в лаборатории и после ухода
 	   владельца — знания не уносят с собой.
@@ -108,6 +110,17 @@ local function collectLab(plot: Instance): any?
 	local frameValue = lab:FindFirstChild("InteriorReferenceFrame")
 	if not frameValue or not frameValue:IsA("CFrameValue") then return nil end
 
+	-- Колба знаний стоит в цехе Upgrade: наполнять её нужно в системе
+	-- координат этого цеха, иначе столбик жидкости встанет не туда.
+	local vesselLab = findLab(plot, "Upgrade")
+	local vesselFrame = nil
+	if vesselLab then
+		local vesselFrameValue = vesselLab:FindFirstChild("InteriorReferenceFrame")
+		if vesselFrameValue and vesselFrameValue:IsA("CFrameValue") then
+			vesselFrame = vesselFrameValue.Value
+		end
+	end
+
 	-- Табло на стене: SurfaceGui внутри экрана.
 	local board = nil
 	local screen = lab:FindFirstChild("ResearchScreen")
@@ -121,8 +134,11 @@ local function collectLab(plot: Instance): any?
 		plot = plot,
 		lab = lab,
 		frame = frameValue.Value,
-		liquid = lab:FindFirstChild("ResearchFlaskLiquid"),
-		meniscus = lab:FindFirstChild("ResearchFlaskMeniscus"),
+		-- Сосуд с жидкостью — в цехе Upgrade.
+		vesselLab = vesselLab,
+		vesselFrame = vesselFrame or frameValue.Value,
+		liquid = vesselLab and vesselLab:FindFirstChild("UpgradeFlaskLiquid") or nil,
+		meniscus = vesselLab and vesselLab:FindFirstChild("UpgradeFlaskMeniscus") or nil,
 		bar = lab:FindFirstChild("ResearchProgress"),
 		board = board,
 		points = 0,
@@ -144,9 +160,11 @@ local function applyVisuals(lab)
 		local base = lab.liquid:GetAttribute("FillBase")
 		local length = lab.liquid:GetAttribute("FillLength")
 		if base and length then
-			local h = applyFill(lab.liquid, lab.frame, base, length, p)
+			-- Жидкость и мениск живут в цехе Upgrade, поэтому считаем
+			-- заполнение в его локальных координатах.
+			local h = applyFill(lab.liquid, lab.vesselFrame, base, length, p)
 			if lab.meniscus then
-				applyMeniscus(lab.meniscus, lab.frame, base + h)
+				applyMeniscus(lab.meniscus, lab.vesselFrame, base + h)
 			end
 		end
 	end
