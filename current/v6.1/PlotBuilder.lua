@@ -960,6 +960,25 @@ local function buildVault(m: Model, cf: CFrame, L, config)
 	return vaultModel
 end
 
+-- Наружные детали цеха: колба-реактор башни ДНК перед фасадом.
+-- Они строятся в той же системе координат, что и интерьер, но стоят
+-- снаружи здания, поэтому аудит зала их не проверяет. Зато генератор
+-- (tools/igra_factories.py) и MapConfig.validate() следят, чтобы они
+-- не залезали в проём, на ступени и на дорожку к фасаду.
+local function buildExterior(m: Model, cf: CFrame, L, config)
+	if not L.exterior then return end
+	for _, prop in L.exterior do
+		local created = buildPropPart(m, cf, prop)
+		if prop.text then
+			addTextFace(created, Enum.NormalId[prop.textFace] or Enum.NormalId.Front, prop.text, prop.textColor, prop.name .. "Text")
+		end
+		if prop.pulse then
+			MapBuilder.tag(created, "Pulse")
+			created:SetAttribute("PulseAmount", prop.pulse)
+		end
+	end
+end
+
 local function buildInterior(m: Model, cf: CFrame, L, config)
 	local currentGroup, currentAllowDoor = "", false
 	local previousCallback = MapBuilder.onPartCreated
@@ -969,7 +988,7 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 		created:SetAttribute("InteriorGroup", currentGroup)
 		created:SetAttribute("InteriorAllowDoor", currentAllowDoor)
 	end
-	local ok, err = pcall(function()
+		local ok, err = pcall(function()
 		for _, prop in L.props do
 			currentGroup = prop.group
 			currentAllowDoor = prop.allowDoor == true
@@ -977,6 +996,24 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 			if prop.dynamic then
 				-- деталь двигает сервер (рычаг замка): её AABB меняется
 				p:SetAttribute("DynamicPart", true)
+			end
+			if prop.fill then
+				-- Деталь, которую сервер наполняет: подсказываем оси и
+				-- границы в локальных координатах цеха, чтобы сервер
+				-- считал заполнение одинаково на всех участках.
+				local size = MapConfig.propSize(prop)
+				local base = prop.pos
+				if prop.fill == "Y" then
+					-- цилиндр вдоль Y: длина колбы лежит в Size.X
+					p:SetAttribute("FillAxis", "Y")
+					p:SetAttribute("FillBase", base.Y - size.X / 2)
+					p:SetAttribute("FillLength", size.X)
+				elseif prop.fill == "X" then
+					-- полоса на стене: длина лежит в Size.X
+					p:SetAttribute("FillAxis", "X")
+					p:SetAttribute("FillBase", base.X - size.X / 2)
+					p:SetAttribute("FillLength", size.X)
+				end
 			end
 			if prop.text then
 				addTextFace(p, Enum.NormalId[prop.textFace] or Enum.NormalId.Front, prop.text, prop.textColor, prop.name .. "Text")
@@ -1355,6 +1392,7 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	buildEntrance(m, labFrame, L, config, accent, plotIndex)
 	buildInterior(m, labFrame, L, config)
 	buildVault(m, labFrame, L, config)
+	buildExterior(m, labFrame, L, config)
 
 	-- 10 мест питомцев: 3 открыты, 7 закрыты «призрачной» плитой с замком.
 	local slots = MapBuilder.model("Slots", m)

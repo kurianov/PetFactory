@@ -401,6 +401,10 @@ InstanceMT.__index = function(self, key)
 		if key == "CFrame" then return rawget(self, "_cframe") end
 		if key == "Position" then return rawget(self, "_cframe").Position end
 	end
+	-- Родитель лежит в отдельном поле: иначе повторное присваивание
+	-- Parent не попадало бы в __newindex (в Lua он срабатывает только
+	-- для новых ключей) и ребёнок оставался бы в списке детей родителя.
+	if key == "Parent" then return rawget(self, "_parent") end
 	local value = rawget(self, key)
 	if value ~= nil then return value end
 	-- сигналы событий
@@ -418,13 +422,13 @@ end
 
 InstanceMT.__newindex = function(self, key, value)
 	if key == "Parent" then
-		local old = rawget(self, "Parent")
+		local old = rawget(self, "_parent")
 		if old and rawget(old, "_children") then
 			for i, c in ipairs(rawget(old, "_children")) do
 				if c == self then table.remove(rawget(old, "_children"), i) break end
 			end
 		end
-		rawset(self, "Parent", value)
+		rawset(self, "_parent", value)
 		if value and rawget(value, "_children") then
 			table.insert(rawget(value, "_children"), self)
 		end
@@ -437,8 +441,10 @@ InstanceMT.__newindex = function(self, key, value)
 			return
 		end
 		if key == "Position" then
+			-- В Roblox смена Position сохраняет ориентацию кадра.
 			local cf = rawget(self, "_cframe")
-			rawset(self, "_cframe", cframe(value, cf._r, cf._u, cf._l))
+			rawset(self, "_cframe", cframe(value,
+				rawget(cf, "_c1"), rawget(cf, "_c2"), rawget(cf, "_c3")))
 			return
 		end
 	end
@@ -494,18 +500,18 @@ function InstanceMT.FindFirstChildOfClass(self, className)
 end
 
 function InstanceMT.ClearAllChildren(self)
-	for _, c in ipairs(rawget(self, "_children")) do rawset(c, "Parent", nil) end
+	for _, c in ipairs(rawget(self, "_children")) do rawset(c, "_parent", nil) end
 	local children = rawget(self, "_children")
 	for i = #children, 1, -1 do table.remove(children, i) end
 end
 
 function InstanceMT.Destroy(self)
-	local parent = rawget(self, "Parent")
+	local parent = rawget(self, "_parent")
 	if parent then
 		for i, c in ipairs(rawget(parent, "_children")) do
 			if c == self then table.remove(rawget(parent, "_children"), i) break end
 		end
-		rawset(self, "Parent", nil)
+		rawset(self, "_parent", nil)
 	end
 end
 
@@ -525,7 +531,7 @@ function InstanceMT.GetAttribute(self, key)
 end
 
 function InstanceMT.GetFullName(self)
-	local parent = rawget(self, "Parent")
+	local parent = rawget(self, "_parent")
 	if parent then return parent:GetFullName() .. "." .. rawget(self, "Name") end
 	return rawget(self, "Name")
 end
@@ -892,6 +898,12 @@ return PlotService
 local VaultService = {}
 function VaultService.start(mapFolder: Instance) end
 return VaultService
+]])
+	serverScriptService.ResearchService = registerModule(serverScriptService, "ResearchService",
+		sources.ResearchService or [[
+local ResearchService = {}
+function ResearchService.start(mapFolder: Instance) end
+return ResearchService
 ]])
 	MOCK.sources = sources
 	return MOCK

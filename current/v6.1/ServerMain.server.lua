@@ -19,6 +19,7 @@ local MapBuilder = require(ReplicatedStorage.Shared.MapBuilder)
 local PlotBuilder = require(ReplicatedStorage.Shared.PlotBuilder)
 local PlotService = require(ServerScriptService.PlotService)
 local VaultService = require(ServerScriptService.VaultService)
+local ResearchService = require(ServerScriptService.ResearchService)
 
 local part = MapBuilder.part
 local cyl = MapBuilder.cyl
@@ -618,6 +619,11 @@ PlotService.start(Map)
 --  8b. ХРАНИЛИЩА БАНКА: доход, наполнение, створка двери и замок
 -- ═══════════════════════════════════════════════════════════════
 VaultService.start(Map)
+
+-- ═══════════════════════════════════════════════════════════════
+--  8c. ИССЛЕДОВАТЕЛЬСКИЕ ЛАБОРАТОРИИ: очки знаний и заполнение колбы
+-- ═══════════════════════════════════════════════════════════════
+ResearchService.start(Map)
 
 -- ═══════════════════════════════════════════════════════════════
 --  9. ОТЧЁТ

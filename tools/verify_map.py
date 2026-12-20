@@ -49,6 +49,7 @@ modules = {
     "PlotBuilder": read(os.path.join(SRC, "PlotBuilder.lua")),
     "PlotService": read(os.path.join(SRC, "PlotService.lua")),
     "VaultService": read(os.path.join(SRC, "VaultService.lua")),
+    "ResearchService": read(os.path.join(SRC, "ResearchService.lua")),
     "ServerMain": read(os.path.join(SRC, "ServerMain.server.lua")),
 }
 
@@ -268,6 +269,106 @@ check("доход пошёл заново", newIndex ~= nil and VaultService.get
 	newIndex and VaultService.getBalance(newIndex))
 
 line()
+print("8. Сценарии исследовательской лаборатории (ResearchService)")
+
+local ResearchService = require(ServerScriptService.ResearchService)
+
+-- 8.1. Лаборатория собрана: колба, мениск и полоса прогресса.
+local researchPlot = newIndex and PlotService.getPlotByIndex(newIndex) or nil
+local researchLab = researchPlot and labOf(researchPlot, "Research") or nil
+check("цех «ЛАБОРАТОРИЯ» найден", researchLab ~= nil)
+local liquid = researchLab and researchLab:FindFirstChild("ResearchFlaskLiquid") or nil
+local meniscus = researchLab and researchLab:FindFirstChild("ResearchFlaskMeniscus") or nil
+local bar = researchLab and researchLab:FindFirstChild("ResearchProgress") or nil
+check("колба знаний собрана", liquid ~= nil)
+check("мениск собран", meniscus ~= nil)
+check("полоса прогресса собрана", bar ~= nil)
+check("жидкость помечена как наполняемая по Y", liquid ~= nil and liquid:GetAttribute("FillAxis") == "Y")
+check("полоса помечена как наполняемая по X", bar ~= nil and bar:GetAttribute("FillAxis") == "X")
+local liquidBase = liquid and liquid:GetAttribute("FillBase") or 0
+local liquidLength = liquid and liquid:GetAttribute("FillLength") or 0
+check("у жидкости есть основание и длина", liquidBase > 0 and liquidLength > 0,
+	liquidBase and string.format("%.2f / %.2f", liquidBase, liquidLength))
+
+-- 8.2. Пока владелец на участке, знания капают и колба наполняется.
+check("лаборатория привязана к владельцу", ResearchService.getOwner(newIndex) == again)
+local rate = ResearchService.getRate(newIndex)
+check("скорость = база + места", rate > MapConfig.Research.BaseRate, string.format("%.2f", rate))
+-- Замер идёт с чистой шкалы, иначе можно перескочить через 100 %.
+ResearchService.setProgress(newIndex, 0)
+local points0 = ResearchService.getPoints(newIndex)
+local progress0 = ResearchService.getProgress(newIndex)
+local height0 = liquid and liquid.Size.X or 0
+MOCK.step(200) -- 200 шагов по 0.05 сек = 10 секунд
+local points1 = ResearchService.getPoints(newIndex)
+local progress1 = ResearchService.getProgress(newIndex)
+local height1 = liquid and liquid.Size.X or 0
+check("очки знаний растут", points1 > points0, string.format("%.1f -> %.1f", points0, points1))
+check("заполнение растёт", progress1 > progress0, string.format("%.3f -> %.3f", progress0, progress1))
+check("жидкость в колбе поднялась", height1 > height0 + 0.01, string.format("%.2f -> %.2f", height0, height1))
+check("мениск едет по поверхности жидкости",
+	meniscus ~= nil and meniscus.Position.Y > (liquid and liquid.Position.Y or 0),
+	meniscus and string.format("%.2f", meniscus.Position.Y))
+check("жидкость не выше полной длины", height1 <= liquidLength + 0.01, string.format("%.2f", height1))
+
+-- 8.3. Экран лаборатории показывает живой процент.
+local screen = researchLab and researchLab:FindFirstChild("ResearchScreen") or nil
+local screenGui = screen and screen:FindFirstChild("ResearchScreenTextGui") or nil
+local screenText = screenGui and screenGui:FindFirstChild("ResearchScreenText") or nil
+check("табло лаборатории найдено", screenText ~= nil)
+check("табло пишет «ПРОГРЕСС»", screenText ~= nil and string.find(screenText.Text, "ПРОГРЕСС", 1, true) ~= nil,
+	screenText and screenText.Text)
+local shownPercent = screenText and tonumber(string.match(screenText.Text, "ПРОГРЕСС%s+(%d+)%%")) or nil
+check("процент на табло совпадает с заполнением",
+	shownPercent ~= nil and math.abs(shownPercent / 100 - progress1) < 0.02,
+	shownPercent and string.format("%d %% vs %.1f %%", shownPercent, progress1 * 100))
+
+-- 8.4. Шкала доходит до 100 % и переходит на следующую технологию.
+local techs0 = ResearchService.getTechs(newIndex)
+ResearchService.addKnowledge(newIndex, MapConfig.Research.PointsPerTech)
+local techs1 = ResearchService.getTechs(newIndex)
+check("полная шкала открывает технологию", techs1 == techs0 + 1, string.format("%d -> %d", techs0, techs1))
+local need = (1 - ResearchService.getProgress(newIndex)) * MapConfig.Research.PointsPerTech
+ResearchService.addKnowledge(newIndex, need)
+local techs2 = ResearchService.getTechs(newIndex)
+check("шкала переходит на следующую технологию", techs2 == techs1 + 1, string.format("%d -> %d", techs1, techs2))
+check("заполнение началось заново", ResearchService.getProgress(newIndex) < 0.05,
+	string.format("%.3f", ResearchService.getProgress(newIndex)))
+
+-- 8.5. Реактор башни ДНК вынесен наружу и пуст.
+local upgradePlot = newIndex and PlotService.getPlotByIndex(newIndex) or nil
+local upgradeLab = upgradePlot and labOf(upgradePlot, "Upgrade") or nil
+check("цех «БАШНЯ ДНК» найден", upgradeLab ~= nil)
+check("внутренней колбы больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("FlaskGlass") == nil)
+check("внутренней жидкости больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("FlaskLiquid") == nil)
+check("спирали внутри больше нет", upgradeLab == nil or upgradeLab:FindFirstChild("HelixHub") == nil)
+local outerFlask = upgradeLab and upgradeLab:FindFirstChild("ExteriorFlaskBody") or nil
+check("колба вынесена наружу", outerFlask ~= nil)
+check("у наружной колбы нет жидкости",
+	upgradeLab == nil or upgradeLab:FindFirstChild("ExteriorFlaskLiquid") == nil)
+if outerFlask then
+	local upFrame = upgradeLab:FindFirstChild("InteriorReferenceFrame")
+	local outerLocal = upFrame.Value:ToObjectSpace(outerFlask.CFrame).Position
+	local facadeZ = -(MapConfig.Plots.Labs.Upgrade.size.Z / 2)
+	check("колба стоит перед фасадом", outerLocal.Z < facadeZ - 1, string.format("%.1f", outerLocal.Z))
+	local pathZ = MapConfig.Plots.Labs.Upgrade.offset.Z - 30
+	check("колба не стоит на дорожке к фасаду", outerLocal.Z < pathZ - 1 or math.abs(outerLocal.X) > 8,
+		string.format("x=%.1f z=%.1f", outerLocal.X, outerLocal.Z))
+end
+
+-- 8.6. Без владельца знания не капают, но накопленное остаётся.
+MOCK.removePlayer(1001)
+check("владелец снят с лаборатории", ResearchService.getOwner(newIndex) == nil,
+	ResearchService.getOwner(newIndex))
+MOCK.step(60)
+local pointsLeft = ResearchService.getPoints(newIndex)
+MOCK.step(120)
+check("без владельца знания не капают", math.abs(ResearchService.getPoints(newIndex) - pointsLeft) < 0.001,
+	string.format("%.2f", ResearchService.getPoints(newIndex)))
+check("накопленные знания остались", ResearchService.getPoints(newIndex) > 0,
+	string.format("%.1f", ResearchService.getPoints(newIndex)))
+
+line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))
 if failures > 0 then error("проверки не пройдены: " .. failures) end
 '''
@@ -276,7 +377,7 @@ p = []
 p.append("--!nonstrict\n-- Драйвер офлайн-проверки (генерируется build_combined.py)\n\n")
 p.append("local MOCK = (loadstring(" + luau_str(mock_src) + ', "@mock.luau"))()\n')
 p.append("MOCK.setup({\n")
-for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService"):
+for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService", "ResearchService"):
     p.append("\t%s = %s,\n" % (k, luau_str(modules[k])))
 p.append("})\n\n")
 p.append("MOCK.ENV.SERVERMAIN = %s\n\n" % luau_str(modules["ServerMain"]))

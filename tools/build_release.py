@@ -2,8 +2,8 @@
 """Сборка поставляемого архива Pet Factory.
 
 Берёт исходники из current/v6.1 (по умолчанию), пересобирает:
-  • PetFactory_Map/src/*.lua                — семь актуальных скриптов;
-  • PetFactory_Map_vX.Y_all_sources.md      — все семь файлов одним документом;
+  • PetFactory_Map/src/*.lua                — восемь актуальных скриптов;
+  • PetFactory_Map_vX.Y_all_sources.md      — все восемь файлов одним документом;
   • PetFactory_Map_vX.Y_sources.zip         — README + документ + src/;
   • PetFactory_Map/README.md                — краткая инструкция для архива.
 
@@ -24,7 +24,7 @@ import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Порядок исходников в документе «все шесть файлов»
+# Порядок исходников в документе «все исходники»
 SOURCE_ORDER = [
     "MapConfig.lua",
     "MapBuilder.lua",
@@ -32,6 +32,7 @@ SOURCE_ORDER = [
     "ServerMain.server.lua",
     "PlotService.lua",
     "VaultService.lua",
+    "ResearchService.lua",
     "MapClientFX.client.lua",
 ]
 
@@ -42,6 +43,7 @@ TITLES = {
     "ServerMain.server.lua": "Сборка карты: свет, хаб, дороги, общественные здания, десять участков",
     "PlotService.lua": "Владение участками, спавн, телепорты, сохранение выбора через pcall",
     "VaultService.lua": "Хранилище банка: доход, наполнение, круглая створка, замок, манометр",
+    "ResearchService.lua": "Очки знаний, прогресс 0→100 %, наполнение колбы снизу вверх, полоса и табло",
     "MapClientFX.client.lua": "Клиентские анимации Spin/Pulse/SlotGlow, LOD, авто-качество",
 }
 
@@ -63,7 +65,7 @@ def read(path):
 
 def all_sources_markdown(sources, version, codename):
     out = []
-    out.append("# Pet Factory v%s — все семь исходников\n\n" % version)
+    out.append("# Pet Factory v%s — все восемь исходников\n\n" % version)
     out.append("Полные файлы проекта. Отдельные исходники также находятся в `src/`; "
                "в архиве сохранена та же структура.\n\n")
     for name in SOURCE_ORDER:
