@@ -2,8 +2,8 @@
 """Сборка поставляемого архива Pet Factory.
 
 Берёт исходники из current/v6.1 (по умолчанию), пересобирает:
-  • PetFactory_Map/src/*.lua                — восемь актуальных скриптов;
-  • PetFactory_Map_vX.Y_all_sources.md      — все восемь файлов одним документом;
+  • PetFactory_Map/src/*.lua                — девять актуальных скриптов;
+  • PetFactory_Map_vX.Y_all_sources.md      — все девять файлов одним документом;
   • PetFactory_Map_vX.Y_sources.zip         — README + документ + src/;
   • PetFactory_Map/README.md                — краткая инструкция для архива.
 
@@ -31,6 +31,7 @@ SOURCE_ORDER = [
     "PlotBuilder.lua",
     "ServerMain.server.lua",
     "PlotService.lua",
+    "SlotService.lua",
     "VaultService.lua",
     "ResearchService.lua",
     "MapClientFX.client.lua",
@@ -42,6 +43,7 @@ TITLES = {
     "PlotBuilder.lua": "Участки, цеха Igra, декларативные интерьеры, runtime-аудит AABB",
     "ServerMain.server.lua": "Сборка карты: свет, хаб, дороги, общественные здания, десять участков",
     "PlotService.lua": "Владение участками, спавн, телепорты, сохранение выбора через pcall",
+    "SlotService.lua": "Покупка мест питомцев: цена, атомарное списание, владение, DataStore и синхронизация слотов",
     "VaultService.lua": "Хранилище банка: доход, наполнение, круглая створка, замок, манометр",
     "ResearchService.lua": "Очки знаний и открытые места — в цехе Research; прогресс 0→100 %, наполнение колбы знаний снизу вверх (сосуд в цехе Upgrade), полоса и табло",
     "MapClientFX.client.lua": "Клиентские анимации Spin/Pulse/SlotGlow, LOD, авто-качество",
@@ -65,7 +67,7 @@ def read(path):
 
 def all_sources_markdown(sources, version, codename):
     out = []
-    out.append("# Pet Factory v%s — все восемь исходников\n\n" % version)
+    out.append("# Pet Factory v%s — все девять исходников\n\n" % version)
     out.append("Полные файлы проекта. Отдельные исходники также находятся в `src/`; "
                "в архиве сохранена та же структура.\n\n")
     for name in SOURCE_ORDER:

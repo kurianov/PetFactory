@@ -9,6 +9,7 @@
 Запуск:
     python3 tools/splice_labs.py                 # current/v6.1/MapConfig.lua
     python3 tools/splice_labs.py --check         # только проверить, что блок свежий
+    python3 tools/splice_labs.py --config путь   # другой конфиг
 """
 import argparse
 import io
@@ -24,11 +25,31 @@ START_MARKER = "\tLabs = {\n"
 END_MARKER = "\n\t-- Дорожки подходят"
 
 
+def default_config():
+    """Конфиг по умолчанию: репозиторий или распакованная поставка.
+
+    В репозитории карта лежит в current/v6.1/MapConfig.lua, а в готовой
+    поставке — в src/MapConfig.lua рядом с tools/. Скрипт находит оба.
+    """
+    for cand in (
+        os.path.join(REPO, "current", "v6.1", "MapConfig.lua"),
+        os.path.join(REPO, "src", "MapConfig.lua"),
+        os.path.join(os.path.dirname(REPO), "src", "MapConfig.lua"),
+    ):
+        if os.path.exists(cand):
+            return cand
+    return os.path.join(REPO, "current", "v6.1", "MapConfig.lua")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default=os.path.join(REPO, "current", "v6.1", "MapConfig.lua"))
+    ap.add_argument("--config", default=default_config())
     ap.add_argument("--check", action="store_true", help="только проверить, ничего не писать")
     args = ap.parse_args()
+
+    if not os.path.exists(args.config):
+        print("НЕ НАЙДЕН конфиг: %s (укажите путь через --config)" % args.config)
+        return 1
 
     src = io.open(args.config, encoding="utf-8").read()
     i = src.index(START_MARKER)

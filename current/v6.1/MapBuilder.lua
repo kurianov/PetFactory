@@ -236,6 +236,41 @@ end
 -- ═══════════════════════════════════════════════════════════════
 --  СЛОТ ПИТОМЦА
 -- ═══════════════════════════════════════════════════════════════
+-- Состояния места (атрибут SlotState):
+--   "open"   — открытое место: плита, кольцо, номер;
+--   "next"   — следующее к покупке: плита + «призрачная» плита и кристалл-замок;
+--   "hidden" — место скрыто целиком (видно только то, что уже куплено).
+-- Переключает состояния сервер (SlotService); клиент только читает атрибуты.
+local SLOT_PAD_BASE_TRANSPARENCY = 0
+local SLOT_GHOST_TRANSPARENCY = 0.55
+local SLOT_CRYSTAL_TRANSPARENCY = 0.25
+
+function MapBuilder.setSlotState(slot: Model, state: string)
+	slot:SetAttribute("SlotState", state)
+	slot:SetAttribute("SlotOpen", state == "open")
+	local showPad = state ~= "hidden"
+	local showLock = state == "next"
+	for _, item in ipairs(slot:GetDescendants()) do
+		if item:IsA("BasePart") then
+			if item.Name == "SlotGhost" then
+				item.Transparency = showLock and SLOT_GHOST_TRANSPARENCY or 1
+				item.CanCollide = false
+				item.CanQuery = showLock
+			elseif item.Name == "SlotLockCrystal" then
+				item.Transparency = showLock and SLOT_CRYSTAL_TRANSPARENCY or 1
+				item.CanCollide = false
+				item.CanQuery = showLock
+			else
+				item.Transparency = showPad and SLOT_PAD_BASE_TRANSPARENCY or 1
+				item.CanCollide = showPad
+				item.CanQuery = showPad
+			end
+		elseif item:IsA("SurfaceGui") then
+			item.Enabled = showPad
+		end
+	end
+end
+
 local function addSlotGlow(adornee: BasePart, name: string, radiusPx: number, segmentLengthPx: number, segmentWidthPx: number, color: Color3, phaseOffset: number)
 	-- SurfaceGui сохраняет сегментный обод без 20 дополнительных BasePart
 	-- на каждый слот. Face.Top — лицевая сторона тёмной площадки-пада.
@@ -272,14 +307,14 @@ local function addSlotGlow(adornee: BasePart, name: string, radiusPx: number, se
 	return gui
 end
 
-function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColor: Color3, config, parent: Instance): Model
+function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColor: Color3, config, parent: Instance, labKey: string?): Model
 	local m = MapBuilder.model(string.format("PetSlot_%02d", index), parent)
 	local levels = config.SurfaceLevels
 	local slot = config.Slots
 	local padSize = slot.PadSize
 	local padBottom = levels.SlotPadBottom
 	local padTop = levels.SlotPadTop
-	local isOpen = index <= (slot.OpenCount or 0)
+	local openCount = slot.OpenCount or 0
 
 	-- Тёмная прямоугольная площадка-пад с неоновым кольцом сверху —
 	-- именно тот «тёмный прямоугольный пад с голубым кругом», что в Igra.
@@ -320,15 +355,17 @@ function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColo
 	label.Text = tostring(index)
 	label.Parent = numberGui
 
-	if not isOpen then
-		-- Закрытое место: полупрозрачная «призрачная» плита и кристалл-замок.
+	-- «Призрачная» плита и кристалл-замок строятся у ВСЕХ закрытых мест:
+	-- видно только следующее к покупке, остальные скрыты (MapBuilder.setSlotState),
+	-- зато при покупке не нужно ничего достраивать.
+	if index > openCount then
 		local ghostBottom = levels.SlotLockBottom
 		local ghost = MapBuilder.part({
 			pos = cf * CFrame.new(0, ghostBottom + 0.06, 0),
 			size = Vector3.new(padSize.X - 0.4, 0.12, padSize.Z - 0.4),
 			color = zoneColor,
 			material = Enum.Material.Neon,
-			transparency = 0.55,
+			transparency = SLOT_GHOST_TRANSPARENCY,
 			name = "SlotGhost",
 			parent = m,
 		})
@@ -342,18 +379,36 @@ function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColo
 			size = Vector3.new(crystalSize * 0.62, crystalHeight * 0.7, crystalSize * 0.62),
 			color = zoneColor,
 			material = Enum.Material.Neon,
-			transparency = 0.25,
+			transparency = SLOT_CRYSTAL_TRANSPARENCY,
 			name = "SlotLockCrystal",
 			parent = m,
 		})
 		crystal.CanCollide = false
 		MapBuilder.tag(crystal, "Pulse")
 		crystal:SetAttribute("PulseAmount", 0.10)
+
+		-- Промпт покупки места: сервер включает его только у следующего
+		-- места и только владельцу участка (SlotService).
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "SlotPrompt"
+		prompt.ActionText = slot.PromptText or "Открыть место"
+		prompt.ObjectText = string.format("Место %d", index)
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = slot.PromptHold or 0.35
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Enabled = false
+		prompt.Parent = crystal
 	end
 
 	MapBuilder.tag(m, "PetSlot")
 	m:SetAttribute("SlotIndex", index)
-	m:SetAttribute("SlotOpen", isOpen)
+	m:SetAttribute("SlotLabKey", labKey or "")
+	m:SetAttribute("SlotPrice", slot.OpenPrice[index] or 0)
+	-- Начальное состояние: открытые места открыты, следующее — «призрачное»,
+	-- остальные скрыты. Дальше состоянием управляет SlotService.
+	local initialState = if index <= openCount then "open" elseif index == openCount + 1 then "next" else "hidden"
+	MapBuilder.setSlotState(m, initialState)
 	return m
 end
 

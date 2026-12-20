@@ -8,7 +8,8 @@
 	  2) Spin     — вращение одиночных деталей (монета, тарелка);
 	  3) SpinModel— вращение моделей целиком (шестерёнки, вентиляторы);
 	  4) Pulse    — мягкое мерцание неона и «пара» (шары с тегом Pulse);
-	  5) SlotGlow — два десятисегментных SurfaceGui-ободка на слот; дальние GUI отключаются;
+	  5) SlotGlow — два десятисегментных SurfaceGui-ободка на слот; дальние GUI отключаются,
+     скрытые места (SlotState = "hidden", их снял сервер после покупки) не светятся;
 	  6) LOD      — участки: полный / сводка / выгружен + билборды по дистанции;
 	  7) чистка декора, если StreamingEnabled выключен.
 
@@ -171,9 +172,15 @@ local function pulseSlotGlows(camPos: Vector3)
 			local anchor = gui.Adornee
 			if not anchor or not anchor:IsA("BasePart") then anchor = gui.Parent end
 			if anchor and anchor:IsA("BasePart") then
+				-- Скрытое место не светится: сервер снял его, когда игрок
+				-- купил предыдущее (SlotState = "hidden").
+				local slotModel = anchor.Parent
+				local slotState = slotModel and slotModel:GetAttribute("SlotState")
+				local hidden = slotState == "hidden"
 				local inRange = (anchor.Position - camPos).Magnitude <= SETTINGS.SlotPulseDistance
-				if gui.Enabled ~= inRange then gui.Enabled = inRange end
-				if inRange then
+				local show = inRange and not hidden
+				if gui.Enabled ~= show then gui.Enabled = show end
+				if show then
 					for _, segment in gui:GetChildren() do
 						if segment:IsA("Frame") and segment.Name == "SlotGlowSegment" then
 							local base = segment:GetAttribute("BaseTransparency") or 0.20

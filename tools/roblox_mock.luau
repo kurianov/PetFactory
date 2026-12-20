@@ -638,6 +638,37 @@ function Players:GetPlayerByUserId(userId)
 	return nil
 end
 
+-- ════════════════════════════════════════════════════════════════
+--  DATASTORE (в памяти): GetDataStore → GetAsync / SetAsync / UpdateAsync
+--  Нужен, чтобы офлайн-проверка могла убедиться, что купленные места
+--  питомцев действительно переживают перезаход игрока.
+-- ════════════════════════════════════════════════════════════════
+local storeData = {}
+
+local DataStoreService = makeService("DataStoreService")
+function DataStoreService:GetDataStore(storeName)
+	local key = tostring(storeName)
+	local store = storeData[key]
+	if not store then
+		store = { name = key, data = {} }
+		function store:GetAsync(dataKey)
+			return store.data[dataKey]
+		end
+		function store:SetAsync(dataKey, value)
+			store.data[dataKey] = value
+			return value
+		end
+		function store:UpdateAsync(dataKey, transform)
+			local old = store.data[dataKey]
+			local new = transform(old)
+			store.data[dataKey] = new
+			return new
+		end
+		storeData[key] = store
+	end
+	return store
+end
+
 local services = {
 	ReplicatedStorage = ReplicatedStorage,
 	ServerStorage = ServerStorage,
@@ -647,7 +678,7 @@ local services = {
 	Workspace = Workspace,
 	CollectionService = CollectionService,
 	RunService = makeService("RunService"),
-	DataStoreService = makeService("DataStoreService"),
+	DataStoreService = DataStoreService,
 	Players = Players,
 	HttpService = makeService("HttpService"),
 }
@@ -905,8 +936,20 @@ local ResearchService = {}
 function ResearchService.start(mapFolder: Instance) end
 return ResearchService
 ]])
+	serverScriptService.SlotService = registerModule(serverScriptService, "SlotService",
+		sources.SlotService or [[
+local SlotService = {}
+function SlotService.start(mapFolder: Instance) end
+return SlotService
+]])
 	MOCK.sources = sources
 	return MOCK
+end
+
+-- Содержимое хранилищ DataStore — для офлайн-проверок сохранения.
+function MOCK.getStoreData(storeName)
+	local store = storeData[tostring(storeName)]
+	return store and store.data or nil
 end
 
 return MOCK

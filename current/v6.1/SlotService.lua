@@ -1,0 +1,439 @@
+--!nonstrict
+--[[
+	SlotService v6.1 — ПОКУПКА МЕСТ ПИТОМЦЕВ: состояние, оплата, сохранение.
+	Путь: ServerScriptService/SlotService  (ModuleScript)
+	Запуск из ServerMain (Script):
+		local SlotService = require(ServerScriptService.SlotService)
+		SlotService.start(Map)
+
+	Что делает
+	---------
+	1) Держит ЕДИНСТВЕННЫЙ серверный источник правды о купленных местах:
+	   owned[userId][цех] = множество номеров мест. Состояние переживает
+	   перезаход — оно лежит в DataStore (MapConfig.Slots.StoreName).
+	2) Рисует состояние на карте: у каждого места атрибут SlotState
+	   ("open" / "next" / "hidden"). Видно только следующее к покупке
+	   место; после покупки оно становится обычным, а «призрачным»
+	   (плита + кристалл-замок) становится следующее.
+	3) Покупка идёт через ProximityPrompt на кристалле-замке: сервер
+	   проверяет, что игрок владеет участком, что место — следующее, и
+	   что хватает монет. Проверка баланса и списание — в одной функции
+	   (VaultService.spendCoins) без уступки потока: одни и те же монеты
+	   нельзя потратить дважды.
+	4) После покупки обновляются доход хранилища (VaultService) и
+	   скорость знаний (ResearchService) — оба считают вклад ОТКРЫТЫХ
+	   мест, поэтому купленное место сразу начинает приносить деньги.
+
+	Безопасность
+	------------
+	Сервис не слушает ни одного RemoteEvent: клиент не может прислать
+	цену, номер места или сумму. Единственный вход — ProximityPrompt,
+	и каждый обработчик проверяет, что игрок владеет участком.
+
+	Зависимости: ReplicatedStorage/Shared/MapConfig и /MapBuilder,
+	ServerScriptService/PlotService, /VaultService, /ResearchService
+]]
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
+local MapBuilder = require(ReplicatedStorage.Shared.MapBuilder)
+local PlotService = require(ServerScriptService.PlotService)
+local VaultService = require(ServerScriptService.VaultService)
+local ResearchService = require(ServerScriptService.ResearchService)
+
+local SlotService = {}
+
+local S = MapConfig.Slots
+local LAB_KEYS = { "Money", "Research", "Upgrade" }
+
+-- Единый источник правды: userId → цех → множество номеров купленных мест.
+local owned: { [number]: { [string]: { [number]: boolean } } } = {}
+-- Состояние участков: индекс → { plot, labs = { [цех] = { slots, openCount } } }.
+local plots: { [number]: any } = {}
+-- Место → контекст (участок, цех, номер): нужен обработчику промпта.
+local slotContext: { [Instance]: any } = {}
+
+-- DataStore в НЕопубликованном месте (локальный Studio) бросает ошибку —
+-- поэтому инициализация обёрнута в pcall: карта соберётся и без хранилища.
+local STORE = nil
+do
+	local ok, store = pcall(function()
+		return DataStoreService:GetDataStore(S.StoreName or "PetFactory_Slots_v1")
+	end)
+	if ok then
+		STORE = store
+	else
+		warn("[SlotService] DataStore недоступен (Studio без публикации) — купленные места не сохраняются.")
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ВСПОМОГАТЕЛЬНОЕ
+-- ═══════════════════════════════════════════════════════════════
+
+local function formatNumber(amount: number): string
+	if amount >= 1e9 then return string.format("%.2fB", amount / 1e9) end
+	if amount >= 1e6 then return string.format("%.2fM", amount / 1e6) end
+	if amount >= 1e3 then return string.format("%.1fK", amount / 1e3) end
+	return tostring(math.floor(amount))
+end
+
+-- Список это таблица с целочисленными ключами 1…n (без дырок).
+-- Свой разбор вместо table.isarray: так код одинаково работает и в
+-- Roblox, и в офлайн-эмуляторе Luau.
+local function isArray(list: { [any]: any }): boolean
+	local count = 0
+	for key in pairs(list) do
+		if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then return false end
+		count += 1
+	end
+	for i = 1, count do
+		if list[i] == nil then return false end
+	end
+	return count > 0
+end
+
+-- Приводит сохранённое значение к виду { [цех] = { [номер] = true } }.
+-- Принимает и словарь {"4": true}, и список {4, 5} — формат DataStore
+-- зависит от того, как таблицу записали.
+local function normalize(raw: any): { [string]: { [number]: boolean } }
+	local out = {}
+	if type(raw) ~= "table" then return out end
+	for labKey, list in pairs(raw) do
+		if type(labKey) == "string" and type(list) == "table" then
+			local set = {}
+			if isArray(list) then
+				for _, value in ipairs(list) do
+					local index = tonumber(value)
+					if index then set[index] = true end
+				end
+			else
+				for key, value in pairs(list) do
+					if value then
+						local index = tonumber(key)
+						if index then set[index] = true end
+					end
+				end
+			end
+			out[labKey] = set
+		end
+	end
+	return out
+end
+
+-- Форма для записи в DataStore: строковые ключи, чтобы набор мест
+-- всегда оставался объектом, а не списком с дырками.
+local function storagePayload(sets: { [string]: { [number]: boolean } }): { [string]: { [string]: boolean } }
+	local out = {}
+	for labKey, set in pairs(sets) do
+		local dst = {}
+		for index in pairs(set) do
+			dst[tostring(index)] = true
+		end
+		out[labKey] = dst
+	end
+	return out
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  СОХРАНЕНИЕ
+-- ═══════════════════════════════════════════════════════════════
+
+local function loadOwned(player: Player)
+	local userId = player.UserId
+	if not STORE then
+		owned[userId] = owned[userId] or {}
+		return owned[userId]
+	end
+	local ok, raw = pcall(function()
+		return STORE:GetAsync("slots_" .. userId)
+	end)
+	if ok then
+		owned[userId] = normalize(raw)
+	else
+		owned[userId] = owned[userId] or {}
+		warn(string.format("[SlotService] Не удалось прочитать места игрока %s", player.Name))
+	end
+	return owned[userId]
+end
+
+-- UpdateAsync со слиянием: два сервера не затирают друг другу покупки.
+local function saveOwned(userId: number)
+	if not STORE then return end
+	local payload = storagePayload(owned[userId] or {})
+	pcall(function()
+		STORE:UpdateAsync("slots_" .. userId, function(old)
+			local merged = storagePayload(normalize(old))
+			for labKey, set in pairs(payload) do
+				local dst = merged[labKey] or {}
+				for key in pairs(set) do
+					dst[key] = true
+				end
+				merged[labKey] = dst
+			end
+			return merged
+		end)
+	end)
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  СОСТОЯНИЕ МЕСТ НА КАРТЕ
+-- ═══════════════════════════════════════════════════════════════
+
+-- Нарисовать состояние цеха: открытые места обычные, следующее —
+-- «призрачное» (плита + кристалл-замок, его можно купить), дальше скрыто.
+-- Промпт покупки горит только у следующего места И только пока у
+-- участка есть владелец: гостю показывать кнопку «купить» незачем.
+local function applyLabState(lab, ownerActive: boolean)
+	for i, slot in ipairs(lab.slots) do
+		local index = i
+		local state = if index <= lab.openCount then "open"
+			elseif index == lab.openCount + 1 then "next"
+			else "hidden"
+		MapBuilder.setSlotState(slot, state)
+		local ctx = slotContext[slot]
+		if ctx and ctx.prompt then
+			ctx.prompt.Enabled = state == "next" and ownerActive
+			if state == "next" then
+				local price = S.OpenPrice[index] or 0
+				ctx.prompt.ObjectText = string.format("Место %d · %s монет", index, formatNumber(price))
+			end
+		end
+	end
+end
+
+-- Атрибут участка — это и есть синхронизация с клиентом: он реплицируется
+-- сам, клиент по нему понимает, сколько мест открыто.
+local function syncPlotAttribute(state)
+	local parts = {}
+	local total = 0
+	for _, labKey in ipairs(LAB_KEYS) do
+		local lab = state.labs[labKey]
+		if lab then
+			table.insert(parts, string.format("%s=%d", labKey, lab.openCount))
+			total += lab.openCount
+		end
+	end
+	state.plot:SetAttribute("SlotsOpen", table.concat(parts, " "))
+	state.plot:SetAttribute("SlotsTotal", total)
+end
+
+-- Перевести участок на состояние владельца: открыть купленные места.
+local function applyOwnerSlots(index: number, player: Player)
+	local state = plots[index]
+	if not state then return end
+	local sets = owned[player.UserId] or {}
+	for labKey, lab in pairs(state.labs) do
+		local set = sets[labKey] or {}
+		local count = S.OpenCount
+		for i = S.OpenCount + 1, S.Count do
+			if set[i] then count = i end
+		end
+		lab.openCount = count
+		applyLabState(lab, true)
+	end
+	syncPlotAttribute(state)
+end
+
+-- Участок без владельца: только базовые открытые места.
+local function resetPlot(index: number)
+	local state = plots[index]
+	if not state then return end
+	for _, lab in pairs(state.labs) do
+		lab.openCount = S.OpenCount
+		applyLabState(lab, false)
+	end
+	syncPlotAttribute(state)
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  СБОР УЧАСТКА
+-- ═══════════════════════════════════════════════════════════════
+
+local function collectPlot(plot: Instance)
+	local index = plot:GetAttribute("PlotIndex") or 0
+	local state = { index = index, plot = plot, labs = {} }
+	for _, child in ipairs(plot:GetChildren()) do
+		if child:IsA("Model") then
+			local labKey = child:GetAttribute("LabKey")
+			local slotsFolder = child:FindFirstChild("Slots")
+			if labKey and slotsFolder then
+				local lab = { key = labKey, lab = child, slots = {}, openCount = S.OpenCount }
+				for i = 1, S.Count do
+					local slot = slotsFolder:FindFirstChild(string.format("PetSlot_%02d", i))
+					if slot and slot:IsA("Model") then
+						table.insert(lab.slots, slot)
+						local crystal = slot:FindFirstChild("SlotLockCrystal")
+						local prompt = crystal and crystal:FindFirstChildOfClass("ProximityPrompt") or nil
+						slotContext[slot] = {
+							index = index, labKey = labKey, slotIndex = i, prompt = prompt,
+						}
+						if prompt then
+							prompt.Triggered:Connect(function(player)
+								SlotService.buySlot(player, labKey, i)
+							end)
+						end
+					end
+				end
+				state.labs[labKey] = lab
+			end
+		end
+	end
+	return state
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ПОКУПКА
+-- ═══════════════════════════════════════════════════════════════
+
+-- Купить место питомца. Возвращает true/false и причину отказа.
+function SlotService.buySlot(player: Player, labKey: string, index: number): (boolean, string?)
+	local plotIndex = PlotService.getPlotIndex and PlotService.getPlotIndex(player)
+	if not plotIndex then
+		return false, "Сначала займите участок"
+	end
+	if not PlotService.isOwner(player, plotIndex) then
+		return false, "Это не ваш участок"
+	end
+	local state = plots[plotIndex]
+	local lab = state and state.labs[labKey]
+	if not lab then
+		return false, "Цех не найден"
+	end
+	if index ~= lab.openCount + 1 then
+		return false, "Открыть можно только следующее место"
+	end
+	local price = S.OpenPrice[index] or 0
+	if price <= 0 then
+		return false, "Место не продаётся"
+	end
+	-- Проверка баланса и списание — одной операцией (VaultService.spendCoins):
+	-- уступки потока между ними нет, поэтому монеты не тратятся дважды.
+	if not VaultService.spendCoins(player, price) then
+		return false, "Не хватает монет"
+	end
+
+	lab.openCount = index
+	local sets = owned[player.UserId]
+	if not sets then
+		sets = {}
+		owned[player.UserId] = sets
+	end
+	local set = sets[labKey]
+	if not set then
+		set = {}
+		sets[labKey] = set
+	end
+	set[index] = true
+	saveOwned(player.UserId)
+
+	applyLabState(lab, true)
+	syncPlotAttribute(state)
+	-- Открытое место сразу начинает приносить деньги и знания.
+	VaultService.refreshOpenSlots(plotIndex)
+	ResearchService.refreshOpenSlots(plotIndex)
+	return true, nil
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ИГРОКИ
+-- ═══════════════════════════════════════════════════════════════
+
+local function bindPlayer(player: Player)
+	task.spawn(function()
+		loadOwned(player)
+		local index = PlotService.getPlotIndex and PlotService.getPlotIndex(player)
+		if index then
+			applyOwnerSlots(index, player)
+		end
+	end)
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ЗАПУСК
+-- ═══════════════════════════════════════════════════════════════
+
+function SlotService.start(mapFolder: Instance)
+	local plotsFolder = mapFolder and mapFolder:FindFirstChild("Plots")
+	if not plotsFolder then
+		warn("[SlotService] Нет workspace.Map.Plots — места питомцев не запущены.")
+		return
+	end
+
+	local count = 0
+	for _, plot in ipairs(plotsFolder:GetChildren()) do
+		if plot:IsA("Model") then
+			local state = collectPlot(plot)
+			plots[state.index] = state
+			resetPlot(state.index)
+			count += 1
+		end
+	end
+	print(string.format("[SlotService] Участков с местами питомцев: %d", count))
+
+	-- Владелец участка назначается событием PlotService: участок могут
+	-- занять и после старта сервиса.
+	if PlotService.plotClaimed then
+		PlotService.plotClaimed:Connect(function(index, player)
+			if not player then return end
+			applyOwnerSlots(index, player)
+		end)
+	end
+	-- Участок освободили — возвращаем базовые места и гасим промпты.
+	if PlotService.plotReleased then
+		PlotService.plotReleased:Connect(function(index)
+			resetPlot(index)
+		end)
+	end
+
+	Players.PlayerAdded:Connect(bindPlayer)
+	Players.PlayerRemoving:Connect(function(player)
+		owned[player.UserId] = nil
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		bindPlayer(player)
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ПУБЛИЧНЫЙ API
+-- ═══════════════════════════════════════════════════════════════
+
+-- Сколько мест открыто в цехе участка.
+function SlotService.getOpenSlots(plotIndex: number, labKey: string): number
+	local state = plots[plotIndex]
+	local lab = state and state.labs[labKey]
+	return lab and lab.openCount or S.OpenCount
+end
+
+-- Все открытые места участка (сумма по цехам).
+function SlotService.getTotalOpenSlots(plotIndex: number): number
+	local state = plots[plotIndex]
+	if not state then return 0 end
+	local total = 0
+	for _, lab in pairs(state.labs) do
+		total += lab.openCount
+	end
+	return total
+end
+
+-- Цена открытия места по его номеру.
+function SlotService.getPrice(index: number): number
+	return S.OpenPrice[index] or 0
+end
+
+-- Купленные места игрока: { [цех] = { номера } }.
+function SlotService.getOwned(player: Player): { [string]: { [number]: boolean } }
+	return owned[player.UserId] or {}
+end
+
+-- Состояние участка (для тестов и отладки).
+function SlotService.getState(plotIndex: number): any?
+	return plots[plotIndex]
+end
+
+return SlotService

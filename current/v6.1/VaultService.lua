@@ -29,6 +29,9 @@
 5) Когда владелец выходит с сервера, участок освобождается, а хранилище
    обнуляется: деньги и наполнение уходят вместе с питомцами, дверь
    закрывается, замок снимается. Следующий владелец начинает с нуля.
+6) Деньги из хранилища тратятся на места питомцев: SlotService.buySlot
+   вызывает VaultService.spendCoins — проверка баланса и списание идут
+   одной операцией, без уступки потока.
 
 	Безопасность
 	------------
@@ -410,14 +413,21 @@ end
 --  ЦИКЛ ОБНОВЛЕНИЯ
 -- ═══════════════════════════════════════════════════════════════
 
+-- Пересчитать вклад открытых мест: после покупки места доход меняется
+-- сразу, а не на следующем тике цикла.
+local function refreshVault(vault): number
+	local openSlots = countOpenSlots(vault.plot)
+	if openSlots ~= vault.openSlots then
+		vault.openSlots = openSlots
+		vault.income = V.BaseIncome + openSlots * V.IncomePerSlot
+	end
+	return vault.openSlots
+end
+
 local function update(dt: number)
 	-- Доход и наполнение.
 	for _, vault in pairs(vaults) do
-		local openSlots = countOpenSlots(vault.plot)
-		if openSlots ~= vault.openSlots then
-			vault.openSlots = openSlots
-			vault.income = V.BaseIncome + openSlots * V.IncomePerSlot
-		end
+		refreshVault(vault)
 		if vault.owner then
 			-- Доход копится тиками по IncomeTick секунд: за шаг цикла просто
 			-- копим время, а начисляем целыми тиками — суммы выходят ровными.
@@ -595,6 +605,34 @@ function VaultService.addCoins(player: Player, amount: number)
 		applyGauge(vaults[index])
 		applyStatus(vaults[index])
 	end
+end
+
+-- Списание денег на покупку (места питомца). Проверка баланса и списание
+-- идут в одной функции и без уступки потока: одни и те же монеты нельзя
+-- потратить дважды. Деньги уходят и из кошелька игрока, и из хранилища —
+-- хранилище показывает, сколько денег в нём осталось.
+function VaultService.spendCoins(player: Player, amount: number): boolean
+	local state = playerState[player.UserId]
+	if not state or amount <= 0 then return false end
+	if state.coins < amount then return false end
+	state.coins -= amount
+	if state.coinValue then state.coinValue.Value = math.floor(state.coins) end
+	local index = state.plotIndex
+	if index and vaults[index] then
+		vaults[index].balance = math.max(0, vaults[index].balance - amount)
+		applyContents(vaults[index])
+		applyGauge(vaults[index])
+		applyStatus(vaults[index])
+	end
+	return true
+end
+
+-- Пересчитать вклад открытых мест: после покупки места доход меняется
+-- сразу, а не на следующем тике цикла.
+function VaultService.refreshOpenSlots(plotIndex: number): number
+	local vault = vaults[plotIndex]
+	if not vault then return 0 end
+	return refreshVault(vault)
 end
 
 return VaultService

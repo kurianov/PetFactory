@@ -35,6 +35,17 @@ for index = 1, 10 do
 	ResearchService.setProgress(index, RESEARCH_FILL)
 end
 
+-- Содержимое хранилища в офлайн-сцене раскрыто целиком: без игрока
+-- баланс пуст, и золотые кучи, тележки и башни купюр остались бы
+-- невидимыми — рендер аннекса показал бы пустую комнату.
+for _, inst in ipairs(workspace:GetDescendants()) do
+	if inst:IsA("BasePart") and inst:GetAttribute("RevealAt") ~= nil then
+		inst.Transparency = 0
+		inst.CanCollide = false
+		inst.CanQuery = true
+	end
+end
+
 local lines = {}
 local function emit(s)
 	lines[#lines + 1] = s
@@ -132,6 +143,7 @@ def main():
         "PlotService": read(os.path.join(SRC, "PlotService.lua")),
         "VaultService": read(os.path.join(SRC, "VaultService.lua")),
         "ResearchService": read(os.path.join(SRC, "ResearchService.lua")),
+        "SlotService": read(os.path.join(SRC, "SlotService.lua")),
         "ServerMain": read(os.path.join(SRC, "ServerMain.server.lua")),
     }
 

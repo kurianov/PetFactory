@@ -315,6 +315,36 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 			name = "VaultPathGlow", parent = m,
 		})
 		path.CanCollide = false
+		-- Подсветка просторного зала: потолочные полосы и вертикальные
+		-- неоновые жилы на дальней стенке — аннекс читается как зал,
+		-- а не как тёмная коробка за стеной.
+		for i = 1, 3 do
+			local strip = part({
+				pos = cf * CFrame.new(ax0 + (ax1 - ax0) * i / 4, ceilY - 0.42, midZ),
+				size = Vector3.new(0.34, 0.16, depth - 2.4),
+				color = accent, material = Enum.Material.Neon,
+				name = "VaultCeilStrip", parent = m,
+			})
+			strip.CanCollide = false
+		end
+		for _, dz in { -0.30, 0.30 } do
+			local vein = part({
+				pos = cf * CFrame.new(ax1 - WALL_T - 0.06, (FLOOR_TOP + ceilY) / 2, midZ + dz * (depth - 3.0)),
+				size = Vector3.new(0.12, ceilY - FLOOR_TOP - 1.2, 0.30),
+				color = accent, material = Enum.Material.Neon,
+				name = "VaultWallVein", parent = m,
+			})
+			vein.CanCollide = false
+		end
+		for _, dy in { 4.2, 8.4 } do
+			local band = part({
+				pos = cf * CFrame.new(ax1 - WALL_T - 0.06, FLOOR_TOP + dy, midZ),
+				size = Vector3.new(0.12, 0.22, depth - 2.0),
+				color = theme.accent2, material = Enum.Material.Neon,
+				name = "VaultWallBand", parent = m,
+			})
+			band.CanCollide = false
+		end
 	end
 	local lintelH = wallTop - DOOR_TOP
 	wall(CFrame.new(0, DOOR_TOP + lintelH / 2, -(hz - WALL_T / 2)), Vector3.new(DOOR_W, lintelH, WALL_T), "WallLintel")
@@ -433,13 +463,23 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	-- Горизонтальные световые швы на панелях.
 	for _, sx in { -1, 1 } do
 		if vault and sx > 0 then
-			local seam = part({
-				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.05), FLOOR_TOP + 6.4, 0),
-				size = Vector3.new(0.08, 0.16, Z - 2 * WALL_T - 1.0),
-				color = accent, material = Enum.Material.Neon,
-				name = "WallLightSeam", parent = m,
-			})
-			seam.CanCollide = false
+			-- Правую стену цеха прорезает круглый проём в хранилище:
+			-- шов идёт двумя кусками и не пересекает проём.
+			local seamX = sx * (hx - WALL_T - 0.05)
+			local zFront = -(hz - WALL_T) + 0.5
+			local zBack = hz - WALL_T - 0.5
+			for _, span in ipairs({ { zFront, holeZ0 - 0.3 }, { holeZ1 + 0.3, zBack } }) do
+				local len = span[2] - span[1]
+				if len > 0.5 then
+					local seam = part({
+						pos = cf * CFrame.new(seamX, FLOOR_TOP + 6.4, (span[1] + span[2]) / 2),
+						size = Vector3.new(0.08, 0.16, len),
+						color = accent, material = Enum.Material.Neon,
+						name = "WallLightSeam", parent = m,
+					})
+					seam.CanCollide = false
+				end
+			end
 		else
 			local seam = part({
 				pos = cf * CFrame.new(sx * (hx - WALL_T - 0.05), FLOOR_TOP + 6.4, 0),
@@ -1394,10 +1434,12 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	buildVault(m, labFrame, L, config)
 	buildExterior(m, labFrame, L, config)
 
-	-- 10 мест питомцев: 3 открыты, 7 закрыты «призрачной» плитой с замком.
+	-- 10 мест питомцев: 3 открыты сразу, следующее — «призрачная» плита
+	-- с кристаллом-замком (её можно купить), остальные скрыты целиком.
+	-- Состоянием мест управляет сервер (SlotService).
 	local slots = MapBuilder.model("Slots", m)
 	for i, cell in L.slots do
-		MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots)
+		MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots, L.key)
 	end
 
 	local frameReference = Instance.new("CFrameValue")

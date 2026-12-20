@@ -15,6 +15,10 @@
 	  4) связывает телепорт-пады хаба с участками;
 	  5) освобождает участок при выходе и сохраняет выбор в DataStore.
 
+	События (для остальных сервисов):
+	  • PlotService.plotClaimed(index, player) — участок заняли;
+	  • PlotService.plotReleased(index, player) — участок освободили.
+
 	Зависимости: ReplicatedStorage/Shared/MapConfig и /PlotBuilder
 ]]
 
@@ -48,6 +52,8 @@ local indexByUser: { [number]: number } = {}    -- userId -> index
 
 local plotClaimed = Instance.new("BindableEvent") -- PlotService.plotClaimed:Fire(index, player)
 PlotService.plotClaimed = plotClaimed.Event
+local plotReleased = Instance.new("BindableEvent") -- PlotService.plotReleased:Fire(index, player)
+PlotService.plotReleased = plotReleased.Event
 
 -- ───────────────────────────────────────────────────────────────
 --  ИНИЦИАЛИЗАЦИЯ
@@ -169,6 +175,9 @@ local function releasePlot(player: Player)
 		ownerByIndex[index] = nil
 	end
 	applyOwnerVisuals(index, nil) -- оффлайн: подпись бледнеет, маяк гаснет
+	-- Участок снова свободен: сервисы мест питомцев возвращают базовые
+	-- открытые места и гасят промпты покупки.
+	plotReleased:Fire(index, player)
 end
 
 -- ───────────────────────────────────────────────────────────────

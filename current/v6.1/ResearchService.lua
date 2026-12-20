@@ -8,11 +8,13 @@
 
 	Как это работает
 	----------------
-	1) Питомцы на открытых местах лаборатории копят очки знаний. Скорость
-	   задаёт MapConfig.Research: база плюс вклад каждого открытого места
-	   питомца. Закрытые места («призрачные» плиты под замком) знаний
-	   не дают, пока их не купят. Питомцы и открытые места считаются в цехе
-	   Research — это игровое правило, и оно никуда не переносится.
+1) Питомцы на открытых местах лаборатории копят очки знаний. Скорость
+   задаёт MapConfig.Research: база плюс вклад каждого открытого места
+   питомца. Закрытые места («призрачные» плиты под замком) знаний
+   не дают, пока их не купят. Питомцы и открытые места считаются в цехе
+   Research — это игровое правило, и оно никуда не переносится.
+   После покупки места скорость пересчитывается явно
+   (ResearchService.refreshOpenSlots — его зовёт SlotService).
 	2) Колба знаний стоит в цехе Upgrade (широкая круглая биолабораторная
 	   колба) и наполняется снизу вверх: сервер тянет высоту столбика
 	   жидкости (fill = "Y"), а по поверхности едет мениск. Заполнение идёт
@@ -215,8 +217,20 @@ end
 --  ЦИКЛ ОБНОВЛЕНИЯ
 -- ════════════════════════════════════════════════════════════════════════════
 
+-- Пересчитать вклад открытых мест лаборатории: после покупки места
+-- скорость знаний меняется сразу (вызывает SlotService).
+local function refreshLab(lab): number
+	local open = countOpenSlots(lab.lab)
+	if open ~= lab.openSlots then
+		lab.openSlots = open
+		lab.rate = R.BaseRate + open * R.RatePerSlot
+	end
+	return lab.openSlots
+end
+
 local function update(dt: number)
 	for _, lab in pairs(labs) do
+		refreshLab(lab)
 		if lab.owner then
 			lab.points += lab.rate * dt
 			recompute(lab)
@@ -325,6 +339,14 @@ end
 function ResearchService.getOpenSlots(plotIndex: number): number
 	local lab = labs[plotIndex]
 	return lab and lab.openSlots or 0
+end
+
+-- Пересчитать открытые места и скорость знаний: вызывается сервером
+-- после покупки места питомца (SlotService).
+function ResearchService.refreshOpenSlots(plotIndex: number): number
+	local lab = labs[plotIndex]
+	if not lab then return 0 end
+	return refreshLab(lab)
 end
 
 -- Владелец участка, за которым закреплена лаборатория.

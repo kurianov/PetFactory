@@ -2,7 +2,8 @@
 """Офлайн-проверка карты Pet Factory (Luau).
 
 Собирает единый Luau-скрипт: эмулятор Roblox API (tools/roblox_mock.luau)
-+ реальные модули из current/v6.1. Запуск:
++ реальные модули из current/v6.1 (или из src/ в распакованной поставке).
+Запуск:
 
     python3 tools/verify_map.py            # собрать и напечатать путь к скрипту
     luau <путь>                            # прогнать проверки
@@ -12,9 +13,23 @@
 import io, os, sys, tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "current", "v6.1")
 MOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "roblox_mock.luau")
 OUT = os.path.join(tempfile.gettempdir(), "petfactory_map_check.luau")
+
+
+def default_src():
+    """Папка с модулями: репозиторий или распакованная поставка."""
+    for cand in (
+        os.path.join(REPO, "current", "v6.1"),
+        os.path.join(REPO, "src"),
+        os.path.join(os.path.dirname(REPO), "src"),
+    ):
+        if os.path.exists(os.path.join(cand, "MapConfig.lua")):
+            return cand
+    return os.path.join(REPO, "current", "v6.1")
+
+
+SRC = sys.argv[1] if len(sys.argv) > 1 else default_src()
 
 
 def luau_str(s):
@@ -50,6 +65,7 @@ modules = {
     "PlotService": read(os.path.join(SRC, "PlotService.lua")),
     "VaultService": read(os.path.join(SRC, "VaultService.lua")),
     "ResearchService": read(os.path.join(SRC, "ResearchService.lua")),
+    "SlotService": read(os.path.join(SRC, "SlotService.lua")),
     "ServerMain": read(os.path.join(SRC, "ServerMain.server.lua")),
 }
 
@@ -110,25 +126,37 @@ print(string.format("    участки: %d деталей всего, макс�
 check("на участок не больше " .. MapConfig.Budgets.PerPlot, maxPlot <= MapConfig.Budgets.PerPlot, maxPlot)
 
 line()
-print("5. Слоты: открытые и закрытые")
-local slotCount, openCount, lockedCount = 0, 0, 0
+print("5. Слоты: открытые, следующее к покупке и скрытые")
+local slotCount, openCount, nextCount, hiddenCount = 0, 0, 0, 0
+local ghostShown, ghostHidden = 0, 0
 for _, p in ipairs(plots) do
 	for _, d in ipairs(p:GetDescendants()) do
 		if d:IsA("Model") and string.find(d.Name, "PetSlot_", 1, true) then
 			slotCount += 1
-			local isGhost = false
-			for _, s in ipairs(d:GetDescendants()) do
-				if s:IsA("BasePart") and string.find(s.Name, "SlotGhost", 1, true) then isGhost = true end
+			local state = d:GetAttribute("SlotState")
+			if state == "open" then
+				openCount += 1
+			elseif state == "next" then
+				nextCount += 1
+			elseif state == "hidden" then
+				hiddenCount += 1
 			end
-			if isGhost then lockedCount += 1 else openCount += 1 end
+			for _, s in ipairs(d:GetChildren()) do
+				if s:IsA("BasePart") and s.Name == "SlotGhost" then
+					if s.Transparency < 1 then ghostShown += 1 else ghostHidden += 1 end
+				end
+			end
 		end
 	end
 end
-print(string.format("    мест: %d, открытых: %d, закрытых: %d", slotCount, openCount, lockedCount))
+print(string.format("    мест: %d, открытых: %d, следующих: %d, скрытых: %d", slotCount, openCount, nextCount, hiddenCount))
 local labs = 3
 check("10 мест на каждый цех", slotCount == MapConfig.Slots.Count * labs * #plots, slotCount)
 check("открытых мест = OpenCount на цех", openCount == MapConfig.Slots.OpenCount * labs * #plots, openCount)
-check("закрытых мест = остальные", lockedCount == (MapConfig.Slots.Count - MapConfig.Slots.OpenCount) * labs * #plots, lockedCount)
+check("следующее к покупке место одно на цех", nextCount == labs * #plots, nextCount)
+check("скрытых мест = остальные", hiddenCount == (MapConfig.Slots.Count - MapConfig.Slots.OpenCount - 1) * labs * #plots, hiddenCount)
+check("призрачная плита видна только у следующего места", ghostShown == labs * #plots, ghostShown)
+check("у скрытых мест призрачной плиты не видно", ghostHidden == (MapConfig.Slots.Count - MapConfig.Slots.OpenCount - 1) * labs * #plots, ghostHidden)
 
 line()
 print("6. Полная сборка карты (ServerMain)")
@@ -404,6 +432,124 @@ check("накопленные знания остались", ResearchService.ge
 	string.format("%.1f", ResearchService.getPoints(newIndex)))
 
 line()
+print("9. Покупка мест питомцев (SlotService)")
+
+local SlotService = require(ServerScriptService.SlotService)
+
+local buyer = MOCK.addPlayer(1001, "Тестер")
+MOCK.step(2)
+local buyerIndex = PlotService.getPlotIndex(buyer)
+check("покупатель получил участок", buyerIndex ~= nil, buyerIndex)
+
+local buyerPlot = buyerIndex and PlotService.getPlotByIndex(buyerIndex) or nil
+local buyerMoney = buyerPlot and labOf(buyerPlot, "Money") or nil
+local buyerResearch = buyerPlot and labOf(buyerPlot, "Research") or nil
+
+local function slotModel(lab, index)
+	local slots = lab and lab:FindFirstChild("Slots")
+	return slots and slots:FindFirstChild(string.format("PetSlot_%02d", index)) or nil
+end
+local function promptOf(lab, index)
+	local slot = slotModel(lab, index)
+	local crystal = slot and slot:FindFirstChild("SlotLockCrystal")
+	return crystal and crystal:FindFirstChildOfClass("ProximityPrompt") or nil
+end
+
+-- 9.1. Начальное состояние мест: 3 открытых, следующее — «призрачное».
+check("в цехе БАНК открыто OpenCount мест",
+	SlotService.getOpenSlots(buyerIndex, "Money") == MapConfig.Slots.OpenCount,
+	SlotService.getOpenSlots(buyerIndex, "Money"))
+check("в цехе ЛАБОРАТОРИЯ открыто OpenCount мест",
+	SlotService.getOpenSlots(buyerIndex, "Research") == MapConfig.Slots.OpenCount,
+	SlotService.getOpenSlots(buyerIndex, "Research"))
+local money4, money5, money6 = slotModel(buyerMoney, 4), slotModel(buyerMoney, 5), slotModel(buyerMoney, 6)
+check("место 4 — следующее к покупке", money4:GetAttribute("SlotState") == "next", money4:GetAttribute("SlotState"))
+check("место 5 скрыто", money5:GetAttribute("SlotState") == "hidden", money5:GetAttribute("SlotState"))
+check("место 6 скрыто", money6:GetAttribute("SlotState") == "hidden", money6:GetAttribute("SlotState"))
+check("у следующего места есть промпт", promptOf(buyerMoney, 4) ~= nil)
+check("промпт следующего места включён", promptOf(buyerMoney, 4).Enabled == true)
+check("промпт дальнего места выключен", promptOf(buyerMoney, 6).Enabled == false)
+
+-- 9.2. Без денег купить нельзя.
+local prompt4 = promptOf(buyerMoney, 4)
+local coinsBefore = VaultService.getCoins(buyer)
+prompt4.Triggered:Fire(buyer)
+check("без денег место не открылось", SlotService.getOpenSlots(buyerIndex, "Money") == MapConfig.Slots.OpenCount,
+	SlotService.getOpenSlots(buyerIndex, "Money"))
+check("без денег монеты не списались", VaultService.getCoins(buyer) == coinsBefore)
+
+-- 9.3. Покупка за монеты: место становится обычным, следующим идёт 5-е.
+local price4 = SlotService.getPrice(4)
+VaultService.addCoins(buyer, price4)
+coinsBefore = VaultService.getCoins(buyer)
+prompt4.Triggered:Fire(buyer)
+check("место 4 куплено", SlotService.getOpenSlots(buyerIndex, "Money") == 4, SlotService.getOpenSlots(buyerIndex, "Money"))
+check("монеты списаны", math.abs(VaultService.getCoins(buyer) - (coinsBefore - price4)) < 0.001,
+	string.format("%.1f -> %.1f", coinsBefore, VaultService.getCoins(buyer)))
+check("купленное место стало обычным", money4:GetAttribute("SlotState") == "open", money4:GetAttribute("SlotState"))
+check("следующим стало место 5", money5:GetAttribute("SlotState") == "next", money5:GetAttribute("SlotState"))
+check("место 6 осталось скрытым", money6:GetAttribute("SlotState") == "hidden", money6:GetAttribute("SlotState"))
+check("промпт переехал на место 5", promptOf(buyerMoney, 5).Enabled == true and promptOf(buyerMoney, 4).Enabled == false)
+check("атрибут участка синхронизирован", buyerPlot:GetAttribute("SlotsOpen") ~= nil, buyerPlot:GetAttribute("SlotsOpen"))
+
+-- 9.4. Открытое место сразу приносит деньги.
+local openTotal = VaultService.getOpenSlots(buyerIndex)
+check("на участке открыто 10 мест", openTotal == 10, openTotal)
+local incomeAfter = MapConfig.Vault.BaseIncome + openTotal * MapConfig.Vault.IncomePerSlot
+check("доход хранилища пересчитан", math.abs(VaultService.getIncome(buyerIndex) - incomeAfter) < 0.001,
+	string.format("%.1f vs %.1f", VaultService.getIncome(buyerIndex), incomeAfter))
+
+-- 9.5. Покупка в лаборатории ускоряет знания.
+local rateBefore = ResearchService.getRate(buyerIndex)
+VaultService.addCoins(buyer, SlotService.getPrice(4))
+promptOf(buyerResearch, 4).Triggered:Fire(buyer)
+check("место 4 в ЛАБОРАТОРИИ куплено", SlotService.getOpenSlots(buyerIndex, "Research") == 4,
+	SlotService.getOpenSlots(buyerIndex, "Research"))
+check("скорость знаний выросла", ResearchService.getRate(buyerIndex) > rateBefore,
+	string.format("%.2f -> %.2f", rateBefore, ResearchService.getRate(buyerIndex)))
+check("открытых мест в лаборатории пересчитано", ResearchService.getOpenSlots(buyerIndex) == 4,
+	ResearchService.getOpenSlots(buyerIndex))
+
+-- 9.6. Чужой игрок не покупает места на чужом участке.
+local intruder = MOCK.addPlayer(1002, "Чужой")
+MOCK.step(2)
+local intruderIndex = PlotService.getPlotIndex(intruder)
+check("чужой получил другой участок", intruderIndex ~= nil and intruderIndex ~= buyerIndex, intruderIndex)
+local moneyBeforeIntruder = VaultService.getCoins(intruder)
+promptOf(buyerMoney, 5).Triggered:Fire(intruder)
+check("чужой не открыл место на чужом участке", SlotService.getOpenSlots(buyerIndex, "Money") == 4,
+	SlotService.getOpenSlots(buyerIndex, "Money"))
+check("у чужого монеты не списались", VaultService.getCoins(intruder) == moneyBeforeIntruder)
+
+-- 9.7. Покупки сохранены в DataStore.
+local stored = MOCK.getStoreData(MapConfig.Slots.StoreName)
+local saved = stored and stored["slots_1001"]
+check("покупки записаны в DataStore", saved ~= nil and saved["Money"] ~= nil)
+check("в хранилище видно место 4", saved ~= nil and saved["Money"] ~= nil and saved["Money"]["4"] == true)
+check("в хранилище видно место 4 лаборатории",
+	saved ~= nil and saved["Research"] ~= nil and saved["Research"]["4"] == true)
+
+-- 9.8. Перезаход: купленные места остаются открытыми.
+MOCK.removePlayer(1001)
+MOCK.step(2)
+local comeback = MOCK.addPlayer(1001, "Тестер")
+MOCK.step(2)
+local comebackIndex = PlotService.getPlotIndex(comeback)
+check("после перезахода участок тот же", comebackIndex == buyerIndex, comebackIndex)
+check("купленное место в банке осталось открытым", SlotService.getOpenSlots(comebackIndex, "Money") == 4,
+	SlotService.getOpenSlots(comebackIndex, "Money"))
+check("купленное место в лаборатории осталось открытым", SlotService.getOpenSlots(comebackIndex, "Research") == 4,
+	SlotService.getOpenSlots(comebackIndex, "Research"))
+
+-- 9.9. Участок освободился — вернулись базовые места.
+MOCK.removePlayer(1001)
+MOCK.step(2)
+check("после выхода участок вернулся к базовым местам",
+	SlotService.getOpenSlots(buyerIndex, "Money") == MapConfig.Slots.OpenCount,
+	SlotService.getOpenSlots(buyerIndex, "Money"))
+check("промпт покупки погашен", promptOf(buyerMoney, 4).Enabled == false)
+
+line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))
 if failures > 0 then error("проверки не пройдены: " .. failures) end
 '''
@@ -412,7 +558,7 @@ p = []
 p.append("--!nonstrict\n-- Драйвер офлайн-проверки (генерируется build_combined.py)\n\n")
 p.append("local MOCK = (loadstring(" + luau_str(mock_src) + ', "@mock.luau"))()\n')
 p.append("MOCK.setup({\n")
-for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService", "ResearchService"):
+for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService", "ResearchService", "SlotService"):
     p.append("\t%s = %s,\n" % (k, luau_str(modules[k])))
 p.append("})\n\n")
 p.append("MOCK.ENV.SERVERMAIN = %s\n\n" % luau_str(modules["ServerMain"]))

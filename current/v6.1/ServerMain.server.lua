@@ -20,6 +20,7 @@ local PlotBuilder = require(ReplicatedStorage.Shared.PlotBuilder)
 local PlotService = require(ServerScriptService.PlotService)
 local VaultService = require(ServerScriptService.VaultService)
 local ResearchService = require(ServerScriptService.ResearchService)
+local SlotService = require(ServerScriptService.SlotService)
 
 local part = MapBuilder.part
 local cyl = MapBuilder.cyl
@@ -624,6 +625,11 @@ VaultService.start(Map)
 --  8c. ИССЛЕДОВАТЕЛЬСКИЕ ЛАБОРАТОРИИ: очки знаний и заполнение колбы
 -- ═══════════════════════════════════════════════════════════════
 ResearchService.start(Map)
+
+-- ═══════════════════════════════════════════════════════════════
+--  8d. МЕСТА ПИТОМЦЕВ: покупка, оплата, сохранение и синхронизация
+-- ═══════════════════════════════════════════════════════════════
+SlotService.start(Map)
 
 -- ═══════════════════════════════════════════════════════════════
 --  9. ОТЧЁТ
