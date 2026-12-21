@@ -49,6 +49,10 @@ local SlotService = {}
 
 local S = MapConfig.Slots
 local LAB_KEYS = { "Money", "Research", "Upgrade" }
+local LAB_KEY_SET = {}
+for _, labKey in ipairs(LAB_KEYS) do
+	LAB_KEY_SET[labKey] = true
+end
 
 -- Единый источник правды: userId → цех → множество номеров купленных мест.
 local owned: { [number]: { [string]: { [number]: boolean } } } = {}
@@ -99,30 +103,50 @@ end
 
 -- Приводит сохранённое значение к виду { [цех] = { [номер] = true } }.
 -- Принимает и словарь {"4": true}, и список {4, 5} — формат DataStore
--- зависит от того, как таблицу записали.
+-- зависит от того, как таблицу записали. Покупки всегда идут по порядку,
+-- поэтому после первого пропуска все последующие номера отбрасываются:
+-- повреждённые данные не должны открывать скрытые места задним числом.
 local function normalize(raw: any): { [string]: { [number]: boolean } }
 	local out = {}
 	if type(raw) ~= "table" then return out end
 	for labKey, list in pairs(raw) do
-		if type(labKey) == "string" and type(list) == "table" then
+		if LAB_KEY_SET[labKey] and type(list) == "table" then
 			local set = {}
-			if isArray(list) then
-				for _, value in ipairs(list) do
-					local index = tonumber(value)
-					if index then set[index] = true end
-				end
-			else
-				for key, value in pairs(list) do
-					if value then
-						local index = tonumber(key)
-						if index then set[index] = true end
-					end
+			local function addIndex(value: any)
+				local index = tonumber(value)
+				if index and index % 1 == 0 and index > S.OpenCount and index <= S.Count then
+					set[index] = true
 				end
 			end
-			out[labKey] = set
+			if isArray(list) then
+				for _, value in ipairs(list) do addIndex(value) end
+			else
+				for key, value in pairs(list) do
+					if value then addIndex(key) end
+				end
+			end
+
+			local normalized = {}
+			for index = S.OpenCount + 1, S.Count do
+				if not set[index] then break end
+				normalized[index] = true
+			end
+			if next(normalized) ~= nil then out[labKey] = normalized end
 		end
 	end
 	return out
+end
+
+-- Сколько мест действительно открыто с учётом непрерывности покупок.
+-- Защищает и от старых данных, уже находящихся в памяти сервиса.
+local function ownedOpenCount(set: { [number]: boolean }?): number
+	local count = S.OpenCount
+	if not set then return count end
+	for index = S.OpenCount + 1, S.Count do
+		if not set[index] then break end
+		count = index
+	end
+	return count
 end
 
 -- Форма для записи в DataStore: строковые ключи, чтобы набор мест
@@ -175,7 +199,9 @@ local function saveOwned(userId: number)
 				end
 				merged[labKey] = dst
 			end
-			return merged
+			-- Слияние с другим сервером тоже проходим через ту же нормализацию,
+			-- чтобы старая «дырка» не вернулась в DataStore.
+			return storagePayload(normalize(merged))
 		end)
 	end)
 end
@@ -229,11 +255,7 @@ local function applyOwnerSlots(index: number, player: Player)
 	local sets = owned[player.UserId] or {}
 	for labKey, lab in pairs(state.labs) do
 		local set = sets[labKey] or {}
-		local count = S.OpenCount
-		for i = S.OpenCount + 1, S.Count do
-			if set[i] then count = i end
-		end
-		lab.openCount = count
+		lab.openCount = ownedOpenCount(set)
 		applyLabState(lab, true)
 	end
 	syncPlotAttribute(state)

@@ -550,6 +550,32 @@ check("после выхода участок вернулся к базовым
 	SlotService.getOpenSlots(buyerIndex, "Money"))
 check("промпт покупки погашен", promptOf(buyerMoney, 4).Enabled == false)
 
+-- 9.10. Повреждённые данные не должны открывать «дырки» и неизвестные цеха.
+-- Покупки всегда идут по порядку: 4 без 5 означает только место 4,
+-- а место 6 уже не становится доступным задним числом.
+stored["slots_1003"] = {
+	Money = { ["4"] = true, ["6"] = true, ["99"] = true },
+	Research = { ["5"] = true },
+	Unknown = { ["4"] = true },
+}
+local malformed = MOCK.addPlayer(1003, "Проверка данных")
+MOCK.step(2)
+local malformedIndex = PlotService.getPlotIndex(malformed)
+local malformedOwned = SlotService.getOwned(malformed)
+check("игрок с повреждёнными данными получил участок", malformedIndex ~= nil, malformedIndex)
+check("пропуск не открывает последующие места банка",
+	malformedIndex and SlotService.getOpenSlots(malformedIndex, "Money") == 4,
+	malformedIndex and SlotService.getOpenSlots(malformedIndex, "Money"))
+check("отсутствие предыдущего места оставляет базовые места лаборатории",
+	malformedIndex and SlotService.getOpenSlots(malformedIndex, "Research") == MapConfig.Slots.OpenCount,
+	malformedIndex and SlotService.getOpenSlots(malformedIndex, "Research"))
+check("нормализованный банк содержит только место 4",
+	malformedOwned.Money ~= nil and malformedOwned.Money[4] == true
+		and malformedOwned.Money[6] == nil and malformedOwned.Money[99] == nil)
+check("неизвестный цех отфильтрован", malformedOwned.Unknown == nil)
+MOCK.removePlayer(1003)
+MOCK.step(2)
+
 line()
 print("10. Анимация интерьера (MapClientFX.client.lua)")
 
