@@ -58,6 +58,10 @@ TOOL_FILES = [
     "roblox_mock.luau",
     "build_release.py",
     "release_readme.md",
+    "breakdown.py",
+    "inventory.py",
+    "dump_scene.py",
+    "render_scene.py",
 ]
 
 

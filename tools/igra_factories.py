@@ -475,8 +475,8 @@ def money_props():
                   size=(1.9, 1.9, 1.9), color=gold, material="Neon", pulse=0.12))
     p.append(Prop("CorePupil", "core", kind="ball", pos=(0, 9.8, 6.6),
                   size=(0.8, 0.8, 0.8), color="#10141F", material="SmoothPlastic"))
-    add_ring(p, "CoreRingA", "core", V(0, 9.8, 7.0), 3.1, 6, gold, thickness=0.14, tilt=24, plane="Z")
-    add_ring(p, "CoreRingB", "core", V(0, 9.8, 7.0), 3.4, 6, gold_deep, thickness=0.12, tilt=-26,
+    add_ring(p, "CoreRingA", "core", V(0, 9.8, 7.0), 3.1, 4, gold, thickness=0.14, tilt=24, plane="Z")
+    add_ring(p, "CoreRingB", "core", V(0, 9.8, 7.0), 3.4, 4, gold_deep, thickness=0.12, tilt=-26,
              phase=math.pi / 8, plane="Z")
     p.append(Prop("CoreBeam", "core", kind="cyl", axis="Y", pos=(0, 4.375, 7.0),
                   size=(1.7, 1.7, 6.05), color=gold, material="Neon", transparency=0.82,
@@ -490,20 +490,18 @@ def money_props():
                   color=d2, material="Metal", collide=True, shadow=True))
     p.append(Prop("ConveyorBelt", "line", pos=(-18.6, 2.61, 0.0), size=(2.9, 0.18, 24.0),
                   color="#232B3C", material="SmoothPlastic", shadow=True))
-    for i in range(3):
+    for i in range(2):
         z = -8.0 + i * 8.0
         p.append(Prop("ConveyorLeg_%d" % (i + 1), "line", pos=(-18.6, 1.57, z), size=(2.6, 0.5, 0.6),
                       color=d1, material="Metal", shadow=True))
-    for i in range(7):
+    for i in range(5):
         z = -9.0 + i * 3.0
         p.append(Prop("ConveyorRoller_%02d" % (i + 1), "line", kind="cyl", axis="X",
                       pos=(-18.6, 2.95, z), size=(0.5, 0.5, 3.0), color=PAL["steel"], material="Metal"))
-    for i in range(4):
+    for i in range(3):
         z = -8.0 + i * 5.0
         p.append(Prop("CashPack_%d" % (i + 1), "line", pos=(-18.6, 3.51, z), size=(1.3, 0.62, 0.9),
                       color=gold, material="Metal", shadow=True))
-    p.append(Prop("CashPackStack", "line", pos=(-18.6, 4.13, 4.0), size=(1.3, 0.62, 0.9),
-                  color=gold_deep, material="Metal", shadow=True))
 
     # чеканный пресс
     for sx in (-1.25, 1.25):
@@ -548,7 +546,7 @@ def money_props():
                   size=(0.8, 0.8, 2.1), color=gold, material="Metal", shadow=True))
     p.append(Prop("PipeFunnel", "pipe", kind="cyl", axis="Y", pos=(0, 11.5, 14.9),
                   size=(2.0, 2.0, 1.0), color=gold_deep, material="Metal", shadow=True))
-    for z in (-8.7, -2.9, 2.9, 8.7):
+    for z in (-8.7, 8.7):
         p.append(Prop("PipeHanger_%s" % str(z).replace("-", "m").replace(".", "p"), "pipe", kind="beam",
                       pos=(-18.4, 15.3, z), to=(-18.4, 13.6, z),
                       size=(0.16, 0.16, 0), color=PAL["steelDark"], material="Metal"))
@@ -564,7 +562,7 @@ def money_props():
                   to=(21.0, 9.6, 10.2), size=(0.16, 0.16, 0), color=PAL["red"], material="Neon"))
     p.append(Prop("GaugeHub", "gauge", kind="cyl", axis="X", pos=(20.95, 8.0, 11.0),
                   size=(0.6, 0.6, 0.2), color=gold, material="Metal"))
-    for i in range(3):
+    for i in range(2):
         a = math.radians(120 + i * 60)
         p.append(Prop("GaugeTick_%d" % (i + 1), "gauge", kind="ball",
                       pos=(21.0, 8.0 + math.sin(a) * 1.7, 11.0 + math.cos(a) * 1.7),
@@ -583,7 +581,7 @@ def money_props():
                   size=(0.3, 0.3, 2.2), color=PAL["steelDark"], material="Metal", shadow=True))
     p.append(Prop("BoostBeacon", "boost", kind="ball", pos=(19.6, 5.7, -8.0),
                   size=(0.6, 0.6, 0.6), color=gold, material="Neon", pulse=0.25))
-    for i in range(3):
+    for i in range(2):
         p.append(Prop("BoostButton_%d" % (i + 1), "boost", kind="ball",
                       pos=(18.35, 2.1, -8.6 + i * 0.6), size=(0.3, 0.3, 0.3),
                       color=gold, material="Neon"))
@@ -622,15 +620,13 @@ def money_props():
     p.append(Prop("RankBoard", "board", pos=(-13.5, 9.5, 15.85), size=(7.4, 4.6, 0.2),
                   color="#10141F", material="SmoothPlastic", shadow=True,
                   text="РЕЙТИНГ ФАБРИК\n1. —\n2. —\n3. —", text_color=gold, text_face="Front"))
-    p.append(Prop("RankBoardFrame", "board", pos=(-13.5, 9.5, 15.65), size=(8.0, 5.2, 0.16),
-                  color=gold_deep, material="Metal", shadow=True))
 
     # ── неоновая разметка пола ─────────────────────────────────────────────
     for sx in (-1, 1):
         p.append(Prop("RunwayLine_%s" % ("L" if sx < 0 else "R"), "floor",
                       pos=(sx * 3.6, 1.35, 0.0), size=(0.22, 0.06, 28.0),
                       color=gold, material="Neon", allow_door=True))
-    for i in range(5):
+    for i in range(3):
         z = -13.0 + i * 4.0
         p.append(Prop("RunwayDash_%d" % (i + 1), "floor", pos=(0, 1.35, z), size=(0.22, 0.06, 1.8),
                       color=gold, material="Neon", allow_door=True))
@@ -644,18 +640,11 @@ def money_props():
                   color=gold, material="Neon"))
     p.append(Prop("CableTrayGlowE", "cable", pos=(21.4, 14.55, 0.0), size=(0.3, 0.12, 29.0),
                   color=gold, material="Neon"))
-    for sx in (-1, 1):
-        p.append(Prop("CableCollector_%s" % ("W" if sx < 0 else "E"), "cable", kind="beam",
-                      pos=(sx * 13.8, 14.8, -13.0), to=(sx * 13.8, 14.8, 13.0),
-                      size=(0.34, 0.34, 0), color=gold_deep, material="Metal"))
-        p.append(Prop("CableLink_%s" % ("W" if sx < 0 else "E"), "cable", kind="beam",
-                      pos=(sx * 21.4, 14.8, 0.0), to=(sx * 13.8, 14.8, 0.0),
-                      size=(0.34, 0.34, 0), color=gold_deep, material="Metal"))
-    for i, (sx, z) in enumerate(((-1, -11.6), (-1, -5.8), (-1, 0.0), (-1, 5.8), (-1, 11.6),
-                                 (1, -11.6), (1, -5.8), (1, 0.0), (1, 5.8), (1, 11.6))):
-        p.append(Prop("CableDrop_%02d" % (i + 1), "cable", kind="cyl", axis="Y",
-                      pos=(sx * 13.8, 8.6, z), size=(0.26, 0.26, 12.4),
-                      color=gold, material="Neon"))
+    # Спуски кабеля к слотам убраны: неоновые «жилы» больше не висят
+    # в воздухе — их место заняли подвесные светильники (money_dressing).
+
+    # ── обстановка зала: банк, обмен валют, хранилище, диван, сейф ───────
+    p += money_dressing()
 
     return p
 
@@ -700,8 +689,8 @@ def money_vault_props():
                   color="#232B3D", material="Metal",
                   shadow=True, dynamic=True))
     bolt_r = v["leafR"] - 1.0
-    for i in range(8):
-        a = math.radians(i * 45 + 22.5)
+    for i in range(5):
+        a = math.radians(i * 72 + 36)
         p.append(Prop("VaultBolt_%02d" % (i + 1), "door", kind="ball",
                       pos=(face_x - 0.14,
                            hole_y + math.sin(a) * bolt_r,
@@ -715,7 +704,7 @@ def money_vault_props():
                   pos=(face_x - 0.34, hole_y, door_z),
                   size=(1.5, 1.5, 0.5), color=gold, material="Metal",
                   shadow=True, dynamic=True))
-    rim_segments = 14
+    rim_segments = 8
     for i in range(rim_segments):
         a0 = 2 * math.pi * i / rim_segments
         a1 = 2 * math.pi * (i + 1) / rim_segments
@@ -728,8 +717,8 @@ def money_vault_props():
                           door_z + math.cos(a1) * wheel_r),
                       size=(0.32, 0.32, 0), color=gold, material="Metal",
                       shadow=True, dynamic=True))
-    for i in range(6):
-        a = math.radians(i * 60)
+    for i in range(4):
+        a = math.radians(i * 90)
         p.append(Prop("VaultWheelSpoke_%d" % (i + 1), "door", kind="beam",
                       pos=(face_x - 0.42,
                            hole_y + math.sin(a) * 0.75, door_z + math.cos(a) * 0.75),
@@ -755,7 +744,7 @@ def money_vault_props():
     p.append(Prop("VaultGaugeDial", "gauge", kind="cyl", axis="Z",
                   pos=(gx, gy, gz + 0.1), size=(5.5, 5.5, 0.14),
                   color="#10141F", material="SmoothPlastic", shadow=True))
-    for i, (tx, ty) in enumerate(((0, gy + 2.6), (-2.2, gy - 1.35), (2.2, gy - 1.35))):
+    for i, (tx, ty) in enumerate(((0, gy + 2.6), (-2.2, gy - 1.35))):
         p.append(Prop("VaultGaugeTick_%d" % (i + 1), "gauge", kind="block",
                       pos=(gx + tx, ty, gz + 0.03), size=(0.55, 0.18, 0.09),
                       color=steel, material="Neon"))
@@ -790,7 +779,7 @@ def money_vault_props():
         p.append(Prop("VaultCartLoad_%d" % (i + 1), group, kind="block",
                       pos=(cx, FLOOR_Y + 1.8, cz), size=(2.2, 0.5, 1.4),
                       color=gold, material="Metal", shadow=True, reveal=reveal))
-        for j, (ox, oz) in enumerate(((-1.1, -0.8), (1.1, -0.8), (-1.1, 0.8), (1.1, 0.8))):
+        for j, (ox, oz) in enumerate(((-1.1, -0.8), (1.1, -0.8))):
             p.append(Prop("VaultCartWheel_%d_%d" % (i + 1, j + 1), group,
                           kind="cyl", axis="X",
                           pos=(cx + ox, FLOOR_Y + 0.3, cz + oz), size=(0.6, 0.6, 0.3),
@@ -804,9 +793,6 @@ def money_vault_props():
         p.append(Prop("VaultBag_%d" % (i + 1), group, kind="ball",
                       pos=(bx, FLOOR_Y + 0.75, bz), size=(1.5, 1.5, 1.5),
                       color="#6B5A3A", material="Fabric", shadow=True, reveal=reveal))
-        p.append(Prop("VaultBagTie_%d" % (i + 1), group, kind="block",
-                      pos=(bx, FLOOR_Y + 1.5, bz), size=(0.3, 0.3, 0.3),
-                      color=gold, material="Metal", shadow=True, reveal=reveal))
 
     # ── наполнение: пачки купюр на полу ─────────────────────────────────
     for i, (px, pz) in enumerate(((36.6, -6.1), (39.8, -6.1), (33.6, -2.1),
@@ -822,7 +808,7 @@ def money_vault_props():
     for i, (tx, tz) in enumerate(((33.8, 3.1), (38.0, -4.5), (44.5, 4.9))):
         group = "fillTower%d" % (i + 1)
         reveal = (300000, 1000000, 3000000)[i]
-        for k in range(3):
+        for k in range(2):
             p.append(Prop("VaultTower_%d_%d" % (i + 1, k + 1), group, kind="block",
                           pos=(tx, FLOOR_Y + 0.25 + k * 0.5, tz), size=(2.6, 0.5, 1.8),
                           color=gold if k == 2 else "#3E8E68", material="Metal",
@@ -878,10 +864,10 @@ def research_props():
     # Ободки по контуру сферы — сегментами по окружности: сплошной диск
     # внутри стекла читался бы как уровень жидкости, а колба пустая.
     for k, (by, br) in enumerate(((3.0, 2.80), (6.2, 2.92))):
-        p += band_ring("ResearchFlaskBand_%d" % (k + 1), "flask", 0.0, by, FZ, br, 8, 22.5,
+        p += band_ring("ResearchFlaskBand_%d" % (k + 1), "flask", 0.0, by, FZ, br, 5, 22.5,
                        (0.44, 0.44, 0.3), d3, "Metal", shadow=True)
         p += band_ring("ResearchFlaskBandGlow_%d" % (k + 1), "flask", 0.0, by - 0.22, FZ, br + 0.12,
-                       8, 0.0, (0.26, 0.26, 0.12), cyan, "Neon")
+                       5, 0.0, (0.26, 0.26, 0.12), cyan, "Neon")
     # Каркас вокруг колбы.
     for i in range(4):
         a = math.radians(i * 90 + 45)
@@ -902,18 +888,12 @@ def research_props():
     p.append(Prop("ResearchScreen", "screen", pos=(-13.5, 10.2, 15.85), size=(10.0, 4.8, 0.2),
                   color="#0A1420", material="SmoothPlastic", shadow=True,
                   text="RESEARCH LAB\nЗНАНИЙ  0\nПРОГРЕСС  0%", text_color=cyan, text_face="Front"))
-    p.append(Prop("ResearchScreenFrame", "screen", pos=(-13.5, 10.2, 15.68), size=(10.8, 5.6, 0.14),
-                  color=d3, material="Metal", shadow=True))
     # Полоса прогресса на стене: сервер тянет её слева направо (fill = "X").
-    p.append(Prop("ResearchProgressFrame", "screen", pos=(-13.5, 8.2, 15.68), size=(8.8, 0.6, 0.12),
-                  color="#0A1420", material="SmoothPlastic"))
     p.append(Prop("ResearchProgress", "screen", pos=(-13.5, 8.2, 15.6), size=(8.4, 0.4, 0.12),
                   color=cyan, material="Neon", fill="X", dynamic=True))
     p.append(Prop("LabWallSign", "screen", pos=(0, 14.1, 15.85), size=(21.0, 2.2, 0.2),
                   color="#0A1420", material="SmoothPlastic", shadow=True,
                   text="ИССЛЕДОВАТЕЛЬСКАЯ ЛАБОРАТОРИЯ", text_color=cyan, text_face="Front"))
-    p.append(Prop("LabWallSignGlow", "screen", pos=(0, 12.8, 15.7), size=(21.0, 0.16, 0.12),
-                  color=cyan, material="Neon"))
 
     # ── лабораторный стол с микроскопом (западная стена) ──────────────────
     p.append(Prop("BenchTop", "bench", pos=(-19.4, 2.5, -2.0), size=(4.4, 0.3, 8.0),
@@ -930,7 +910,7 @@ def research_props():
                   size=(0.7, 0.7, 1.5), color=PAL["steel"], material="Metal", shadow=True))
     p.append(Prop("MicroscopeLens", "bench", kind="ball", pos=(-19.4, 4.5, -4.0),
                   size=(0.5, 0.5, 0.5), color=cyan, material="Neon", pulse=0.15))
-    for i in range(3):
+    for i in range(2):
         p.append(Prop("TestTube_%d" % (i + 1), "bench", kind="cyl", axis="Y",
                       pos=(-19.9 + i * 0.8, 3.35, 0.6), size=(0.42, 0.42, 1.4),
                       color=("#7DE8FF", "#A97DF0", "#5BE39B")[i],
@@ -940,7 +920,7 @@ def research_props():
     for i, z in enumerate((-5.0, 5.0)):
         p.append(Prop("ApiPanel_%d" % (i + 1), "api", pos=(21.6, 5.2, z), size=(0.3, 2.6, 3.6),
                       color="#0A1420", material="SmoothPlastic", shadow=True))
-        for k in range(3):
+        for k in range(2):
             p.append(Prop("ApiButton_%d_%d" % (i + 1, k + 1), "api", kind="ball",
                           pos=(21.35, 4.4, z - 1.0 + k * 1.0), size=(0.36, 0.36, 0.36),
                           color=cyan if k % 2 == 0 else "#7DE8FF", material="Neon"))
@@ -957,7 +937,7 @@ def research_props():
         p.append(Prop("PathEdge_%s" % ("L" if sx < 0 else "R"), "floor",
                       pos=(sx * 3.5, 1.36, -5.0), size=(0.2, 0.06, 20.0),
                       color=cyan, material="Neon", allow_door=True))
-    for i in range(5):
+    for i in range(3):
         z = -13.0 + i * 4.0
         p.append(Prop("PathDash_%d" % (i + 1), "floor", pos=(0, 1.37, z), size=(0.2, 0.06, 1.8),
                       color=cyan, material="Neon", allow_door=True))
@@ -971,21 +951,11 @@ def research_props():
                   color=cyan, material="Neon"))
     p.append(Prop("CableTrayGlowE", "cable", pos=(21.4, 13.35, 0.0), size=(0.3, 0.12, 29.0),
                   color=cyan, material="Neon"))
-    for sx in (-1, 1):
-        p.append(Prop("CableCollector_%s" % ("W" if sx < 0 else "E"), "cable", kind="beam",
-                      pos=(sx * 13.6, 13.6, -13.0), to=(sx * 13.6, 13.6, 13.0),
-                      size=(0.34, 0.34, 0), color=cyan_deep, material="Metal"))
-        p.append(Prop("CableLink_%s" % ("W" if sx < 0 else "E"), "cable", kind="beam",
-                      pos=(sx * 21.4, 13.6, 0.0), to=(sx * 13.6, 13.6, 0.0),
-                      size=(0.34, 0.34, 0), color=cyan_deep, material="Metal"))
-    for i, (sx, z) in enumerate(((-1, -11.6), (-1, -5.8), (-1, 0.0), (-1, 5.8), (-1, 11.6),
-                                 (1, -11.6), (1, -5.8), (1, 0.0), (1, 5.8), (1, 11.6))):
-        p.append(Prop("CableDrop_%02d" % (i + 1), "cable", kind="cyl", axis="Y",
-                      pos=(sx * 13.6, 8.5, z), size=(0.26, 0.26, 10.6),
-                      color=cyan, material="Neon"))
+    # Спуски кабеля к слотам убраны: неоновые «жилы» больше не висят
+    # в воздухе — их место заняли подвесные светильники (research_dressing).
 
     # ── голографические консоли над открытыми местами ─────────────────────
-    for i, (x, z) in enumerate(((-10.5, -11.6), (-10.5, -5.8), (-10.5, 0.0))):
+    for i, (x, z) in enumerate(((-10.5, -11.6), (-10.5, -5.8))):
         p.append(Prop("StationDesk_%d" % (i + 1), "station", pos=(x, 3.6, z),
                       size=(2.6, 0.3, 2.0), color=d2, material="Metal", shadow=True))
         p.append(Prop("StationScreen_%d" % (i + 1), "station", pos=(x, 4.7, z),
@@ -995,6 +965,9 @@ def research_props():
         p.append(Prop("StationBeam_%d" % (i + 1), "station", kind="cyl", axis="Y",
                       pos=(x, 3.05, z), size=(0.5, 0.5, 0.6), color=cyan, material="Neon",
                       transparency=0.75))
+
+    # ── обстановка зала: шкаф, центрифуга, манипулятор, инкубатор ────────
+    p += research_dressing()
 
     return p
 
@@ -1029,12 +1002,12 @@ def upgrade_props():
                   size=(1.9, 1.9, 1.9), color=violet, material="Neon"))
     # Ободок на стыке корпуса и купола — кольцо из сегментов по окружности:
     # сплошной диск внутри стекла читался бы как уровень жидкости.
-    p += band_ring("UpgradeFlaskBand", "flask", 0.0, 7.80, RZ, 3.82, 8, 22.5,
+    p += band_ring("UpgradeFlaskBand", "flask", 0.0, 7.80, RZ, 3.82, 5, 22.5,
                    (0.5, 0.5, 0.34), PAL["steel"], "Metal", shadow=True)
-    p += band_ring("UpgradeFlaskBandGlow", "flask", 0.0, 7.58, RZ, 3.94, 8, 0.0,
+    p += band_ring("UpgradeFlaskBandGlow", "flask", 0.0, 7.58, RZ, 3.94, 5, 0.0,
                    (0.3, 0.3, 0.12), violet, "Neon")
     # Засечки уровня 25 / 50 / 75 % на корпусе колбы.
-    for i, frac in enumerate((0.25, 0.5, 0.75)):
+    for i, frac in enumerate((0.25,)):
         p.append(Prop("UpgradeFlaskTick_%d" % (i + 1), "flask", kind="block",
                       pos=(3.95, 2.50 + 5.30 * frac, RZ), size=(0.55, 0.14, 0.55),
                       color="#E3CBFF", material="Neon"))
@@ -1050,13 +1023,9 @@ def upgrade_props():
     p.append(Prop("BioScreen", "screen", pos=(12.0, 9.6, 15.85), size=(8.4, 4.4, 0.2),
                   color="#120A1F", material="SmoothPlastic", shadow=True,
                   text="ЭВОЛЮЦИЯ\nРЕДКОСТЬ\n0%", text_color=violet, text_face="Front"))
-    p.append(Prop("BioScreenFrame", "screen", pos=(12.0, 9.6, 15.68), size=(9.2, 5.2, 0.14),
-                  color=d3, material="Metal", shadow=True))
     p.append(Prop("BioWallSign", "screen", pos=(-12.0, 12.6, 15.85), size=(15.0, 2.2, 0.2),
                   color="#120A1F", material="SmoothPlastic", shadow=True,
                   text="БИОЛАБОРАТОРИЯ", text_color=violet, text_face="Front"))
-    p.append(Prop("BioWallSignGlow", "screen", pos=(-12.0, 11.3, 15.7), size=(15.0, 0.16, 0.12),
-                  color=violet, material="Neon"))
 
     # ── котёл и шланги (западная стена) ────────────────────────────────────
     p.append(Prop("BoilerBody", "boiler", kind="cyl", axis="Y", pos=(-18.6, 3.52, -8.0),
@@ -1082,7 +1051,7 @@ def upgrade_props():
                   text="СКАНИРОВАНИЕ\nДНК  100%", text_color=violet, text_face="Left"))
     p.append(Prop("ConsoleStrip", "console", pos=(16.95, 3.75, -2.0), size=(0.14, 0.2, 4.4),
                   color=violet, material="Neon"))
-    for i in range(3):
+    for i in range(1):
         p.append(Prop("ConsoleButton_%d" % (i + 1), "console", kind="ball",
                       pos=(16.9, 3.9, -3.4 + i * 1.4), size=(0.34, 0.34, 0.34),
                       color=violet if i % 2 == 0 else PAL["green"], material="Neon"))
@@ -1092,7 +1061,7 @@ def upgrade_props():
         p.append(Prop("RunwayLine_%s" % ("L" if sx < 0 else "R"), "floor",
                       pos=(sx * 4.0, 1.35, -4.0), size=(0.22, 0.06, 18.0),
                       color=violet, material="Neon", allow_door=True))
-    for i in range(5):
+    for i in range(3):
         z = -12.0 + i * 4.0
         p.append(Prop("RunwayDash_%d" % (i + 1), "floor", pos=(0, 1.35, z), size=(0.22, 0.06, 1.8),
                       color=violet, material="Neon", allow_door=True))
@@ -1106,20 +1075,501 @@ def upgrade_props():
                   color=violet, material="Neon"))
     p.append(Prop("CableTrayGlowE", "cable", pos=(20.4, 14.35, 0.0), size=(0.3, 0.12, 29.0),
                   color=violet, material="Neon"))
-    for sx in (-1, 1):
-        p.append(Prop("CableCollector_%s" % ("W" if sx < 0 else "E"), "cable", kind="beam",
-                      pos=(sx * 13.4, 14.6, -13.0), to=(sx * 13.4, 14.6, 13.0),
-                      size=(0.34, 0.34, 0), color=violet_deep, material="Metal"))
-        p.append(Prop("CableLink_%s" % ("W" if sx < 0 else "E"), "cable", kind="beam",
-                      pos=(sx * 20.4, 14.6, 0.0), to=(sx * 13.4, 14.6, 0.0),
-                      size=(0.34, 0.34, 0), color=violet_deep, material="Metal"))
     for i, (sx, z) in enumerate(((-1, -11.6), (-1, -5.8), (-1, 0.0), (-1, 5.8), (-1, 11.6),
                                  (1, -11.6), (1, -5.8), (1, 0.0), (1, 5.8), (1, 11.6))):
-        p.append(Prop("CableDrop_%02d" % (i + 1), "cable", kind="cyl", axis="Y",
-                      pos=(sx * 13.4, 8.6, z), size=(0.26, 0.26, 12.4),
-                      color=violet, material="Neon"))
+        # Спуски кабеля к слотам убраны: неоновые «жилы» больше не висят
+        # в воздухе — их место заняли подвесные светильники (upgrade_dressing).
+        pass
+
+    # ── обстановка зала: спираль ДНК, сепаратор, криокамера, манипулятор ──
+    p += upgrade_dressing()
 
     return p
+
+
+# ════════════════════════════════════════════════════════════════════════════
+#  ОБСТАНОВКА ИНТЕРЬЕРОВ: мебель, оборудование, механизмы и декор
+#
+#  Главное правило: ничего не висит в воздухе. Подвесные светильники идут
+#  от потолочных планок, полки и трубы — от стен, мебель и механизмы стоят
+#  на полу. Неоновые «жилы», которые раньше болтались в пустоте, заменены
+#  предметами обстановки по теме цеха.
+#
+#  У каждого предмета своя группа аудита: детали внутри одного предмета
+#  могут соприкасаться (стол и его ножка), но разные предметы — нет.
+# ════════════════════════════════════════════════════════════════════════════
+
+
+def add_pendant(props, prefix, group, x, z, ceil_y, accent, shade, drop=3.8):
+    """Подвесной светильник: штанга от потолочной планки, плафон, неон."""
+    shade_y = ceil_y - drop
+    rod_top = ceil_y
+    rod_bottom = shade_y + 0.4
+    props.append(Prop(prefix + "_Rod", group, kind="cyl", axis="Y",
+                      pos=(x, (rod_top + rod_bottom) / 2, z),
+                      size=(0.18, 0.18, rod_top - rod_bottom),
+                      color=PAL["steelDark"], material="Metal", shadow=True))
+    props.append(Prop(prefix + "_Shade", group, kind="cyl", axis="Y",
+                      pos=(x, shade_y, z), size=(3.0, 3.0, 0.8),
+                      color=shade, material="Metal", shadow=True))
+    props.append(Prop(prefix + "_Glow", group, kind="cyl", axis="Y",
+                      pos=(x, shade_y - 0.52, z), size=(2.3, 2.3, 0.14),
+                      color=accent, material="Neon"))
+
+
+def add_pot_plant(props, prefix, group, x, z, leaf, base_y=None):
+    """Пальма в кадке: кадка, ствол и два листа."""
+    F = FLOOR_Y if base_y is None else base_y
+    props.append(Prop(prefix + "_Pot", group, kind="cyl", axis="Y",
+                      pos=(x, F + 0.8, z), size=(1.8, 1.8, 1.6),
+                      color=PAL["shell2"], material="Metal", collide=True, shadow=True))
+    props.append(Prop(prefix + "_Trunk", group, kind="cyl", axis="Y",
+                      pos=(x, F + 2.2, z), size=(0.4, 0.4, 1.2),
+                      color=PAL["steelDark"], material="Wood", shadow=True))
+    props.append(Prop(prefix + "_Leaf_A", group, kind="beam",
+                      pos=(x, F + 2.7, z), to=(x - 1.5, F + 4.0, z - 0.9),
+                      size=(0.5, 0.16, 0), color=leaf, material="Grass"))
+
+
+def add_wall_pipes(props, prefix, group, x, z0, z1, y, color, deep):
+    """Трубы вдоль стены: две нитки и хомуты."""
+    props.append(Prop(prefix + "_Main", group, kind="beam",
+                      pos=(x, y, z0), to=(x, y, z1), size=(0.5, 0.5),
+                      color=PAL["steelDark"], material="Metal", shadow=True))
+    props.append(Prop(prefix + "_Second", group, kind="beam",
+                      pos=(x, y - 1.3, z0), to=(x, y - 1.3, z1), size=(0.34, 0.34),
+                      color=deep, material="SmoothPlastic", shadow=True))
+    n = 3
+    for i in range(n):
+        z = z0 + (z1 - z0) * (i + 0.5) / n
+        props.append(Prop(prefix + "_Clamp_%d" % (i + 1), group,
+                          pos=(x, y - 0.65, z), size=(0.5, 2.0, 0.5),
+                          color=PAL["shell3"], material="Metal", shadow=True))
+
+
+def add_chair(props, prefix, group, x, z, accent, back_at=-0.6):
+    """Офисное кресло: пятка, стойка, сиденье, спинка."""
+    F = FLOOR_Y
+    props.append(Prop(prefix + "_Base", group, kind="cyl", axis="Y",
+                      pos=(x, F + 0.08, z), size=(1.4, 1.4, 0.16),
+                      color=PAL["steelDark"], material="Metal", shadow=True))
+    props.append(Prop(prefix + "_Post", group, kind="cyl", axis="Y",
+                      pos=(x, F + 0.47, z), size=(0.3, 0.3, 0.94),
+                      color=PAL["steel"], material="Metal", shadow=True))
+    props.append(Prop(prefix + "_Seat", group,
+                      pos=(x, F + 1.05, z), size=(1.4, 0.22, 1.4),
+                      color=PAL["shell2"], material="SmoothPlastic", shadow=True))
+    props.append(Prop(prefix + "_Back", group,
+                      pos=(x, F + 1.75, z + back_at), size=(1.4, 1.4, 0.2),
+                      color=accent, material="SmoothPlastic", shadow=True))
+
+
+# ════════════════════════════════════════════════════════════════════════════
+#  БАНК: кассовая стойка, диван клиента, сейф, слитки, пальмы, лампы
+# ════════════════════════════════════════════════════════════════════════════
+
+
+def money_dressing():
+    p = []
+    gold = PAL["gold"]
+    gold_deep = PAL["goldDeep"]
+    d2, d3 = PAL["shell2"], PAL["shell3"]
+    F = FLOOR_Y
+    CEIL = 16.32          # низ потолочных планок
+    STRIP = 16.18         # низ световых полос (z = −7, 0, 7)
+
+    # ── подвесные светильники: штанга от потолочной планки ────────────────
+    for i, (x, z) in enumerate(((-10.5, -10.5), (10.5, -10.5), (-10.5, 3.5),
+                                (10.5, 3.5))):
+        add_pendant(p, "MoneyPendant_%d" % (i + 1), "pendant", x, z, CEIL, gold, d3)
+
+    # ── кассовая стойка у восточной стены ─────────────────────────────────
+    g = "teller"
+    p.append(Prop("MoneyTellerFront", g, pos=(15.6, F + 1.0, 0.0), size=(0.4, 2.0, 7.0),
+                  color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("MoneyTellerTop", g, pos=(17.0, F + 2.12, 0.0), size=(3.2, 0.24, 7.4),
+                  color=PAL["shell3"], material="Marble", collide=True, shadow=True))
+    p.append(Prop("MoneyTellerSide_L", g, pos=(17.0, F + 1.0, -3.5), size=(3.2, 2.0, 0.4),
+                  color=d2, material="Metal", shadow=True))
+    p.append(Prop("MoneyTellerSide_R", g, pos=(17.0, F + 1.0, 3.5), size=(3.2, 2.0, 0.4),
+                  color=d2, material="Metal", shadow=True))
+    p.append(Prop("MoneyTellerGlow", g, pos=(15.35, F + 1.9, 0.0), size=(0.12, 0.16, 6.6),
+                  color=gold, material="Neon"))
+    p.append(Prop("MoneyTellerMonitor", g, pos=(18.2, F + 3.3, -1.4), size=(0.16, 1.5, 2.0),
+                  color="#0C1A22", material="SmoothPlastic", shadow=True,
+                  text="БАЛАНС\n12 480", text_color=gold, text_face="Left"))
+    p.append(Prop("MoneyTellerMonitorStand", g, pos=(18.2, F + 2.45, -1.4), size=(0.5, 0.5, 0.9),
+                  color=PAL["steelDark"], material="Metal", shadow=True))
+    p.append(Prop("MoneyTellerBell", g, kind="cyl", axis="Y", pos=(16.4, F + 2.62, 1.6),
+                  size=(0.6, 0.6, 0.4), color=gold, material="Metal", shadow=True))
+    p.append(Prop("MoneyTellerCoins", g, kind="cyl", axis="Y", pos=(16.4, F + 2.49, 2.6),
+                  size=(1.1, 1.1, 0.5), color=gold, material="Metal", shadow=True))
+
+    # ── диван клиента и столик у прохода ──────────────────────────────────
+    g = "lounge"
+    p.append(Prop("MoneySofaBase", g, pos=(-6.0, F + 0.35, 6.0), size=(2.6, 0.7, 5.4),
+                  color=d2, material="SmoothPlastic", collide=True, shadow=True))
+    p.append(Prop("MoneySofaSeat", g, pos=(-6.0, F + 0.85, 6.0), size=(2.2, 0.3, 4.8),
+                  color=PAL["shell1"], material="Fabric", shadow=True))
+    p.append(Prop("MoneySofaBack", g, pos=(-7.05, F + 1.35, 6.0), size=(0.5, 2.4, 5.4),
+                  color=gold_deep, material="Fabric", shadow=True))
+    p.append(Prop("MoneySofaArm_L", g, pos=(-6.0, F + 1.1, 3.45), size=(2.6, 1.6, 0.5),
+                  color=d2, material="SmoothPlastic", shadow=True))
+    p.append(Prop("MoneySofaArm_R", g, pos=(-6.0, F + 1.1, 8.55), size=(2.6, 1.6, 0.5),
+                  color=d2, material="SmoothPlastic", shadow=True))
+    p.append(Prop("MoneyCushion_1", g, pos=(-6.2, F + 1.2, 4.6), size=(1.6, 0.5, 1.4),
+                  color=gold, material="Fabric", shadow=True))
+    p.append(Prop("MoneyTableTop", g, pos=(-6.0, F + 0.82, 11.2), size=(2.2, 0.16, 1.8),
+                  color=PAL["shell3"], material="Marble", shadow=True))
+    p.append(Prop("MoneyTableLeg", g, pos=(-6.0, F + 0.38, 11.2), size=(0.6, 0.76, 0.6),
+                  color=PAL["steelDark"], material="Metal", shadow=True))
+    p.append(Prop("MoneyTableLamp", g, kind="cyl", axis="Y", pos=(-6.0, F + 1.1, 11.2),
+                  size=(0.7, 0.7, 0.3), color=gold, material="Neon"))
+
+    # ── пальмы в кадках ───────────────────────────────────────────────────
+    add_pot_plant(p, "MoneyPalm_A", "plant", 17.5, 8.0, "#3E7A3A")
+
+    # ── стена слитков на задней стене ─────────────────────────────────────
+    g = "bullion"
+    p.append(Prop("MoneyBullionBack", g, pos=(6.0, 6.6, 15.98), size=(6.4, 4.6, 0.24),
+                  color="#10141F", material="SmoothPlastic", shadow=True))
+    p.append(Prop("MoneyBullionShelf_1", g, pos=(6.0, 5.0, 15.6), size=(6.0, 0.18, 1.0),
+                  color=gold_deep, material="Metal", shadow=True))
+    for row, (yy, x0) in enumerate(((5.45, 4.4),)):
+        for i, dx in enumerate((0.0, 1.6)):
+            p.append(Prop("MoneyBullionBar_%d_%d" % (row + 1, i + 1), g,
+                          pos=(x0 + dx, yy, 15.6), size=(1.3, 0.55, 0.8),
+                          color=gold, material="Metal", shadow=True))
+
+    # ── табло курса валют ─────────────────────────────────────────────────
+    g = "fx"
+    p.append(Prop("MoneyFxBoard", g, pos=(13.5, 10.4, 15.98), size=(6.6, 4.0, 0.24),
+                  color="#10141F", material="SmoothPlastic", shadow=True,
+                  text="КУРС ВАЛЮТ\n₿ 120 000\n₽ 90 000\n¥ 45 000",
+                  text_color=gold, text_face="Front"))
+    p.append(Prop("MoneyFxFrame", g, pos=(13.5, 10.4, 15.84), size=(7.2, 4.6, 0.16),
+                  color=gold_deep, material="Metal", shadow=True))
+
+    # ── подвесная вывеска «БАНК» над проходом ─────────────────────────────
+    g = "sign"
+    p.append(Prop("MoneyHangingSign", g, pos=(0, 11.6, 0), size=(7.0, 1.4, 0.3),
+                  color="#10141F", material="SmoothPlastic", shadow=True,
+                  text="БАНК", text_color=gold, text_face="Front"))
+    for i, sx in enumerate((-2.6, 2.6)):
+        p.append(Prop("MoneyHangingRod_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(sx, (12.3 + STRIP) / 2, 0), size=(0.16, 0.16, STRIP - 12.3),
+                      color=PAL["steelDark"], material="Metal", shadow=True))
+
+    # ── сейф у северной стены ─────────────────────────────────────────────
+    g = "safe"
+    p.append(Prop("MoneySafeBody", g, pos=(18.4, F + 1.6, 15.0), size=(2.8, 3.2, 2.2),
+                  color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("MoneySafeDoor", g, pos=(18.4, F + 1.5, 13.82), size=(2.4, 2.8, 0.2),
+                  color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("MoneySafeDial", g, kind="cyl", axis="Z", pos=(17.6, F + 1.7, 13.68),
+                  size=(0.8, 0.8, 0.24), color=gold, material="Metal", shadow=True))
+    p.append(Prop("MoneySafeHandle", g, kind="beam",
+                  pos=(19.3, F + 0.9, 13.7), to=(19.3, F + 2.1, 13.7),
+                  size=(0.18, 0.18, 0), color=gold, material="Metal", shadow=True))
+
+    # ── ящик с пачками денег ──────────────────────────────────────────────
+    g = "crate"
+    p.append(Prop("MoneyCrate", g, pos=(16.0, F + 0.8, -10.5), size=(2.6, 1.6, 2.2),
+                  color=d2, material="Wood", collide=True, shadow=True))
+    for i, dx in enumerate((-0.8,)):
+        p.append(Prop("MoneyCrateBundle_%d" % (i + 1), g,
+                      pos=(16.0 + dx, F + 1.9, -10.5), size=(0.7, 0.6, 1.4),
+                      color=gold, material="SmoothPlastic", shadow=True))
+
+    # ── кресло оператора у счётной машины ────────────────────────────────
+    add_chair(p, "MoneyOperatorChair", "chair", -15.6, -13.6, gold_deep, back_at=-0.7)
+
+    return p
+
+
+# ════════════════════════════════════════════════════════════════════════════
+#  ЛАБОРАТОРИЯ: вытяжной шкаф, центрифуга, манипулятор, стеллажи, инкубатор
+# ════════════════════════════════════════════════════════════════════════════
+
+
+def research_dressing():
+    p = []
+    cyan = PAL["cyan"]
+    cyan_deep = PAL["cyanDeep"]
+    d2, d3 = PAL["shell2"], PAL["shell3"]
+    F = FLOOR_Y
+    CEIL = 15.32          # низ потолочных планок
+
+    # ── подвесные светильники над проходом ───────────────────────────────
+    for i, (x, z) in enumerate(((-10.5, -10.5), (10.5, -10.5), (-10.5, 3.5),
+                                (10.5, 3.5))):
+        add_pendant(p, "ResearchPendant_%d" % (i + 1), "pendant", x, z, CEIL, cyan, d3)
+
+    # ── стеллаж с реактивами вдоль западной стены ─────────────────────────
+    g = "shelf"
+    for i, z in enumerate((4.0, 13.0)):
+        p.append(Prop("ResearchShelfPost_%d" % (i + 1), g, kind="beam",
+                      pos=(-21.9, F, z), to=(-21.9, 9.0, z),
+                      size=(0.4, 0.4, 0), color=PAL["steelDark"], material="Metal", shadow=True))
+    for i, yy in enumerate((3.6, 5.6)):
+        p.append(Prop("ResearchShelfBoard_%d" % (i + 1), g,
+                      pos=(-21.0, yy, 8.5), size=(1.6, 0.16, 9.0),
+                      color=d3, material="Metal", shadow=True))
+    for i, (zz, yy) in enumerate(((5.5, 3.6), (8.5, 3.6))):
+        p.append(Prop("ResearchShelfJar_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(-20.9, yy + 0.55, zz), size=(0.5, 0.5, 1.0),
+                      color=PAL["glass"], material="Glass", transparency=0.25))
+        p.append(Prop("ResearchShelfJarCap_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(-20.9, yy + 1.12, zz), size=(0.34, 0.34, 0.14),
+                      color=cyan, material="Neon"))
+
+    # ── вытяжной шкаф у западной стены ────────────────────────────────────
+    g = "hood"
+    p.append(Prop("ResearchHoodBody", g, pos=(-21.0, F + 2.1, -10.0), size=(2.0, 4.2, 4.0),
+                  color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("ResearchHoodSash", g, pos=(-19.9, F + 2.9, -10.0), size=(0.14, 1.6, 3.4),
+                  color=PAL["glass"], material="Glass", transparency=0.35))
+    p.append(Prop("ResearchHoodLamp", g, pos=(-19.88, F + 3.9, -10.0), size=(0.1, 0.12, 3.2),
+                  color=cyan, material="Neon"))
+    p.append(Prop("ResearchHoodDuct", g, kind="cyl", axis="Y", pos=(-20.4, 10.41, -10.0),
+                  size=(1.2, 1.2, 9.82), color=PAL["shell1"], material="Metal", shadow=True))
+    for i, dz in enumerate((-0.9,)):
+        p.append(Prop("ResearchHoodFlask_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(-20.6, F + 0.55, -10.0 + dz), size=(0.6, 0.6, 1.1),
+                      color=PAL["glass"], material="Glass", transparency=0.25))
+
+    # ── центрифуга ────────────────────────────────────────────────────────
+    g = "centrifuge"
+    p.append(Prop("ResearchCentrifugeCabinet", g, pos=(17.6, F + 0.9, -10.0), size=(2.6, 1.8, 2.6),
+                  color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("ResearchCentrifugeDrum", g, kind="cyl", axis="Y",
+                  pos=(17.6, F + 2.1, -10.0), size=(2.2, 2.2, 0.7),
+                  color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("ResearchCentrifugeLid", g, kind="cyl", axis="Y",
+                  pos=(17.6, F + 2.62, -10.0), size=(2.4, 2.4, 0.3),
+                  color=PAL["glass"], material="Glass", transparency=0.4))
+    p.append(Prop("ResearchCentrifugePanel", g, pos=(16.25, F + 1.2, -10.0), size=(0.14, 1.2, 2.0),
+                  color="#0A1420", material="SmoothPlastic", shadow=True,
+                  text="ЦЕНТРИФУГА\n1200 об/мин", text_color=cyan, text_face="Left"))
+    p.append(Prop("ResearchCentrifugeGlow", g, pos=(16.3, F + 1.95, -10.0), size=(0.1, 0.12, 1.8),
+                  color=cyan, material="Neon"))
+    for i in range(3):
+        a = math.radians(45 + i * 120)
+        p.append(Prop("ResearchCentrifugeTube_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(17.6 + math.cos(a) * 0.85, F + 2.62, -10.0 + math.sin(a) * 0.85),
+                      size=(0.34, 0.34, 0.6), color=cyan, material="Neon"))
+
+    # ── робот-манипулятор ─────────────────────────────────────────────────
+    g = "arm"
+    p.append(Prop("ResearchArmBase", g, kind="cyl", axis="Y", pos=(16.5, F + 0.6, 6.0),
+                  size=(2.2, 2.2, 1.2), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("ResearchArmColumn", g, kind="cyl", axis="Y", pos=(16.5, F + 1.8, 6.0),
+                  size=(0.8, 0.8, 1.4), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("ResearchArmUpper", g, kind="beam", pos=(16.5, 3.9, 6.0), to=(18.0, 5.8, 5.0),
+                  size=(0.55, 0.55, 0), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("ResearchArmFore", g, kind="beam", pos=(18.0, 5.8, 5.0), to=(16.6, 6.9, 3.9),
+                  size=(0.45, 0.45, 0), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("ResearchArmGripper", g, pos=(16.4, 7.0, 3.7), size=(0.7, 0.7, 0.7),
+                  color=PAL["shell3"], material="Metal", shadow=True))
+    p.append(Prop("ResearchArmGlow", g, kind="ball", pos=(16.4, 7.0, 3.7),
+                  size=(0.4, 0.4, 0.4), color=cyan, material="Neon", pulse=0.2))
+
+    # ── лабораторный стол у восточной стены ───────────────────────────────
+    g = "table"
+    p.append(Prop("ResearchTableTop", g, pos=(17.0, F + 1.3, 12.0), size=(3.0, 0.2, 4.4),
+                  color="#D8E4EE", material="Marble", collide=True, shadow=True))
+    for i, z in enumerate((10.2,)):
+        p.append(Prop("ResearchTableLeg_%d" % (i + 1), g, pos=(17.0, F + 0.65, z),
+                      size=(2.6, 1.3, 0.4), color=d2, material="Metal", shadow=True))
+    p.append(Prop("ResearchTableDevice", g, pos=(17.0, F + 1.9, 12.0), size=(1.8, 1.0, 1.8),
+                  color=d3, material="Metal", shadow=True))
+    p.append(Prop("ResearchTableScreen", g, pos=(16.0, F + 2.3, 12.0), size=(0.14, 1.3, 1.6),
+                  color="#0A1420", material="SmoothPlastic", shadow=True,
+                  text="АНАЛИЗ\nСПЕКТР", text_color=cyan, text_face="Left"))
+
+    # ── доска с формулами на задней стене ────────────────────────────────
+    g = "formula"
+    p.append(Prop("ResearchFormulaBoard", g, pos=(6.5, 7.4, 15.98), size=(7.0, 4.4, 0.24),
+                  color="#E8F4FB", material="SmoothPlastic", shadow=True,
+                  text="E = mc²\nΔG = ΔH − TΔS\n[H₂O] = 1", text_color="#123A52",
+                  text_face="Front"))
+
+    # ── инкубатор у задней стены ──────────────────────────────────────────
+    g = "incubator"
+    p.append(Prop("ResearchIncubatorBody", g, pos=(17.0, F + 1.9, 15.3), size=(3.0, 3.8, 1.6),
+                  color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("ResearchIncubatorGlass", g, pos=(17.0, F + 1.9, 14.45), size=(2.6, 3.2, 0.12),
+                  color=PAL["glass"], material="Glass", transparency=0.35))
+    p.append(Prop("ResearchIncubatorShelf", g, pos=(17.0, F + 1.1, 15.3), size=(2.6, 0.12, 1.4),
+                  color=PAL["steelDark"], material="Metal", shadow=True))
+    for i, x in enumerate((16.5,)):
+        p.append(Prop("ResearchIncubatorEgg_%d" % (i + 1), g, kind="ball",
+                      pos=(x, F + 1.6, 15.0), size=(1.0, 1.0, 1.0),
+                      color=cyan, material="Neon", pulse=0.15))
+
+    # ── табуреты у лабораторного стола ────────────────────────────────────
+    for i, z in enumerate((-4.0,)):
+        p.append(Prop("ResearchStoolSeat_%d" % (i + 1), "stool", kind="cyl", axis="Y",
+                      pos=(-16.0, F + 1.0, z), size=(1.2, 1.2, 0.2),
+                      color=d3, material="SmoothPlastic", shadow=True))
+        p.append(Prop("ResearchStoolLeg_%d" % (i + 1), "stool", kind="cyl", axis="Y",
+                      pos=(-16.0, F + 0.5, z), size=(0.26, 0.26, 1.0),
+                      color=PAL["steelDark"], material="Metal", shadow=True))
+
+    # ── витрины с образцами у входа ──────────────────────────────────────
+    for i, x in enumerate((-6.0,)):
+        p.append(Prop("ResearchSamplePedestal_%d" % (i + 1), "sample", kind="cyl", axis="Y",
+                      pos=(x, F + 0.6, -13.0), size=(1.8, 1.8, 1.2),
+                      color=d2, material="Metal", collide=True, shadow=True))
+        p.append(Prop("ResearchSampleJar_%d" % (i + 1), "sample", kind="cyl", axis="Y",
+                      pos=(x, F + 2.0, -13.0), size=(1.2, 1.2, 1.6),
+                      color=PAL["glass"], material="Glass", transparency=0.3))
+        p.append(Prop("ResearchSampleGlow_%d" % (i + 1), "sample", kind="ball",
+                      pos=(x, F + 2.0, -13.0), size=(0.8, 0.8, 0.8),
+                      color=cyan, material="Neon", pulse=0.18))
+
+    # ── трубы охлаждения вдоль восточной стены ────────────────────────────
+    add_wall_pipes(p, "ResearchPipe", "pipes", 21.85, -15.5, -7.0, 9.5, PAL["steel"], cyan_deep)
+
+    return p
+
+
+# ════════════════════════════════════════════════════════════════════════════
+#  БАШНЯ ДНК: спираль на стене, сепаратор, манипулятор, криокамера, стойки
+# ════════════════════════════════════════════════════════════════════════════
+
+
+def upgrade_dressing():
+    p = []
+    violet = PAL["violet"]
+    violet_deep = PAL["violetDeep"]
+    d2, d3 = PAL["shell2"], PAL["shell3"]
+    F = FLOOR_Y
+    CEIL = 16.32          # низ потолочных планок
+    STRIP = 16.18         # низ световых полос (z = −7, 0, 7)
+
+    # ── подвесные светильники над проходом ───────────────────────────────
+    for i, (x, z) in enumerate(((-10.0, -10.5), (10.0, -10.5), (-10.0, 3.5),
+                                (10.0, 3.5))):
+        add_pendant(p, "UpgradePendant_%d" % (i + 1), "pendant", x, z, CEIL, violet, d3)
+
+    # ── двойная спираль ДНК на задней стене ───────────────────────────────
+    g = "helix"
+    helix_x = -16.0
+    for i in range(4):
+        yy = 2.6 + i * 1.8
+        a = i * 0.8
+        xa = helix_x + 4.4 * math.cos(a)
+        xb = helix_x + 4.4 * math.cos(a + math.pi)
+        p.append(Prop("UpgradeHelixA_%d" % (i + 1), g, kind="ball",
+                      pos=(xa, yy, 15.6), size=(1.0, 1.0, 1.0),
+                      color=violet, material="Neon"))
+        p.append(Prop("UpgradeHelixB_%d" % (i + 1), g, kind="ball",
+                      pos=(xb, yy, 15.6), size=(1.0, 1.0, 1.0),
+                      color=violet_deep, material="SmoothPlastic", shadow=True))
+        if i < 3:
+            p.append(Prop("UpgradeHelixRung_%d" % (i + 1), g, kind="beam",
+                          pos=(xa, yy, 15.6), to=(xb, yy + 0.2, 15.6),
+                          size=(0.34, 0.34, 0), color="#E3CBFF", material="SmoothPlastic"))
+
+    # ── сепаратор у западной стены ────────────────────────────────────────
+    g = "separator"
+    p.append(Prop("UpgradeSeparatorBody", g, kind="cyl", axis="Y", pos=(-17.0, F + 1.9, 6.0),
+                  size=(4.2, 4.2, 3.8), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("UpgradeSeparatorRing", g, kind="cyl", axis="Y", pos=(-17.0, F + 3.62, 6.0),
+                  size=(4.4, 4.4, 0.12), color=violet, material="Neon"))
+    p.append(Prop("UpgradeSeparatorCap", g, kind="cyl", axis="Y", pos=(-17.0, F + 4.0, 6.0),
+                  size=(3.6, 3.6, 0.6), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("UpgradeSeparatorStack", g, kind="cyl", axis="Y", pos=(-17.0, 8.0, 6.0),
+                  size=(1.2, 1.2, 5.8), color=PAL["shell1"], material="Metal", shadow=True))
+    p.append(Prop("UpgradeSeparatorVent", g, kind="cyl", axis="Y", pos=(-17.0, 11.4, 6.0),
+                  size=(2.2, 2.2, 1.2), color=d3, material="Metal", shadow=True))
+    p.append(Prop("UpgradeSeparatorPanel", g, pos=(-14.85, F + 1.5, 6.0), size=(0.14, 1.6, 2.6),
+                  color="#120A1F", material="SmoothPlastic", shadow=True,
+                  text="СЕПАРАЦИЯ\nДНК 87%", text_color=violet, text_face="Right"))
+
+    # ── робот-манипулятор ─────────────────────────────────────────────────
+    g = "arm"
+    p.append(Prop("UpgradeArmBase", g, kind="cyl", axis="Y", pos=(15.5, F + 0.6, 6.0),
+                  size=(2.2, 2.2, 1.2), color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("UpgradeArmColumn", g, kind="cyl", axis="Y", pos=(15.5, F + 1.8, 6.0),
+                  size=(0.8, 0.8, 1.4), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("UpgradeArmUpper", g, kind="beam", pos=(15.5, 3.9, 6.0), to=(13.9, 5.8, 5.0),
+                  size=(0.55, 0.55, 0), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("UpgradeArmFore", g, kind="beam", pos=(13.9, 5.8, 5.0), to=(15.3, 6.9, 3.9),
+                  size=(0.45, 0.45, 0), color=PAL["steel"], material="Metal", shadow=True))
+    p.append(Prop("UpgradeArmGripper", g, pos=(15.5, 7.0, 3.7), size=(0.7, 0.7, 0.7),
+                  color=d3, material="Metal", shadow=True))
+    p.append(Prop("UpgradeArmGlow", g, kind="ball", pos=(15.5, 7.0, 3.7),
+                  size=(0.4, 0.4, 0.4), color=violet, material="Neon", pulse=0.2))
+
+    # ── стойка с пробирками у восточной стены ─────────────────────────────
+    g = "rack"
+    for i, z in enumerate((8.0, 12.0)):
+        p.append(Prop("UpgradeRackPost_%d" % (i + 1), g, kind="beam",
+                      pos=(20.7, F, z), to=(20.7, 6.0, z),
+                      size=(0.4, 0.4, 0), color=PAL["steelDark"], material="Metal", shadow=True))
+    for i, yy in enumerate((3.4,)):
+        p.append(Prop("UpgradeRackBoard_%d" % (i + 1), g,
+                      pos=(19.9, yy, 10.0), size=(1.6, 0.16, 4.4),
+                      color=d3, material="Metal", shadow=True))
+    for i, (zz, yy) in enumerate(((9.0, 3.4),)):
+        p.append(Prop("UpgradeRackTube_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(19.6, yy + 0.5, zz), size=(0.5, 0.5, 1.0),
+                      color=PAL["glass"], material="Glass", transparency=0.25))
+        p.append(Prop("UpgradeRackTubeCap_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(19.6, yy + 1.07, zz), size=(0.34, 0.34, 0.14),
+                      color=violet, material="Neon"))
+
+    # ── криокамера у задней стены ─────────────────────────────────────────
+    g = "cryo"
+    p.append(Prop("UpgradeCryoBody", g, pos=(-17.0, F + 2.0, 12.0), size=(3.4, 4.0, 1.6),
+                  color=d2, material="Metal", collide=True, shadow=True))
+    p.append(Prop("UpgradeCryoGlass", g, pos=(-17.0, F + 2.0, 11.15), size=(3.0, 3.4, 0.12),
+                  color=PAL["glass"], material="Glass", transparency=0.35))
+    p.append(Prop("UpgradeCryoCore", g, kind="cyl", axis="Y", pos=(-17.0, F + 1.6, 12.0),
+                  size=(1.6, 1.6, 2.6), color=violet, material="Neon", pulse=0.12))
+    p.append(Prop("UpgradeCryoCap", g, kind="cyl", axis="Y", pos=(-17.0, F + 3.2, 12.0),
+                  size=(2.0, 2.0, 0.4), color=PAL["steel"], material="Metal", shadow=True))
+
+    # ── рабочее место оператора ───────────────────────────────────────────
+    g = "desk"
+    p.append(Prop("UpgradeDeskTop", g, pos=(17.0, F + 1.3, -8.0), size=(3.0, 0.2, 4.0),
+                  color="#D8E4EE", material="Marble", collide=True, shadow=True))
+    for i, z in enumerate((-9.8,)):
+        p.append(Prop("UpgradeDeskLeg_%d" % (i + 1), g, pos=(17.0, F + 0.65, z),
+                      size=(2.6, 1.3, 0.4), color=d2, material="Metal", shadow=True))
+    p.append(Prop("UpgradeDeskScreen", g, pos=(16.0, F + 2.3, -8.0), size=(0.14, 1.3, 1.8),
+                  color="#120A1F", material="SmoothPlastic", shadow=True,
+                  text="ГЕНОМ\n98%", text_color=violet, text_face="Left"))
+    add_chair(p, "UpgradeOperatorChair", "chair", 13.8, -8.0, violet_deep, back_at=0.7)
+
+    # ── подвесная вывеска «ЭВОЛЮЦИЯ» над проходом ────────────────────────
+    g = "sign"
+    p.append(Prop("UpgradeHangingSign", g, pos=(0, 11.6, 0), size=(7.4, 1.4, 0.3),
+                  color="#120A1F", material="SmoothPlastic", shadow=True,
+                  text="ЭВОЛЮЦИЯ", text_color=violet, text_face="Front"))
+    for i, sx in enumerate((-2.8, 2.8)):
+        p.append(Prop("UpgradeHangingRod_%d" % (i + 1), g, kind="cyl", axis="Y",
+                      pos=(sx, (12.3 + STRIP) / 2, 0), size=(0.16, 0.16, STRIP - 12.3),
+                      color=PAL["steelDark"], material="Metal", shadow=True))
+
+    # ── ящики с образцами у западной стены ───────────────────────────────
+    g = "crates"
+    for i, x in enumerate((-19.5,)):
+        p.append(Prop("UpgradeCrate_%d" % (i + 1), g, pos=(x, F + 0.7, -14.0),
+                      size=(2.4, 1.4, 2.0), color=d2, material="Wood", collide=True, shadow=True))
+        p.append(Prop("UpgradeCrateLid_%d" % (i + 1), g, pos=(x, F + 1.5, -14.0),
+                      size=(2.5, 0.2, 2.1), color=violet_deep, material="SmoothPlastic", shadow=True))
+
+    # ── трубы вдоль западнойстены ────────────────────────────────────────
+    add_wall_pipes(p, "UpgradePipe", "pipes", -20.85, 10.0, 15.0, 9.0, PAL["steel"], violet_deep)
+
+    return p
+
+
+
+
 
 
 EXTERIOR_BUILDERS = {

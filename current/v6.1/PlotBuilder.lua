@@ -153,7 +153,7 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		parent = m,
 	})
 	local tileGap = 0.10
-	local tileCols, tileRows = 2, 3
+	local tileCols, tileRows = 2, 2
 	local tileW = (floorW - tileGap * (tileCols - 1)) / tileCols
 	local tileD = (floorD - tileGap * (tileRows - 1)) / tileRows
 	for r = 0, tileRows - 1 do
@@ -240,13 +240,13 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		-- вырез в стене идёт до пола цеха.
 		local rimR = vault.holeR + 0.675
 		local rimX = hx - WALL_T - 0.175
-		for i = 0, 15 do
-			local a = math.rad(i * 22.5)
+		for i = 0, 11 do
+			local a = math.rad(i * 30)
 			if math.abs(a - math.rad(270)) > 0.01 then
 				local seg = part({
 					pos = cf * CFrame.new(rimX, vault.holeY + math.sin(a) * rimR, vault.doorZ + math.cos(a) * rimR)
 						* CFrame.Angles(math.rad(90) - a, 0, 0),
-					size = Vector3.new(0.35, 1.35, 1.4),
+					size = Vector3.new(0.35, 1.35, 2.2),
 					color = accent, material = Enum.Material.Metal,
 					name = "VaultCollar", shadow = true, parent = m,
 				})
@@ -397,7 +397,7 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 
 	-- Вертикальные рёбра и неоновые «жилы» на них.
 	for _, sx in { -1, 1 } do
-		local ribZ = { -11.0, 0.0, 11.0 }
+		local ribZ = { -11.0, 11.0 }
 		if vault and sx > 0 then
 			-- у правой стены банка проём — рёбра разводим в стороны от него,
 			-- иначе ребро встало бы прямо в круглый проём (проём в центре стены)
@@ -507,7 +507,7 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 			name = "CeilingSlat", shadow = true, parent = m,
 		})
 	end
-	for _, z in { -7.0, 0.0, 7.0 } do
+	for _, z in { -7.0, 7.0 } do
 		local strip = part({
 			pos = cf * CFrame.new(0, wallTop - 0.42, z),
 			size = Vector3.new(X - 2 * WALL_T - 2.0, 0.10, 0.28),
@@ -515,24 +515,6 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 			name = "CeilingLightStrip", parent = m,
 		})
 		strip.CanCollide = false
-	end
-
-	-- 4 подвесных дисковых светильника: тёмный корпус + неоновое кольцо.
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			local lx, lz = sx * 16.0, sz * 8.0
-			cyl({
-				pos = cf * CFrame.new(lx, wallTop - 0.50, lz), diameter = 2.8, height = 0.34,
-				color = d3, material = Enum.Material.Metal,
-				name = "CeilingLampBody", shadow = true, parent = m,
-			})
-			local ring = cyl({
-				pos = cf * CFrame.new(lx, wallTop - 0.72, lz), diameter = 3.1, height = 0.12,
-				color = accent, material = Enum.Material.Neon,
-				name = "CeilingLampRing", parent = m,
-			})
-			ring.CanCollide = false
-		end
 	end
 
 	-- 2 напольных световых кольца по краям прохода.
@@ -616,7 +598,7 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 
 	-- Пилястры: широкий фасад расчленён на четыре вертикальных поля.
 	for _, sx in { -1, 1 } do
-		for _, dx in { 4.0, 11.0 } do
+		for _, dx in { 11.0 } do
 			local px = sx * (DOOR_W / 2 + dx)
 			part({
 				pos = cf * CFrame.new(px, FLOOR_TOP + (DOOR_TOP - FLOOR_TOP) / 2 + 0.6, -(hz + 0.30)),
@@ -1648,7 +1630,7 @@ local function buildTree(cf: CFrame, parent: Instance, scale: number, color: Col
 		color = MapConfig.color("WoodDark"), material = Enum.Material.Wood,
 		name = "Trunk", shadow = true, parent = model,
 	})
-	for layer = 1, 3 do
+	for layer = 1, 2 do
 		local crown = ball({
 			pos = cf * CFrame.new(0, (3.4 + layer * 2.4) * scale, 0),
 			diameter = (7.5 - layer * 1.55) * scale,
