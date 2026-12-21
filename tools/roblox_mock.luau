@@ -239,6 +239,34 @@ function CFrameMT:Lerp(other, alpha)
 	return self
 end
 
+-- Точка (или вектор) в мировых координатах кадра.
+function CFrameMT:VectorToWorldSpace(v)
+	return toWorld(self, v)
+end
+
+-- Точка (или вектор) в локальных координатах кадра.
+function CFrameMT:VectorToObjectSpace(v)
+	local s1, s2, s3 = rawget(self, "_c1"), rawget(self, "_c2"), rawget(self, "_c3")
+	return vec3(vdot(v, s1), vdot(v, s2), vdot(v, s3))
+end
+
+-- Поворот вокруг произвольной оси (формула Родригеса). Правый базис,
+-- как и у Angles: столбцы кадра = образы единичных осей.
+function CFrameMT.fromAxisAngle(axis, angle)
+	local a = axis.Unit
+	local c, s = math.cos(angle), math.sin(angle)
+	local function rot(v)
+		local cr = vcross(a, v)
+		local d = vdot(a, v)
+		return vec3(
+			v.X * c + cr.X * s + a.X * d * (1 - c),
+			v.Y * c + cr.Y * s + a.Y * d * (1 - c),
+			v.Z * c + cr.Z * s + a.Z * d * (1 - c)
+		)
+	end
+	return cframe(vec3(0, 0, 0), rot(vec3(1, 0, 0)), rot(vec3(0, 1, 0)), rot(vec3(0, 0, 1)))
+end
+
 -- ════════════════════════════════════════════════════════════
 --  COLOR3 / UDim2 / ENUM
 -- ════════════════════════════════════════════════════════════
@@ -342,6 +370,18 @@ local function makeSignal()
 	return signal
 end
 
+-- Оповещение о добавлении потомка (как в Roblox: DescendantAdded).
+local function notifyDescendantAdded(parent, child)
+	local inst = parent
+	while inst do
+		local signals = rawget(inst, "_signals")
+		if signals and signals["DescendantAdded"] then
+			signals["DescendantAdded"]:Fire(child)
+		end
+		inst = rawget(inst, "_parent")
+	end
+end
+
 local InstanceMT = {}
 
 local ClassParents = {
@@ -397,7 +437,7 @@ end
 InstanceMT.__index = function(self, key)
 	if key == "ClassName" then return rawget(self, "_class") end
 	local class = rawget(self, "_class")
-	if class == "Part" or class == "SpawnLocation" then
+	if class == "Part" or class == "SpawnLocation" or class == "Camera" then
 		if key == "CFrame" then return rawget(self, "_cframe") end
 		if key == "Position" then return rawget(self, "_cframe").Position end
 	end
@@ -431,11 +471,19 @@ InstanceMT.__newindex = function(self, key, value)
 		rawset(self, "_parent", value)
 		if value and rawget(value, "_children") then
 			table.insert(rawget(value, "_children"), self)
+			-- сигнал DescendantAdded получают все предки (workspace, папки)
+			local function notify(root, node)
+				notifyDescendantAdded(root, node)
+				for _, d in ipairs(rawget(node, "_children") or {}) do
+					notify(root, d)
+				end
+			end
+			notify(value, self)
 		end
 		return
 	end
 	local class = rawget(self, "_class")
-	if class == "Part" or class == "SpawnLocation" then
+	if class == "Part" or class == "SpawnLocation" or class == "Camera" then
 		if key == "CFrame" then
 			rawset(self, "_cframe", value)
 			return
@@ -538,6 +586,14 @@ end
 
 function InstanceMT.WaitForChild(self, name) return self:FindFirstChild(name) end
 
+-- Сигнал смены свойства: клиент на него подписан (например, камера).
+function InstanceMT.GetPropertyChangedSignal(self, propName)
+	local signals = rawget(self, "_signals")
+	local key = "Prop:" .. tostring(propName)
+	signals[key] = signals[key] or makeSignal()
+	return signals[key]
+end
+
 function InstanceMT.Clone(self)
 	return newInstance(rawget(self, "_class"))
 end
@@ -545,7 +601,9 @@ end
 function InstanceMT.PivotTo(self, cf) end
 function InstanceMT.GetPivot(self)
 	local class = rawget(self, "_class")
-	if class == "Part" or class == "SpawnLocation" then return rawget(self, "_cframe") end
+	if class == "Part" or class == "SpawnLocation" or class == "Camera" then
+		return rawget(self, "_cframe")
+	end
 	return CFrame.new()
 end
 
@@ -567,6 +625,7 @@ local Instance = {
 			rawset(inst, "CanTouch", true)
 			rawset(inst, "TopSurface", Enum.SurfaceType.Smooth)
 			rawset(inst, "BottomSurface", Enum.SurfaceType.Smooth)
+			rawset(inst, "LocalTransparencyModifier", 0)
 		end
 		return inst
 	end,
@@ -577,27 +636,33 @@ local Instance = {
 -- ════════════════════════════════════════════════════════════
 local tags = {}
 local tagInstances = {}
+local tagSignals = {}
 
+-- Методы-методы: в Roblox их зовут через двоеточие (self уходит первым),
+-- поэтому AddTag(self, inst, tag), а не AddTag(inst, tag).
 local CollectionService = {
-	AddTag = function(inst, tag)
+	AddTag = function(self, inst, tag)
+		local first = tags[inst] == nil or tags[inst][tag] ~= true
 		tags[inst] = tags[inst] or {}
 		tags[inst][tag] = true
 		tagInstances[tag] = tagInstances[tag] or {}
 		table.insert(tagInstances[tag], inst)
+		if first and tagSignals[tag] then tagSignals[tag]:Fire(inst) end
 	end,
-	RemoveTag = function(inst, tag)
+	RemoveTag = function(self, inst, tag)
 		if tags[inst] then tags[inst][tag] = nil end
 	end,
-	HasTag = function(inst, tag)
+	HasTag = function(self, inst, tag)
 		return tags[inst] ~= nil and tags[inst][tag] == true
 	end,
-	GetTagged = function(tag)
+	GetTagged = function(self, tag)
 		local out = {}
 		for _, inst in ipairs(tagInstances[tag] or {}) do table.insert(out, inst) end
 		return out
 	end,
-	GetInstanceAddedSignal = function()
-		return { Connect = function() return { Disconnect = function() end } end }
+	GetInstanceAddedSignal = function(self, tag)
+		tagSignals[tag] = tagSignals[tag] or makeSignal()
+		return tagSignals[tag]
 	end,
 }
 
@@ -669,6 +734,40 @@ function DataStoreService:GetDataStore(storeName)
 	return store
 end
 
+-- RunService: клиентский Heartbeat (двигатель анимации интерьера).
+local RunService = makeService("RunService")
+RunService._signals.Heartbeat = makeSignal()
+RunService._signals.RenderStepped = makeSignal()
+
+-- Камера в workspace: клиент берёт её для отсечения дальних деталей.
+local Camera = newInstance("Camera")
+rawset(Camera, "Name", "CurrentCamera")
+rawset(Camera, "_cframe", CFrame.new(0, 10, 0))
+Camera.Parent = Workspace
+rawset(Workspace, "CurrentCamera", Camera)
+rawset(Workspace, "_signals", rawget(Workspace, "_signals"))
+rawget(Workspace, "_signals")["DescendantAdded"] = makeSignal()
+
+-- Игрок на клиенте: LocalPlayer не в списке Players, чтобы офлайн-проверки
+-- не видели лишнего владельца участка.
+local LocalPlayer = newInstance("Player")
+rawset(LocalPlayer, "Name", "LocalPlayer")
+rawset(LocalPlayer, "UserId", 0)
+rawset(Players, "LocalPlayer", LocalPlayer)
+
+-- Клавиатура есть, тач-screen нет — клиент считает устройство обычным.
+local UserInputService = makeService("UserInputService")
+rawset(UserInputService, "TouchEnabled", false)
+rawset(UserInputService, "KeyboardEnabled", true)
+
+-- Настройки пользователя: SavedQualityLevel — число (как в Roblox).
+local UserGameSettings = makeService("UserGameSettings")
+rawset(UserGameSettings, "SavedQualityLevel", 6)
+local UserSettingsService = makeService("UserSettings")
+function UserSettingsService:GetService(_name)
+	return UserGameSettings
+end
+
 local services = {
 	ReplicatedStorage = ReplicatedStorage,
 	ServerStorage = ServerStorage,
@@ -677,7 +776,8 @@ local services = {
 	Lighting = Lighting,
 	Workspace = Workspace,
 	CollectionService = CollectionService,
-	RunService = makeService("RunService"),
+	RunService = RunService,
+	UserInputService = UserInputService,
 	DataStoreService = DataStoreService,
 	Players = Players,
 	HttpService = makeService("HttpService"),
@@ -792,6 +892,7 @@ ENV.CFrame = {
 	new = CFrameMT.new,
 	Angles = CFrameMT.Angles,
 	lookAt = CFrameMT.lookAt,
+	fromAxisAngle = CFrameMT.fromAxisAngle,
 }
 ENV.UDim2 = {
 	fromScale = function(x, y) return { X = x, Y = y, _kind = "UDim2" } end,
@@ -800,6 +901,7 @@ ENV.UDim2 = {
 ENV.UDim = { new = function(x, y) return { X = x, Y = y, _kind = "UDim" } end }
 ENV.Instance = Instance
 ENV.Random = { new = makeRandom }
+ENV.UserSettings = function() return UserSettingsService end
 ENV.task = taskLib
 ENV.warn = function(...) print("[warn]", ...) end
 
@@ -887,10 +989,14 @@ function MOCK.removePlayer(userId)
 	return pl
 end
 
--- Продвинуть симуляцию: разбудить все засыпающие корутины N раз
+-- Продвинуть симуляцию: разбудить все засыпающие корутины N раз.
+-- Заодно прокручивается клиентский Heartbeat — так проверяется анимация.
+MOCK.HEARTBEAT_DT = 1 / 60
 function MOCK.step(frames)
 	frames = frames or 1
 	for _ = 1, frames do
+		local hb = rawget(RunService, "_signals").Heartbeat
+		if hb then hb:Fire(MOCK.HEARTBEAT_DT) end
 		local current = suspendedCoroutines
 		suspendedCoroutines = {}
 		for _, co in ipairs(current) do

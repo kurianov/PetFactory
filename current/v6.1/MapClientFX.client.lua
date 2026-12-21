@@ -36,6 +36,7 @@ local SETTINGS = {
 	PlotDetailedDistance  = 120,
 	PlotSummaryDistance   = 300,
 	DecorCullDistance     = 200,
+	MotionDistance        = 150,
 	UpdateInterval        = 0.2,
 	PulseSpeed            = 2.2,
 	PulseRange            = 0.14,
@@ -51,6 +52,7 @@ do
 		SETTINGS.PlotSummaryDistance  = cfg.LOD.PlotSummaryDistance
 		SETTINGS.DecorCullDistance    = cfg.LOD.DecorCullDistance
 		SETTINGS.UpdateInterval       = cfg.LOD.UpdateInterval
+		SETTINGS.MotionDistance       = cfg.LOD.MotionDistance or SETTINGS.MotionDistance
 	end
 	if ok and cfg and cfg.Slots then
 		SETTINGS.SlotPulseDistance = cfg.Slots.PulseDistance or SETTINGS.SlotPulseDistance
@@ -129,6 +131,107 @@ for _, p in pulseParts do
 	end
 end
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  2б. АНИМАЦИЯ ИНТЕРЬЕРА (двигатель по атрибутам Motion*)
+--
+--  Сервер раздаёт деталям интерьера атрибуты MotionKind / MotionAmp /
+--  MotionPeriod / MotionPhase / MotionVector / MotionAxis / MotionPivot,
+--  а двигает их клиент. Поэтому интерьер живой, а в бюджете карты не
+--  добавилось ни одной лишней детали.
+--
+--  Виды движения:
+--    travel — едет по вектору на amp и замыкается кругом, гаснет у краёв;
+--    press  — удар пресса: падение, пауза, подъём;
+--    wave   — плавное колебание вдоль вектора;
+--    sway   — поворот вокруг точки pivot на оси axis (манипулятор, лампа);
+--    spin   — непрерывное вращение вокруг оси axis через pivot;
+--    orbit  — обход точки pivot по окружности (ротор центрифуги);
+--    blink  — вспышка: горит доля amp периода;
+--    steam  — клуб пара: всплывает, растёт и гаснет.
+-- ════════════════════════════════════════════════════════════════════════════
+local motionParts = {}
+watch("Motion", motionParts, "BasePart")
+
+-- Базовая поза детали: от неё считается каждое движение, поэтому цикл
+-- не уезжает и не накапливает ошибку за минуты работы.
+local motionBase = {}
+
+local function baseOf(p: BasePart)
+	local b = motionBase[p]
+	if not b then
+		b = { cf = p.CFrame, size = p.Size }
+		motionBase[p] = b
+	end
+	return b
+end
+
+-- Кривая удара пресса: быстрое падение, короткая пауза, медленный подъём.
+local function pressCurve(f: number): number
+	local down, hold = 0.25, 0.12
+	local function smooth(u: number): number
+		return u * u * (3 - 2 * u)
+	end
+	if f < down then return smooth(f / down) end
+	if f < down + hold then return 1 end
+	return 1 - smooth((f - down - hold) / (1 - down - hold))
+end
+
+local function applyMotion(p: BasePart, t: number)
+	local kind = p:GetAttribute("MotionKind")
+	if not kind then return end
+	local base = baseOf(p)
+	local amp = p:GetAttribute("MotionAmp") or 1
+	local period = p:GetAttribute("MotionPeriod") or 4
+	local phase = p:GetAttribute("MotionPhase") or 0
+	local vec = p:GetAttribute("MotionVector") or Vector3.new(0, 0, 1)
+	local axis = p:GetAttribute("MotionAxis") or Vector3.new(0, 1, 0)
+	local pivot = p:GetAttribute("MotionPivot") or base.cf.Position
+	local f = (t / period + phase) % 1
+	local fade = 0
+
+	if kind == "travel" then
+		-- Сдвиг = amp * (f − phase): в момент сборки деталь стоит там, где
+		-- объявлена, а фаза разводит детали по траектории.
+		p.CFrame = base.cf * CFrame.new(vec * (amp * (f - phase)))
+		if f < 0.07 then
+			fade = (0.07 - f) / 0.07
+		elseif f > 0.93 then
+			fade = (f - 0.93) / 0.07
+		end
+	elseif kind == "press" then
+		p.CFrame = base.cf * CFrame.new(vec * (amp * pressCurve(f)))
+	elseif kind == "wave" then
+		p.CFrame = base.cf * CFrame.new(vec * (amp * math.sin(2 * math.pi * f)))
+	elseif kind == "sway" then
+		local ang = math.rad(amp) * math.sin(2 * math.pi * f)
+		p.CFrame = CFrame.new(pivot) * CFrame.fromAxisAngle(axis, ang)
+			* CFrame.new(-pivot) * base.cf
+	elseif kind == "spin" then
+		local ang = amp * t + phase
+		p.CFrame = CFrame.new(pivot) * CFrame.fromAxisAngle(axis, ang)
+			* CFrame.new(-pivot) * base.cf
+	elseif kind == "orbit" then
+		local ang = 2 * math.pi * f
+		p.CFrame = CFrame.new(pivot) * CFrame.fromAxisAngle(axis, ang)
+			* CFrame.new(-pivot) * base.cf
+	elseif kind == "blink" then
+		fade = f >= amp and 1 or 0
+	elseif kind == "steam" then
+		p.CFrame = base.cf * CFrame.new(vec * (amp * f))
+		p.Size = base.size * (1 + 0.8 * f)
+		fade = math.min(1, f * 6) * f
+	end
+
+	-- Канал мигания поверх основного движения: горит доля blinkDuty периода.
+	local duty = p:GetAttribute("MotionBlinkDuty")
+	if duty then
+		local bp = p:GetAttribute("MotionBlinkPeriod") or 2
+		local bph = p:GetAttribute("MotionBlinkPhase") or 0
+		if ((t / bp + bph) % 1) >= duty then fade = 1 end
+	end
+	p.LocalTransparencyModifier = fade
+end
+
 local t = 0
 RunService.Heartbeat:Connect(function(dt)
 	t += dt
@@ -156,6 +259,17 @@ RunService.Heartbeat:Connect(function(dt)
 			local ph = p:GetAttribute("PulsePhase") or 0
 			local k = 0.5 + 0.5 * math.sin((t * SETTINGS.PulseSpeed) + ph)
 			p.Transparency = math.clamp(base + (k - 0.5) * amt, 0, 1)
+		end
+	end
+	-- анимация интерьера: близкие детали цехов (дальние не считаем)
+	local camPos = if camera then camera.CFrame.Position else nil
+	for _, p in motionParts do
+		if p.Parent and p:IsA("BasePart") then
+			local near = camPos == nil
+				or (p.Position - camPos).Magnitude <= SETTINGS.MotionDistance
+			if near then
+				applyMotion(p, t)
+			end
 		end
 	end
 end)

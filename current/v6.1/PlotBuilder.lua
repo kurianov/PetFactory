@@ -926,6 +926,48 @@ local function buildPropPart(m: Model, cf: CFrame, prop): BasePart
 	})
 end
 
+--- Клиентская анимация детали интерьера.
+---
+--- Генератор (tools/igra_factories.py) описывает движение в ЛОКАЛЬНЫХ осях
+--- цеха; здесь оно переводится в мировые оси через CFrame цеха и
+--- раздаётся клиенту атрибутами. Сервер не двигает ничего сам — только
+--- рассказывает, как деталь должна двигаться, поэтому анимация не стоит
+--- серверу ни одного такта и не добавляет деталей в бюджет.
+---
+--- Направление переводится так: VectorToWorldSpace(v) — это точка мира,
+--- поэтому направление = VectorToWorldSpace(v) − VectorToWorldSpace(0).
+local function applyMotion(p: BasePart, cf: CFrame, prop)
+	local mo = prop.motion
+	if not mo then return end
+	local origin = cf:VectorToWorldSpace(Vector3.zero)
+	local function world(v)
+		return cf:VectorToWorldSpace(v) - origin
+	end
+	p:SetAttribute("MotionKind", mo.kind)
+	p:SetAttribute("MotionAmp", mo.amp or 1)
+	p:SetAttribute("MotionPeriod", mo.period or 4)
+	p:SetAttribute("MotionPhase", mo.phase or 0)
+	if mo.vec then
+		p:SetAttribute("MotionVector", world(mo.vec))
+	end
+	if mo.axis then
+		local a = world(mo.axis)
+		if a.Magnitude > 0.0001 then
+			p:SetAttribute("MotionAxis", a.Unit)
+		end
+	end
+	if mo.pivot then
+		-- pivot — точка в локальных координатах цеха (абсолютная, не смещение)
+		p:SetAttribute("MotionPivot", cf:VectorToWorldSpace(mo.pivot))
+	end
+	if mo.blinkDuty then
+		p:SetAttribute("MotionBlinkDuty", mo.blinkDuty)
+		p:SetAttribute("MotionBlinkPeriod", mo.blinkPeriod or mo.period or 2)
+		p:SetAttribute("MotionBlinkPhase", mo.blinkPhase or 0)
+	end
+	MapBuilder.tag(p, "Motion")
+end
+
 -- Крыло-хранилище: детали из L.vaultProps, точки вращения двери и стрелки.
 -- Детали с порогом reveal ждут своего часа: их раскрывает сервер по мере
 -- накопления денег (MapConfig.Vault.Thresholds).
@@ -946,6 +988,7 @@ local function buildVault(m: Model, cf: CFrame, L, config)
 	for _, prop in L.vaultProps do
 		currentGroup = prop.group
 		local created = buildPropPart(vaultModel, cf, prop)
+		applyMotion(created, cf, prop)
 		if prop.dynamic then
 			created:SetAttribute("DynamicPart", true)
 		end
@@ -1009,6 +1052,7 @@ local function buildExterior(m: Model, cf: CFrame, L, config)
 	if not L.exterior then return end
 	for _, prop in L.exterior do
 		local created = buildPropPart(m, cf, prop)
+		applyMotion(created, cf, prop)
 		if prop.text then
 			addTextFace(created, Enum.NormalId[prop.textFace] or Enum.NormalId.Front, prop.text, prop.textColor, prop.name .. "Text")
 		end
@@ -1033,6 +1077,7 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 			currentGroup = prop.group
 			currentAllowDoor = prop.allowDoor == true
 			local p = buildPropPart(m, cf, prop)
+			applyMotion(p, cf, prop)
 			if prop.dynamic then
 				-- деталь двигает сервер (рычаг замка): её AABB меняется
 				p:SetAttribute("DynamicPart", true)

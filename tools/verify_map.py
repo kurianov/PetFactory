@@ -67,6 +67,7 @@ modules = {
     "ResearchService": read(os.path.join(SRC, "ResearchService.lua")),
     "SlotService": read(os.path.join(SRC, "SlotService.lua")),
     "ServerMain": read(os.path.join(SRC, "ServerMain.server.lua")),
+    "MapClientFX": read(os.path.join(SRC, "MapClientFX.client.lua")),
 }
 
 runner = r'''
@@ -550,6 +551,114 @@ check("после выхода участок вернулся к базовым
 check("промпт покупки погашен", promptOf(buyerMoney, 4).Enabled == false)
 
 line()
+print("10. Анимация интерьера (MapClientFX.client.lua)")
+
+-- Клиентский скрипт — LocalScript: он один раз подписывается на Heartbeat
+-- и дальше двигает детали цехов по атрибутам Motion*.
+local clientOk, clientErr = pcall(function()
+	MOCK.loadWithEnv(CLIENTFX, "@MapClientFX.client.lua")()
+end)
+check("клиентский скрипт загрузился", clientOk, clientErr)
+
+local animPlot = plots[1]
+local moneyLab = labOf(animPlot, "Money")
+local researchLab = labOf(animPlot, "Research")
+local upgradeLab = labOf(animPlot, "Upgrade")
+
+local function partIn(lab, name)
+	return lab and lab:FindFirstChild(name)
+end
+
+-- 10.1. Сервер раздал деталям атрибуты движения.
+local pressHead = partIn(moneyLab, "PressHead")
+local cashPack = partIn(moneyLab, "CashPack_1")
+local coreRing = partIn(moneyLab, "CoreRingA_01")
+local pressLamp = partIn(moneyLab, "PressLamp")
+check("у головы пресса задан вид движения", pressHead ~= nil and pressHead:GetAttribute("MotionKind") == "press")
+check("у пачки денег задан вектор движения", cashPack ~= nil and cashPack:GetAttribute("MotionVector") ~= nil)
+check("у кольца ядра задана точка вращения", coreRing ~= nil and coreRing:GetAttribute("MotionPivot") ~= nil)
+check("у лампы пресса задан период мигания", pressLamp ~= nil and pressLamp:GetAttribute("MotionPeriod") ~= nil)
+
+local motionParts = 0
+for _, d in ipairs(animPlot:GetDescendants()) do
+	if d:IsA("BasePart") and d:GetAttribute("MotionKind") ~= nil then
+		motionParts += 1
+	end
+end
+check("анимированных деталей в цехах много", motionParts > 80, motionParts)
+
+-- 10.2. Камера в цехе «БАНК»: пресс, лента, гироскоп, лампы.
+local cam = workspace.CurrentCamera
+local function lookInto(lab)
+	local frame = lab:FindFirstChild("InteriorReferenceFrame").Value
+	cam.CFrame = frame * CFrame.new(0, 7, -13)
+end
+
+lookInto(moneyLab)
+local headY0 = pressHead.Position.Y
+local packPos0 = cashPack.Position
+local ringPos0 = coreRing.Position
+local pendant = partIn(moneyLab, "MoneyPendant_1_Shade")
+local pendantPos0 = pendant and pendant.Position
+MOCK.step(60) -- 1 секунда
+check("голова пресса бьёт вниз", pressHead.Position.Y < headY0 - 2.5,
+	string.format("%.2f -> %.2f", headY0, pressHead.Position.Y))
+check("пачка денег едет по ленте", (cashPack.Position - packPos0).Magnitude > 1.5,
+	string.format("%.2f", (cashPack.Position - packPos0).Magnitude))
+check("кольцо ядра вращается", (coreRing.Position - ringPos0).Magnitude > 0.4,
+	string.format("%.2f", (coreRing.Position - ringPos0).Magnitude))
+check("подвесная лампа качается", pendant ~= nil and (pendant.Position - pendantPos0).Magnitude > 0.05,
+	pendant and string.format("%.3f", (pendant.Position - pendantPos0).Magnitude))
+check("лампа пресса мигает по такту удара", pressLamp.LocalTransparencyModifier > 0.5,
+	string.format("%.2f", pressLamp.LocalTransparencyModifier))
+
+-- 10.3. Цех «ЛАБОРАТОРИЯ»: центрифуга, манипулятор, пар.
+lookInto(researchLab)
+local tube = partIn(researchLab, "ResearchCentrifugeTube_1")
+local gripper = partIn(researchLab, "ResearchArmGripper")
+local rSteam = partIn(researchLab, "ResearchSteamCentrifuge")
+local tubePos0 = tube.Position
+local gripPos0 = gripper.Position
+local steamPos0 = rSteam.Position
+local steamSize0 = rSteam.Size.X
+MOCK.step(60)
+check("пробирки центрифуги обходят барабан", (tube.Position - tubePos0).Magnitude > 0.5,
+	string.format("%.2f", (tube.Position - tubePos0).Magnitude))
+check("манипулятор качается", (gripper.Position - gripPos0).Magnitude > 0.2,
+	string.format("%.2f", (gripper.Position - gripPos0).Magnitude))
+check("пар поднимается", rSteam.Position.Y > steamPos0.Y + 0.3,
+	string.format("%.2f -> %.2f", steamPos0.Y, rSteam.Position.Y))
+check("пар растёт", rSteam.Size.X > steamSize0 + 0.05,
+	string.format("%.2f -> %.2f", steamSize0, rSteam.Size.X))
+
+-- 10.4. Цех «БАШНЯ ДНК»: спираль, ядро колбы, пар над котлом.
+lookInto(upgradeLab)
+local helix = partIn(upgradeLab, "UpgradeHelixA_1")
+local flaskOrb = partIn(upgradeLab, "UpgradeFlaskOrb")
+local uSteam = partIn(upgradeLab, "UpgradeSteamBoiler")
+local helixPos0 = helix.Position
+local orbPos0 = flaskOrb.Position
+local uSteamPos0 = uSteam.Position
+MOCK.step(60)
+check("спираль ДНК качается", (helix.Position - helixPos0).Magnitude > 0.05,
+	string.format("%.3f", (helix.Position - helixPos0).Magnitude))
+check("ядро колбы пульсирует", (flaskOrb.Position - orbPos0).Magnitude > 0.05,
+	string.format("%.3f", (flaskOrb.Position - orbPos0).Magnitude))
+check("пар над котлом поднимается", uSteam.Position.Y > uSteamPos0.Y + 0.3,
+	string.format("%.2f -> %.2f", uSteamPos0.Y, uSteam.Position.Y))
+
+-- 10.5. Лента замыкается кругом: у края пути груз гаснет, «перемотки» не видно.
+lookInto(moneyLab)
+MOCK.step(360) -- 6 секунд: с 3-й до 9-й — ровно круг ленты
+local faded = 0
+for _, d in ipairs(moneyLab:GetChildren()) do
+	if d:IsA("BasePart") and d:GetAttribute("MotionKind") == "travel" then
+		if d.LocalTransparencyModifier > 0.5 then faded += 1 end
+	end
+end
+check("груз гаснет у края ленты", faded > 0, faded)
+
+line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))
 if failures > 0 then error("проверки не пройдены: " .. failures) end
 '''
@@ -562,6 +671,7 @@ for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService
     p.append("\t%s = %s,\n" % (k, luau_str(modules[k])))
 p.append("})\n\n")
 p.append("MOCK.ENV.SERVERMAIN = %s\n\n" % luau_str(modules["ServerMain"]))
+p.append("MOCK.ENV.CLIENTFX = %s\n\n" % luau_str(modules["MapClientFX"]))
 p.append("local chunk = MOCK.loadWithEnv(RUNNER, \"@runner.luau\")\n")
 p.append("chunk()\n")
 

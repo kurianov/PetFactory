@@ -62,6 +62,7 @@ TOOL_FILES = [
     "inventory.py",
     "dump_scene.py",
     "render_scene.py",
+    "motion_qa.py",
 ]
 
 

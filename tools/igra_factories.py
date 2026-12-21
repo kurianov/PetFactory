@@ -115,6 +115,7 @@ class Prop:
     axis:  "X" | "Y" | "Z" — ориентация цилиндра
     to:    конец балки (kind = "beam")
     group: группа аудита: детали внутри одной группы могут пересекаться
+    motion: клиентская анимация детали (см. MOTION ниже); None — статика
     """
 
     def __init__(
@@ -143,6 +144,10 @@ class Prop:
         dynamic=False,
         reveal=None,
         fill=None,
+        motion=None,
+        blinkDuty=None,
+        blinkPeriod=None,
+        blinkPhase=None,
     ):
         self.name = name
         self.group = group
@@ -171,6 +176,17 @@ class Prop:
         # Ось задаётся в локальных координатах цеха: "Y" — столбик жидкости
         # в колбе (цилиндр вдоль Y), "X" — полоса прогресса на стене.
         self.fill = fill
+        # motion: клиентская анимация. Всё задаётся в локальных координатах
+        # цеха; в MapConfig попадает уже в мировых осях (PlotBuilder переводит).
+        self.motion = dict(motion) if motion else None
+        # Канал мигания поверх основного движения (необязательный).
+        if self.motion is not None:
+            if blinkDuty is not None:
+                self.motion["blinkDuty"] = float(blinkDuty)
+            if blinkPeriod is not None:
+                self.motion["blinkPeriod"] = float(blinkPeriod)
+            if blinkPhase is not None:
+                self.motion["blinkPhase"] = float(blinkPhase)
 
     # ── геометрия ──────────────────────────────────────────────────────────
     def frame(self):
@@ -207,6 +223,62 @@ class Prop:
             "y0": c.y - ey, "y1": c.y + ey,
             "z0": c.z - ez, "z1": c.z + ez,
         }
+
+
+# ════════════════════════════════════════════════════════════════════════════
+#  АНИМАЦИЯ ИНТЕРЬЕРА (декларативная)
+#
+#  Каждая анимированная деталь получает атрибут MotionKind и набор чисел.
+#  Двигателем остаётся клиент (MapClientFX.client.lua): сервер только
+#  раздаёт атрибуты, поэтому анимация не стоит серверу ни одного такта
+#  и не плодит деталей — бюджет BasePart не растёт.
+#
+#  Все векторы задаются в ЛОКАЛЬНЫХ осях цеха (те же, что у координат
+#  деталей). PlotBuilder переводит их в мировые оси через CFrame цеха.
+#
+#  kind:
+#    travel — деталь едет по вектору vec на расстояние amp и замыкается
+#             кругом. Сдвиг = amp * (frac(t/period + phase) - phase), поэтому
+#             в момент сборки деталь стоит ровно там, где объявлена, а фаза
+#             phase разводит детали по траектории. У краёв пути деталь гаснет
+#             (LocalTransparencyModifier), чтобы «перемотка» не была видна.
+#    press  — удар пресса: быстрое падение на amp, короткая пауза, медленный
+#             подъём. Вектор vec направлен вниз.
+#    wave   — плавное колебание вдоль vec: amp * sin(2π(t/period + phase)).
+#    sway   — поворот детали вокруг точки pivot на оси axis на угол amp
+#             (градусы). Детали с общей точкой pivot и общей осью двигаются
+#             как одно жёсткое звено (манипулятор, подвесная лампа).
+#    spin   — непрерывное вращение вокруг оси axis через точку pivot (если
+#             pivot не задан — через центр детали). amp — скорость в
+#             радианах за секунду, phase — начальный угол.
+#    orbit  — деталь обходит точку pivot по окружности (радиус — расстояние
+#             от pivot до детали) в плоскости, перпендикулярной оси axis.
+#
+#  Точка pivot задаётся АБСОЛЮТНО в локальных координатах цеха (как pos
+#  у деталей), а не смещением от детали.
+#    blink  — деталь гаснет и вспыхивает: включена доля amp периода.
+#    steam  — клуб пара: деталь всплывает на amp вдоль vec, растёт и гаснет.
+#
+#  Дополнительно у ЛЮБОГО движения можно задать канал мигания:
+#    blinkDuty   — доля периода, когда деталь горит (0…1);
+#    blinkPeriod — период мигания в секундах;
+#    blinkPhase  — фаза мигания (0…1).
+#  Каналы не конфликтуют: движение меняет позу, мигание — прозрачность.
+# ════════════════════════════════════════════════════════════════════════════
+
+
+def motion(kind, vec=None, amp=1.0, period=4.0, phase=0.0, pivot=None, axis=None, **extra):
+    """Спецификация клиентской анимации детали (локальные оси цеха)."""
+    mo = {"kind": kind, "amp": float(amp), "period": float(period), "phase": float(phase)}
+    if vec is not None:
+        mo["vec"] = V(*vec)
+    if pivot is not None:
+        mo["pivot"] = V(*pivot)
+    if axis is not None:
+        mo["axis"] = V(*axis)
+    for key, value in extra.items():
+        mo[key] = float(value)
+    return mo
 
 
 def overlap(a, b):
@@ -403,13 +475,14 @@ def ring_points(center, radius, count, tilt_deg=0.0, phase=0.0, axis="Z"):
 
 
 def add_ring(props, name, group, center, radius, count, color, material="Neon",
-             thickness=0.16, tilt=0.0, phase=0.0, plane="Z", collide=False, shadow=False):
+             thickness=0.16, tilt=0.0, phase=0.0, plane="Z", collide=False, shadow=False,
+             motion=None):
     pts = ring_points(center, radius, count, tilt, phase, plane)
     for i in range(count):
         a, b = pts[i], pts[(i + 1) % count]
         props.append(Prop("%s_%02d" % (name, i + 1), group, kind="beam", pos=a.tup(), to=b.tup(),
                           size=(thickness, thickness, 0), color=color, material=material,
-                          collide=collide, shadow=shadow))
+                          collide=collide, shadow=shadow, motion=motion))
 
 
 def add_ring_of_balls(props, name, group, center, radius, count, diameter, color,
@@ -472,12 +545,17 @@ def money_props():
     p.append(Prop("CoreGlass", "core", kind="ball", pos=(0, 9.8, 7.0),
                   size=(4.8, 4.8, 4.8), color=PAL["glass"], material="Glass", transparency=0.55))
     p.append(Prop("CoreOrb", "core", kind="ball", pos=(0, 9.8, 7.0),
-                  size=(1.9, 1.9, 1.9), color=gold, material="Neon", pulse=0.12))
+                  size=(1.9, 1.9, 1.9), color=gold, material="Neon", pulse=0.12,
+                  motion=motion("wave", vec=(0, 1, 0), amp=0.35, period=3.0, phase=0.1)))
     p.append(Prop("CorePupil", "core", kind="ball", pos=(0, 9.8, 6.6),
                   size=(0.8, 0.8, 0.8), color="#10141F", material="SmoothPlastic"))
-    add_ring(p, "CoreRingA", "core", V(0, 9.8, 7.0), 3.1, 4, gold, thickness=0.14, tilt=24, plane="Z")
+    # Гироскоп денежного ядра: два кольца вращаются вокруг общей оси
+    # в противоположные стороны — ядро перестаёт быть статичной сферой.
+    add_ring(p, "CoreRingA", "core", V(0, 9.8, 7.0), 3.1, 4, gold, thickness=0.14, tilt=24, plane="Z",
+             motion=motion("spin", axis=(0, 1, 0), pivot=(0, 9.8, 7.0), amp=0.42))
     add_ring(p, "CoreRingB", "core", V(0, 9.8, 7.0), 3.4, 4, gold_deep, thickness=0.12, tilt=-26,
-             phase=math.pi / 8, plane="Z")
+             phase=math.pi / 8, plane="Z",
+             motion=motion("spin", axis=(0, 1, 0), pivot=(0, 9.8, 7.0), amp=-0.31))
     p.append(Prop("CoreBeam", "core", kind="cyl", axis="Y", pos=(0, 4.375, 7.0),
                   size=(1.7, 1.7, 6.05), color=gold, material="Neon", transparency=0.82,
                   allow_door=True))
@@ -497,25 +575,44 @@ def money_props():
     for i in range(5):
         z = -9.0 + i * 3.0
         p.append(Prop("ConveyorRoller_%02d" % (i + 1), "line", kind="cyl", axis="X",
-                      pos=(-18.6, 2.95, z), size=(0.5, 0.5, 3.0), color=PAL["steel"], material="Metal"))
+                      pos=(-18.6, 2.95, z), size=(0.5, 0.5, 3.0), color=PAL["steel"], material="Metal",
+                      motion=motion("spin", axis=(1, 0, 0), amp=3.6)))
+    # Лента конвейера: пачки и слитки едут от пресса к счётной машине.
+    # Базы стоят на ленте через равные шаги, фаза разводит их по траектории,
+    # поэтому груз идёт ровным потоком, а в момент сборки детали стоят
+    # именно там, где объявлены (и не наезжают друг на друга).
     for i in range(3):
-        z = -8.0 + i * 5.0
+        z = 11.5 - i * 8.0
         p.append(Prop("CashPack_%d" % (i + 1), "line", pos=(-18.6, 3.51, z), size=(1.3, 0.62, 0.9),
-                      color=gold, material="Metal", shadow=True))
+                      color=gold, material="Metal", shadow=True,
+                      motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=9.0,
+                                    phase=(11.5 - z) / 23.0)))
+    for i in range(3):
+        z = 7.5 - i * 8.0
+        p.append(Prop("BullionIngot_%d" % (i + 1), "line", pos=(-18.6, 3.38, z), size=(1.5, 0.36, 0.95),
+                      color=gold, material="Metal", shadow=True,
+                      motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=9.0,
+                                    phase=(11.5 - z) / 23.0)))
 
     # чеканный пресс
     for sx in (-1.25, 1.25):
         p.append(Prop("PressColumn_%s" % ("L" if sx < 0 else "R"), "press",
                       pos=(-18.6 + sx, 4.6, 13.2), size=(0.7, 6.6, 0.7),
                       color=d3, material="Metal", collide=True, shadow=True))
+    # Голова пресса бьёт по штампу: падение занимает четверть цикла,
+    # в момент удара (f = 0.25) штамп вздрагивает, а красная лампа горит
+    # ровно пока голова идёт вниз.
     p.append(Prop("PressHead", "press", pos=(-18.6, 8.2, 13.2), size=(3.4, 0.9, 2.0),
-                  color=d3, material="Metal", shadow=True))
+                  color=d3, material="Metal", shadow=True,
+                  motion=motion("press", vec=(0, -1, 0), amp=3.4, period=3.4)))
     p.append(Prop("PressDie", "press", pos=(-18.6, 3.4, 13.2), size=(2.6, 1.6, 1.6),
-                  color=gold_deep, material="Metal", shadow=True))
+                  color=gold_deep, material="Metal", shadow=True,
+                  motion=motion("wave", vec=(0, 1, 0), amp=0.09, period=3.4, phase=0.0)))
     p.append(Prop("PressAnvil", "press", pos=(-18.6, 2.4, 13.2), size=(3.0, 0.5, 1.8),
                   color=PAL["steelDark"], material="Metal", shadow=True))
     p.append(Prop("PressLamp", "press", kind="ball", pos=(-18.6, 9.1, 13.2),
-                  size=(0.7, 0.7, 0.7), color=PAL["red"], material="Neon", pulse=0.35))
+                  size=(0.7, 0.7, 0.7), color=PAL["red"], material="Neon", pulse=0.35,
+                  motion=motion("blink", amp=0.25, period=3.4)))
     p.append(Prop("PressPlate", "press", pos=(-18.6, 9.9, 13.05), size=(2.4, 0.8, 0.16),
                   color="#10141F", material="SmoothPlastic", shadow=True,
                   text="ЧЕКАНКА", text_color=gold, text_face="Front"))
@@ -559,7 +656,9 @@ def money_props():
     p.append(Prop("GaugeFace", "gauge", kind="cyl", axis="X", pos=(21.15, 8.0, 11.0),
                   size=(3.9, 3.9, 0.14), color="#0E1420", material="SmoothPlastic", shadow=True))
     p.append(Prop("GaugeNeedle", "gauge", kind="beam", pos=(21.0, 8.0, 11.0),
-                  to=(21.0, 9.6, 10.2), size=(0.16, 0.16, 0), color=PAL["red"], material="Neon"))
+                  to=(21.0, 9.6, 10.2), size=(0.16, 0.16, 0), color=PAL["red"], material="Neon",
+                  motion=motion("sway", axis=(1, 0, 0), pivot=(21.0, 8.0, 11.0),
+                                amp=32.0, period=7.0, phase=0.12)))
     p.append(Prop("GaugeHub", "gauge", kind="cyl", axis="X", pos=(20.95, 8.0, 11.0),
                   size=(0.6, 0.6, 0.2), color=gold, material="Metal"))
     for i in range(2):
@@ -580,7 +679,8 @@ def money_props():
     p.append(Prop("BoostMast", "boost", kind="cyl", axis="Y", pos=(19.6, 4.4, -8.0),
                   size=(0.3, 0.3, 2.2), color=PAL["steelDark"], material="Metal", shadow=True))
     p.append(Prop("BoostBeacon", "boost", kind="ball", pos=(19.6, 5.7, -8.0),
-                  size=(0.6, 0.6, 0.6), color=gold, material="Neon", pulse=0.25))
+                  size=(0.6, 0.6, 0.6), color=gold, material="Neon", pulse=0.25,
+                  motion=motion("blink", amp=0.35, period=1.8, phase=0.0)))
     for i in range(2):
         p.append(Prop("BoostButton_%d" % (i + 1), "boost", kind="ball",
                       pos=(18.35, 2.1, -8.6 + i * 0.6), size=(0.3, 0.3, 0.3),
@@ -593,7 +693,8 @@ def money_props():
     p.append(Prop("GuardPost", "guard", kind="cyl", axis="Y", pos=(20.9, 4.05, 5.4),
                   size=(0.5, 0.5, 3.4), color=PAL["steelDark"], material="Metal", shadow=True))
     p.append(Prop("GuardLamp", "guard", kind="ball", pos=(20.9, 6.3, 5.4),
-                  size=(0.7, 0.7, 0.7), color=PAL["green"], material="Neon", pulse=0.2))
+                  size=(0.7, 0.7, 0.7), color=PAL["green"], material="Neon", pulse=0.2,
+                  motion=motion("blink", amp=0.45, period=2.6, phase=0.0)))
     p.append(Prop("GuardLever", "guard", kind="block",
                   pos=(VAULT["leverX"], VAULT["leverY"], VAULT["leverZ"] - 0.7),
                   size=(0.35, 0.35, 1.4), color=gold, material="Metal", shadow=True,
@@ -875,14 +976,18 @@ def research_props():
                       pos=(math.cos(a) * 3.6, 5.35, FZ + math.sin(a) * 3.3),
                       size=(0.34, 0.34, 7.9), color=PAL["steelDark"], material="Metal", shadow=True))
     # Сканирующая арка вокруг колбы: без неё сосуд выглядит пустым баканом.
+    # Арки качаются вокруг своих оснований, фазы зеркальны — левая и правая
+    # идут навстречу друг другу, как настоящие сканирующие штанги.
     for sx in (-1, 1):
+        arc_motion = motion("sway", axis=(0, 0, 1), pivot=(sx * 4.6, 1.32, FZ),
+                            amp=2.6, period=6.2, phase=0.0 if sx < 0 else 0.5)
         p.append(Prop("ResearchFlaskArc_%s" % ("L" if sx < 0 else "R"), "flask", kind="cyl",
                       axis="Y", pos=(sx * 4.6, 5.42, FZ),
                       size=(0.44, 0.44, 8.2), color=PAL["steelDark"], material="Metal",
-                      shadow=True))
+                      shadow=True, motion=arc_motion))
         p.append(Prop("ResearchFlaskArcGlow_%s" % ("L" if sx < 0 else "R"), "flask", kind="cyl",
                       axis="Y", pos=(sx * 4.6, 5.42, FZ - 0.24),
-                      size=(0.2, 0.2, 7.4), color=cyan, material="Neon"))
+                      size=(0.2, 0.2, 7.4), color=cyan, material="Neon", motion=arc_motion))
 
     # ── экран исследования и вывеска ──────────────────────────────────────
     p.append(Prop("ResearchScreen", "screen", pos=(-13.5, 10.2, 15.85), size=(10.0, 4.8, 0.2),
@@ -999,7 +1104,8 @@ def upgrade_props():
     p.append(Prop("UpgradeFlaskDome", "flask", kind="ball", pos=(0, 7.95, RZ),
                   size=(7.4, 7.4, 7.4), color=PAL["glass"], material="Glass", transparency=0.42))
     p.append(Prop("UpgradeFlaskOrb", "flask", kind="ball", pos=(0, 11.25, RZ),
-                  size=(1.9, 1.9, 1.9), color=violet, material="Neon"))
+                  size=(1.9, 1.9, 1.9), color=violet, material="Neon",
+                  motion=motion("wave", vec=(0, 1, 0), amp=0.45, period=3.4, phase=0.2)))
     # Ободок на стыке корпуса и купола — кольцо из сегментов по окружности:
     # сплошной диск внутри стекла читался бы как уровень жидкости.
     p += band_ring("UpgradeFlaskBand", "flask", 0.0, 7.80, RZ, 3.82, 5, 22.5,
@@ -1054,7 +1160,8 @@ def upgrade_props():
     for i in range(1):
         p.append(Prop("ConsoleButton_%d" % (i + 1), "console", kind="ball",
                       pos=(16.9, 3.9, -3.4 + i * 1.4), size=(0.34, 0.34, 0.34),
-                      color=violet if i % 2 == 0 else PAL["green"], material="Neon"))
+                      color=violet if i % 2 == 0 else PAL["green"], material="Neon",
+                      motion=motion("blink", amp=0.3, period=1.4, phase=0.0)))
 
     # ── неоновая разметка пола ─────────────────────────────────────────────
     for sx in (-1, 1):
@@ -1100,21 +1207,26 @@ def upgrade_props():
 # ════════════════════════════════════════════════════════════════════════════
 
 
-def add_pendant(props, prefix, group, x, z, ceil_y, accent, shade, drop=3.8):
-    """Подвесной светильник: штанга от потолочной планки, плафон, неон."""
+def add_pendant(props, prefix, group, x, z, ceil_y, accent, shade, drop=3.8, motion=None):
+    """Подвесной светильник: штанга от потолочной планки, плафон, неон.
+
+    motion — необязательная анимация светильника. Если она задана, все три
+    детали получают её с общей точкой опоры (потолок): лампа качается как
+    одно целое, штанга не отрывается от потолочной планки.
+    """
     shade_y = ceil_y - drop
     rod_top = ceil_y
     rod_bottom = shade_y + 0.4
     props.append(Prop(prefix + "_Rod", group, kind="cyl", axis="Y",
                       pos=(x, (rod_top + rod_bottom) / 2, z),
                       size=(0.18, 0.18, rod_top - rod_bottom),
-                      color=PAL["steelDark"], material="Metal", shadow=True))
+                      color=PAL["steelDark"], material="Metal", shadow=True, motion=motion))
     props.append(Prop(prefix + "_Shade", group, kind="cyl", axis="Y",
                       pos=(x, shade_y, z), size=(3.0, 3.0, 0.8),
-                      color=shade, material="Metal", shadow=True))
+                      color=shade, material="Metal", shadow=True, motion=motion))
     props.append(Prop(prefix + "_Glow", group, kind="cyl", axis="Y",
                       pos=(x, shade_y - 0.52, z), size=(2.3, 2.3, 0.14),
-                      color=accent, material="Neon"))
+                      color=accent, material="Neon", motion=motion))
 
 
 def add_pot_plant(props, prefix, group, x, z, leaf, base_y=None):
@@ -1179,9 +1291,13 @@ def money_dressing():
     STRIP = 16.18         # низ световых полос (z = −7, 0, 7)
 
     # ── подвесные светильники: штанга от потолочной планки ────────────────
+    #    Лампы качаются на общей точке опоры (потолок), а фазы зеркальны:
+    #    светильники по разные стороны оси качаются навстречу друг другу.
     for i, (x, z) in enumerate(((-10.5, -10.5), (10.5, -10.5), (-10.5, 3.5),
                                 (10.5, 3.5))):
-        add_pendant(p, "MoneyPendant_%d" % (i + 1), "pendant", x, z, CEIL, gold, d3)
+        add_pendant(p, "MoneyPendant_%d" % (i + 1), "pendant", x, z, CEIL, gold, d3,
+                    motion=motion("sway", axis=(0, 0, 1), pivot=(x, CEIL, z),
+                                  amp=3.2, period=4.6, phase=0.0 if x < 0 else 0.5))
 
     # ── кассовая стойка у восточной стены ─────────────────────────────────
     g = "teller"
@@ -1227,7 +1343,10 @@ def money_dressing():
                   size=(0.7, 0.7, 0.3), color=gold, material="Neon"))
 
     # ── пальмы в кадках ───────────────────────────────────────────────────
-    add_pot_plant(p, "MoneyPalm_A", "plant", 17.5, 8.0, "#3E7A3A")
+    #    Пальмы стоят зеркально по обе стороны оси зала: восточная — у кассовой
+    #    стойки, западная — напротив неё, симметрично оси прохода.
+    add_pot_plant(p, "MoneyPalm_A", "plant", 15.0, 8.0, "#3E7A3A")
+    add_pot_plant(p, "MoneyPalm_B", "plant", -15.0, 8.0, "#3E7A3A")
 
     # ── стена слитков на задней стене ─────────────────────────────────────
     g = "bullion"
@@ -1235,11 +1354,13 @@ def money_dressing():
                   color="#10141F", material="SmoothPlastic", shadow=True))
     p.append(Prop("MoneyBullionShelf_1", g, pos=(6.0, 5.0, 15.6), size=(6.0, 0.18, 1.0),
                   color=gold_deep, material="Metal", shadow=True))
-    for row, (yy, x0) in enumerate(((5.45, 4.4),)):
-        for i, dx in enumerate((0.0, 1.6)):
+    for row, (yy, x0) in enumerate(((5.45, 4.5),)):
+        for i, dx in enumerate((0.0, 2.5)):
             p.append(Prop("MoneyBullionBar_%d_%d" % (row + 1, i + 1), g,
                           pos=(x0 + dx, yy, 15.6), size=(1.3, 0.55, 0.8),
-                          color=gold, material="Metal", shadow=True))
+                          color=gold, material="Metal", shadow=True,
+                          motion=motion("travel", vec=(1, 0, 0), amp=2.0, period=6.0,
+                                        phase=0.25 * i)))
 
     # ── табло курса валют ─────────────────────────────────────────────────
     g = "fx"
@@ -1251,14 +1372,18 @@ def money_dressing():
                   color=gold_deep, material="Metal", shadow=True))
 
     # ── подвесная вывеска «БАНК» над проходом ─────────────────────────────
+    #    Вывеска и её штанги качаются как одно целое вокруг точки подвеса
+    #    на потолочной планке.
     g = "sign"
+    sign_motion = motion("sway", axis=(0, 0, 1), pivot=(0, STRIP, 0),
+                         amp=2.6, period=5.4, phase=0.0)
     p.append(Prop("MoneyHangingSign", g, pos=(0, 11.6, 0), size=(7.0, 1.4, 0.3),
                   color="#10141F", material="SmoothPlastic", shadow=True,
-                  text="БАНК", text_color=gold, text_face="Front"))
+                  text="БАНК", text_color=gold, text_face="Front", motion=sign_motion))
     for i, sx in enumerate((-2.6, 2.6)):
         p.append(Prop("MoneyHangingRod_%d" % (i + 1), g, kind="cyl", axis="Y",
                       pos=(sx, (12.3 + STRIP) / 2, 0), size=(0.16, 0.16, STRIP - 12.3),
-                      color=PAL["steelDark"], material="Metal", shadow=True))
+                      color=PAL["steelDark"], material="Metal", shadow=True, motion=sign_motion))
 
     # ── сейф у северной стены ─────────────────────────────────────────────
     g = "safe"
@@ -1303,7 +1428,9 @@ def research_dressing():
     # ── подвесные светильники над проходом ───────────────────────────────
     for i, (x, z) in enumerate(((-10.5, -10.5), (10.5, -10.5), (-10.5, 3.5),
                                 (10.5, 3.5))):
-        add_pendant(p, "ResearchPendant_%d" % (i + 1), "pendant", x, z, CEIL, cyan, d3)
+        add_pendant(p, "ResearchPendant_%d" % (i + 1), "pendant", x, z, CEIL, cyan, d3,
+                    motion=motion("sway", axis=(0, 0, 1), pivot=(x, CEIL, z),
+                                  amp=3.0, period=4.4, phase=0.0 if x < 0 else 0.5))
 
     # ── стеллаж с реактивами вдоль западной стены ─────────────────────────
     g = "shelf"
@@ -1330,7 +1457,8 @@ def research_dressing():
     p.append(Prop("ResearchHoodSash", g, pos=(-19.9, F + 2.9, -10.0), size=(0.14, 1.6, 3.4),
                   color=PAL["glass"], material="Glass", transparency=0.35))
     p.append(Prop("ResearchHoodLamp", g, pos=(-19.88, F + 3.9, -10.0), size=(0.1, 0.12, 3.2),
-                  color=cyan, material="Neon"))
+                  color=cyan, material="Neon",
+                  motion=motion("blink", amp=0.4, period=2.2, phase=0.0)))
     p.append(Prop("ResearchHoodDuct", g, kind="cyl", axis="Y", pos=(-20.4, 10.41, -10.0),
                   size=(1.2, 1.2, 9.82), color=PAL["shell1"], material="Metal", shadow=True))
     for i, dz in enumerate((-0.9,)):
@@ -1357,22 +1485,31 @@ def research_dressing():
         a = math.radians(45 + i * 120)
         p.append(Prop("ResearchCentrifugeTube_%d" % (i + 1), g, kind="cyl", axis="Y",
                       pos=(17.6 + math.cos(a) * 0.85, F + 2.62, -10.0 + math.sin(a) * 0.85),
-                      size=(0.34, 0.34, 0.6), color=cyan, material="Neon"))
+                      size=(0.34, 0.34, 0.6), color=cyan, material="Neon",
+                      motion=motion("orbit", axis=(0, 1, 0), pivot=(17.6, F + 2.62, -10.0),
+                                    period=2.6, phase=i / 3.0)))
 
     # ── робот-манипулятор ─────────────────────────────────────────────────
+    #    Стрела и захват качаются вокруг основания манипулятора: детали
+    #    делят общую точку опоры, поэтому рука двигается как одно звено.
     g = "arm"
     p.append(Prop("ResearchArmBase", g, kind="cyl", axis="Y", pos=(16.5, F + 0.6, 6.0),
                   size=(2.2, 2.2, 1.2), color=d2, material="Metal", collide=True, shadow=True))
     p.append(Prop("ResearchArmColumn", g, kind="cyl", axis="Y", pos=(16.5, F + 1.8, 6.0),
                   size=(0.8, 0.8, 1.4), color=PAL["steel"], material="Metal", shadow=True))
+    arm_motion = motion("sway", axis=(0, 0, 1), pivot=(16.5, F + 0.6, 6.0),
+                        amp=11.0, period=4.6, phase=0.0)
     p.append(Prop("ResearchArmUpper", g, kind="beam", pos=(16.5, 3.9, 6.0), to=(18.0, 5.8, 5.0),
-                  size=(0.55, 0.55, 0), color=PAL["steel"], material="Metal", shadow=True))
+                  size=(0.55, 0.55, 0), color=PAL["steel"], material="Metal", shadow=True,
+                  motion=arm_motion))
     p.append(Prop("ResearchArmFore", g, kind="beam", pos=(18.0, 5.8, 5.0), to=(16.6, 6.9, 3.9),
-                  size=(0.45, 0.45, 0), color=PAL["steel"], material="Metal", shadow=True))
+                  size=(0.45, 0.45, 0), color=PAL["steel"], material="Metal", shadow=True,
+                  motion=arm_motion))
     p.append(Prop("ResearchArmGripper", g, pos=(16.4, 7.0, 3.7), size=(0.7, 0.7, 0.7),
-                  color=PAL["shell3"], material="Metal", shadow=True))
+                  color=PAL["shell3"], material="Metal", shadow=True, motion=arm_motion))
     p.append(Prop("ResearchArmGlow", g, kind="ball", pos=(16.4, 7.0, 3.7),
-                  size=(0.4, 0.4, 0.4), color=cyan, material="Neon", pulse=0.2))
+                  size=(0.4, 0.4, 0.4), color=cyan, material="Neon", pulse=0.2,
+                  motion=arm_motion))
 
     # ── лабораторный стол у восточной стены ───────────────────────────────
     g = "table"
@@ -1405,7 +1542,8 @@ def research_dressing():
     for i, x in enumerate((16.5,)):
         p.append(Prop("ResearchIncubatorEgg_%d" % (i + 1), g, kind="ball",
                       pos=(x, F + 1.6, 15.0), size=(1.0, 1.0, 1.0),
-                      color=cyan, material="Neon", pulse=0.15))
+                      color=cyan, material="Neon", pulse=0.15,
+                      motion=motion("blink", amp=0.3, period=1.6, phase=0.0)))
 
     # ── табуреты у лабораторного стола ────────────────────────────────────
     for i, z in enumerate((-4.0,)):
@@ -1417,7 +1555,9 @@ def research_dressing():
                       color=PAL["steelDark"], material="Metal", shadow=True))
 
     # ── витрины с образцами у входа ──────────────────────────────────────
-    for i, x in enumerate((-6.0,)):
+    # ── витрины с образцами у входа ──────────────────────────────────────
+    #    Витрины стоят зеркально по обе стороны оси прохода.
+    for i, x in enumerate((-6.0, 6.0)):
         p.append(Prop("ResearchSamplePedestal_%d" % (i + 1), "sample", kind="cyl", axis="Y",
                       pos=(x, F + 0.6, -13.0), size=(1.8, 1.8, 1.2),
                       color=d2, material="Metal", collide=True, shadow=True))
@@ -1426,10 +1566,23 @@ def research_dressing():
                       color=PAL["glass"], material="Glass", transparency=0.3))
         p.append(Prop("ResearchSampleGlow_%d" % (i + 1), "sample", kind="ball",
                       pos=(x, F + 2.0, -13.0), size=(0.8, 0.8, 0.8),
-                      color=cyan, material="Neon", pulse=0.18))
+                      color=cyan, material="Neon", pulse=0.18,
+                      motion=motion("blink", amp=0.25, period=2.4, phase=0.5 * i)))
 
     # ── трубы охлаждения вдоль восточной стены ────────────────────────────
     add_wall_pipes(p, "ResearchPipe", "pipes", 21.85, -15.5, -7.0, 9.5, PAL["steel"], cyan_deep)
+
+    # ── пар над центрифугой и вытяжным шкафом ─────────────────────────────
+    #    Клубы пара поднимаются, растут и гаснут — это и есть «дым» цеха.
+    g = "steam"
+    p.append(Prop("ResearchSteamCentrifuge", g, kind="ball",
+                  pos=(17.6, F + 3.3, -10.0), size=(0.9, 0.9, 0.9),
+                  color="#DFF3FF", material="SmoothPlastic", transparency=0.45,
+                  motion=motion("steam", vec=(0, 1, 0), amp=2.4, period=3.4, phase=0.0)))
+    p.append(Prop("ResearchSteamHood", g, kind="ball",
+                  pos=(-21.5, F + 4.75, -10.0), size=(0.8, 0.8, 0.8),
+                  color="#DFF3FF", material="SmoothPlastic", transparency=0.45,
+                  motion=motion("steam", vec=(0, 1, 0), amp=2.0, period=4.2, phase=0.5)))
 
     return p
 
@@ -1451,11 +1604,17 @@ def upgrade_dressing():
     # ── подвесные светильники над проходом ───────────────────────────────
     for i, (x, z) in enumerate(((-10.0, -10.5), (10.0, -10.5), (-10.0, 3.5),
                                 (10.0, 3.5))):
-        add_pendant(p, "UpgradePendant_%d" % (i + 1), "pendant", x, z, CEIL, violet, d3)
+        add_pendant(p, "UpgradePendant_%d" % (i + 1), "pendant", x, z, CEIL, violet, d3,
+                    motion=motion("sway", axis=(0, 0, 1), pivot=(x, CEIL, z),
+                                  amp=3.4, period=4.8, phase=0.0 if x < 0 else 0.5))
 
     # ── двойная спираль ДНК на задней стене ───────────────────────────────
     g = "helix"
     helix_x = -16.0
+    # Спираль качается в плоскости стены вокруг своего центра: ось вращения
+    # — нормаль к стене, поэтому ДНК не уходит в стену и не в зал.
+    helix_motion = motion("sway", axis=(0, 0, 1), pivot=(helix_x, 5.3, 15.6),
+                          amp=4.0, period=6.8, phase=0.0)
     for i in range(4):
         yy = 2.6 + i * 1.8
         a = i * 0.8
@@ -1463,21 +1622,25 @@ def upgrade_dressing():
         xb = helix_x + 4.4 * math.cos(a + math.pi)
         p.append(Prop("UpgradeHelixA_%d" % (i + 1), g, kind="ball",
                       pos=(xa, yy, 15.6), size=(1.0, 1.0, 1.0),
-                      color=violet, material="Neon"))
+                      color=violet, material="Neon", motion=helix_motion,
+                      blinkDuty=0.4, blinkPeriod=2.0, blinkPhase=((4 - i) % 4) / 4.0))
         p.append(Prop("UpgradeHelixB_%d" % (i + 1), g, kind="ball",
                       pos=(xb, yy, 15.6), size=(1.0, 1.0, 1.0),
-                      color=violet_deep, material="SmoothPlastic", shadow=True))
+                      color=violet_deep, material="SmoothPlastic", shadow=True,
+                      motion=helix_motion))
         if i < 3:
             p.append(Prop("UpgradeHelixRung_%d" % (i + 1), g, kind="beam",
                           pos=(xa, yy, 15.6), to=(xb, yy + 0.2, 15.6),
-                          size=(0.34, 0.34, 0), color="#E3CBFF", material="SmoothPlastic"))
+                          size=(0.34, 0.34, 0), color="#E3CBFF", material="SmoothPlastic",
+                          motion=helix_motion))
 
     # ── сепаратор у западной стены ────────────────────────────────────────
     g = "separator"
     p.append(Prop("UpgradeSeparatorBody", g, kind="cyl", axis="Y", pos=(-17.0, F + 1.9, 6.0),
                   size=(4.2, 4.2, 3.8), color=d2, material="Metal", collide=True, shadow=True))
     p.append(Prop("UpgradeSeparatorRing", g, kind="cyl", axis="Y", pos=(-17.0, F + 3.62, 6.0),
-                  size=(4.4, 4.4, 0.12), color=violet, material="Neon"))
+                  size=(4.4, 4.4, 0.12), color=violet, material="Neon",
+                  motion=motion("blink", amp=0.45, period=2.0, phase=0.0)))
     p.append(Prop("UpgradeSeparatorCap", g, kind="cyl", axis="Y", pos=(-17.0, F + 4.0, 6.0),
                   size=(3.6, 3.6, 0.6), color=PAL["steel"], material="Metal", shadow=True))
     p.append(Prop("UpgradeSeparatorStack", g, kind="cyl", axis="Y", pos=(-17.0, 8.0, 6.0),
@@ -1494,14 +1657,19 @@ def upgrade_dressing():
                   size=(2.2, 2.2, 1.2), color=d2, material="Metal", collide=True, shadow=True))
     p.append(Prop("UpgradeArmColumn", g, kind="cyl", axis="Y", pos=(15.5, F + 1.8, 6.0),
                   size=(0.8, 0.8, 1.4), color=PAL["steel"], material="Metal", shadow=True))
+    arm_motion = motion("sway", axis=(0, 0, 1), pivot=(15.5, F + 0.6, 6.0),
+                        amp=11.0, period=4.6, phase=0.5)
     p.append(Prop("UpgradeArmUpper", g, kind="beam", pos=(15.5, 3.9, 6.0), to=(13.9, 5.8, 5.0),
-                  size=(0.55, 0.55, 0), color=PAL["steel"], material="Metal", shadow=True))
+                  size=(0.55, 0.55, 0), color=PAL["steel"], material="Metal", shadow=True,
+                  motion=arm_motion))
     p.append(Prop("UpgradeArmFore", g, kind="beam", pos=(13.9, 5.8, 5.0), to=(15.3, 6.9, 3.9),
-                  size=(0.45, 0.45, 0), color=PAL["steel"], material="Metal", shadow=True))
+                  size=(0.45, 0.45, 0), color=PAL["steel"], material="Metal", shadow=True,
+                  motion=arm_motion))
     p.append(Prop("UpgradeArmGripper", g, pos=(15.5, 7.0, 3.7), size=(0.7, 0.7, 0.7),
-                  color=d3, material="Metal", shadow=True))
+                  color=d3, material="Metal", shadow=True, motion=arm_motion))
     p.append(Prop("UpgradeArmGlow", g, kind="ball", pos=(15.5, 7.0, 3.7),
-                  size=(0.4, 0.4, 0.4), color=violet, material="Neon", pulse=0.2))
+                  size=(0.4, 0.4, 0.4), color=violet, material="Neon", pulse=0.2,
+                  motion=arm_motion))
 
     # ── стойка с пробирками у восточной стены ─────────────────────────────
     g = "rack"
@@ -1546,24 +1714,41 @@ def upgrade_dressing():
 
     # ── подвесная вывеска «ЭВОЛЮЦИЯ» над проходом ────────────────────────
     g = "sign"
+    sign_motion = motion("sway", axis=(0, 0, 1), pivot=(0, STRIP, 0),
+                         amp=2.8, period=5.8, phase=0.25)
     p.append(Prop("UpgradeHangingSign", g, pos=(0, 11.6, 0), size=(7.4, 1.4, 0.3),
                   color="#120A1F", material="SmoothPlastic", shadow=True,
-                  text="ЭВОЛЮЦИЯ", text_color=violet, text_face="Front"))
+                  text="ЭВОЛЮЦИЯ", text_color=violet, text_face="Front", motion=sign_motion))
     for i, sx in enumerate((-2.8, 2.8)):
         p.append(Prop("UpgradeHangingRod_%d" % (i + 1), g, kind="cyl", axis="Y",
                       pos=(sx, (12.3 + STRIP) / 2, 0), size=(0.16, 0.16, STRIP - 12.3),
-                      color=PAL["steelDark"], material="Metal", shadow=True))
+                      color=PAL["steelDark"], material="Metal", shadow=True, motion=sign_motion))
 
-    # ── ящики с образцами у западной стены ───────────────────────────────
+    # ── ящики с образцами у входа ────────────────────────────────────────
+    #    Ящики стоят зеркально у обоих входных углов: западный и восточный.
+    #    Крышек нет — видно образцы, а зал читается симметрично.
     g = "crates"
-    for i, x in enumerate((-19.5,)):
+    for i, x in enumerate((-19.5, 19.5)):
         p.append(Prop("UpgradeCrate_%d" % (i + 1), g, pos=(x, F + 0.7, -14.0),
                       size=(2.4, 1.4, 2.0), color=d2, material="Wood", collide=True, shadow=True))
-        p.append(Prop("UpgradeCrateLid_%d" % (i + 1), g, pos=(x, F + 1.5, -14.0),
-                      size=(2.5, 0.2, 2.1), color=violet_deep, material="SmoothPlastic", shadow=True))
 
     # ── трубы вдоль западнойстены ────────────────────────────────────────
     add_wall_pipes(p, "UpgradePipe", "pipes", -20.85, 10.0, 15.0, 9.0, PAL["steel"], violet_deep)
+
+    # ── пар над котлом, криокамерой и сепаратором ─────────────────────────
+    g = "steam"
+    p.append(Prop("UpgradeSteamBoiler", g, kind="ball",
+                  pos=(-18.6, 9.2, -8.0), size=(0.95, 0.95, 0.95),
+                  color="#EAD9FF", material="SmoothPlastic", transparency=0.45,
+                  motion=motion("steam", vec=(0, 1, 0), amp=2.6, period=3.8, phase=0.0)))
+    p.append(Prop("UpgradeSteamCryo", g, kind="ball",
+                  pos=(-17.0, 5.8, 12.0), size=(0.85, 0.85, 0.85),
+                  color="#E4F4FF", material="SmoothPlastic", transparency=0.42,
+                  motion=motion("steam", vec=(0, 1, 0), amp=2.2, period=4.6, phase=0.4)))
+    p.append(Prop("UpgradeSteamSeparator", g, kind="ball",
+                  pos=(-17.0, 12.5, 6.0), size=(0.8, 0.8, 0.8),
+                  color="#EAD9FF", material="SmoothPlastic", transparency=0.45,
+                  motion=motion("steam", vec=(0, 1, 0), amp=1.8, period=3.2, phase=0.7)))
 
     return p
 
@@ -1940,12 +2125,78 @@ def audit_vault_site(problems):
     return box
 
 
+# ─── Симметрия ритма цеха ─────────────────────────────────────────────────
+#
+# Цеха функционально асимметричны: слева станок, справа обслуживание —
+# это осознанная планировка, и её не надо выравнивать. Но «ритм» цеха —
+# подвесные светильники, кабельные лотки, кадки с растениями, стойки
+# образцов — читается глазом как симметрия. Если такой элемент сдвинется
+# или потеряет пару, зал сразу выглядит собранным наполовину.
+#
+# Инвариант жёсткий: группы ритма обязаны быть зеркально симметричны
+# относительно оси цеха (X = 0). Одна-sided декоративная мебель (слева
+# диван, справа касса) — это планировка, и она в отчёт попадает, но
+# ошибкой не считается.
+RHYTHM_GROUPS = {
+    "Money": {"cable", "pendant", "plant"},
+    "Research": {"cable", "pendant", "sample"},
+    "Upgrade": {"cable", "crates", "pendant"},
+}
+
+
+def _mirror_of(props, pr):
+    """Ищет зеркальную пару среди props (тот же размер, x -> -x)."""
+    for q in props:
+        if q is pr:
+            continue
+        if abs(q.pos.x + pr.pos.x) > 0.4:
+            continue
+        if abs(q.pos.y - pr.pos.y) > 0.4:
+            continue
+        if abs(q.pos.z - pr.pos.z) > 0.4:
+            continue
+        if abs(q.size.x - pr.size.x) > 0.4:
+            continue
+        if abs(q.size.y - pr.size.y) > 0.4:
+            continue
+        if abs(q.size.z - pr.size.z) > 0.4:
+            continue
+        return q
+    return None
+
+
+def audit_rhythm_symmetry(key, props, problems):
+    """Проверяет, что группы ритма цеха зеркально симметричны."""
+    groups = RHYTHM_GROUPS.get(key, set())
+    for g in sorted(groups):
+        rhythm = [pr for pr in props if pr.group == g]
+        if not rhythm:
+            problems.append("%s: группа ритма %s пуста" % (key, g))
+            continue
+        paired = set()
+        singles = []
+        for pr in rhythm:
+            if id(pr) in paired:
+                continue
+            mate = _mirror_of(rhythm, pr)
+            if mate is None:
+                singles.append(pr)
+            else:
+                paired.add(id(pr))
+                paired.add(id(mate))
+        for pr in singles:
+            problems.append(
+                "%s: деталь ритма %s (%s) не имеет зеркальной пары "
+                "относительно оси цеха" % (key, pr.name, pr.group))
+
+
 def audit_all():
     problems = []
     total = 0
     for key in ("Money", "Research", "Upgrade"):
         props = PROP_BUILDERS[key]()
         total += audit_lab(key, props, problems)
+        audit_rhythm_symmetry(key, props, problems)
     total += audit_vault(money_vault_props(), PROP_BUILDERS["Money"](), problems)
     audit_vault_site(problems)
     for key, builder in EXTERIOR_BUILDERS.items():
@@ -2001,6 +2252,20 @@ def luau_prop(pr):
         fields.append("reveal = %s" % num(pr.reveal))
     if pr.fill:
         fields.append('fill = "%s"' % pr.fill)
+    if pr.motion:
+        mo = pr.motion
+        mparts = ['kind = "%s"' % mo["kind"], "amp = %s" % num(mo["amp"]),
+                  "period = %s" % num(mo["period"]), "phase = %s" % num(mo["phase"])]
+        if "vec" in mo:
+            mparts.append("vec = %s" % vec(mo["vec"]))
+        if "pivot" in mo:
+            mparts.append("pivot = %s" % vec(mo["pivot"]))
+        if "axis" in mo:
+            mparts.append("axis = %s" % vec(mo["axis"]))
+        for key in ("blinkDuty", "blinkPeriod", "blinkPhase"):
+            if key in mo:
+                mparts.append("%s = %s" % (key, num(mo[key])))
+        fields.append("motion = { %s }" % ", ".join(mparts))
     return "\t\t{ %s }," % ", ".join(fields)
 
 
