@@ -142,7 +142,10 @@ end
 --
 --  Сервер раздаёт деталям интерьера атрибуты MotionKind / MotionAmp /
 --  MotionPeriod / MotionPhase / MotionVector / MotionAxis / MotionPivot,
---  а двигает их клиент. Поэтому интерьер живой, а в бюджете карты не
+--  а двигает их клиент. Все атрибуты — в МИРОВЫХ осях (PlotBuilder
+--  переводит их через CFrame цеха при сборке): смещения(vec) делаются
+--  мировым сдвигом CFrame + Vector3, повороты — вокруг мировых
+--  pivot/axis. Поэтому интерьер живой, а в бюджете карты не
 --  добавилось ни одной лишней детали.
 --
 --  Виды движения:
@@ -182,6 +185,18 @@ local function pressCurve(f: number): number
 	return 1 - smooth((f - down - hold) / (1 - down - hold))
 end
 
+-- v6.2.1: MotionVector хранится в МИРОВЫХ осях (так его отдаёт
+-- PlotBuilder.applyMotion — там vec переводится через CFrame цеха,
+-- как и MotionPivot с MotionAxis). Смещение обязано быть мировым:
+-- старая запись base.cf * CFrame.new(vec * k) трактовала бы vec как
+-- ЛОКАЛЬНОЕ смещение цеха — на повёрнутых участках направление
+-- удваивалось, и детали (лента, пар) уезжали не в ту сторону,
+-- вплоть до вылета за стену и за границы участка.
+-- CFrame + Vector3 — сдвиг в мировых осях с сохранением ориентации.
+local function translated(baseCF: CFrame, offset: Vector3): CFrame
+	return baseCF + offset
+end
+
 local function applyMotion(p: BasePart, t: number)
 	local kind = p:GetAttribute("MotionKind")
 	if not kind then return end
@@ -198,16 +213,16 @@ local function applyMotion(p: BasePart, t: number)
 	if kind == "travel" then
 		-- Сдвиг = amp * (f − phase): в момент сборки деталь стоит там, где
 		-- объявлена, а фаза разводит детали по траектории.
-		p.CFrame = base.cf * CFrame.new(vec * (amp * (f - phase)))
+		p.CFrame = translated(base.cf, vec * (amp * (f - phase)))
 		if f < 0.07 then
 			fade = (0.07 - f) / 0.07
 		elseif f > 0.93 then
 			fade = (f - 0.93) / 0.07
 		end
 	elseif kind == "press" then
-		p.CFrame = base.cf * CFrame.new(vec * (amp * pressCurve(f)))
+		p.CFrame = translated(base.cf, vec * (amp * pressCurve(f)))
 	elseif kind == "wave" then
-		p.CFrame = base.cf * CFrame.new(vec * (amp * math.sin(2 * math.pi * f)))
+		p.CFrame = translated(base.cf, vec * (amp * math.sin(2 * math.pi * f)))
 	elseif kind == "sway" then
 		local ang = math.rad(amp) * math.sin(2 * math.pi * f)
 		p.CFrame = CFrame.new(pivot) * CFrame.fromAxisAngle(axis, ang)
@@ -223,7 +238,7 @@ local function applyMotion(p: BasePart, t: number)
 	elseif kind == "blink" then
 		fade = f >= amp and 1 or 0
 	elseif kind == "steam" then
-		p.CFrame = base.cf * CFrame.new(vec * (amp * f))
+		p.CFrame = translated(base.cf, vec * (amp * f))
 		p.Size = base.size * (1 + 0.8 * f)
 		fade = math.min(1, f * 6) * f
 	end

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.2-pet-entities"
+MapConfig.Version = "6.2.1-pet-purchase"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -199,6 +199,8 @@ MapConfig.Plots = {
 	PlazaRadius    = 16,
 	PlazaTrim      = 20,      -- окаймление площади (дорожки заканчиваются на r=20)
 	BorderWidth    = 3,       -- отмостка по периметру
+	AuditEpsilon   = 0.2,     -- допуск аудита границ участка, studs
+	                            -- (колпак забора FenceCap выступает на 0.15 — по дизайну)
 	RingRadius     = nil,     -- считается ниже (= 326)
 
 	Accents = {
@@ -848,7 +850,7 @@ MapConfig.Slots = {
 --  сервер держит только данные и ростер в ReplicatedStorage.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v6.2-pet-entities",
+	Version = "v6.2.1-pets-purchasable",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -1672,6 +1674,12 @@ function MapConfig.validate(): boolean
 	end
 	if MapConfig.World.GroundSize / 2 - MapConfig.World.FenceRadius < 8 then
 		table.insert(problems, "земля: нет запаса за внешней границей для задника")
+	end
+
+	-- ── 8a1. аудит границ участка (v6.2.1): допуск — число ≥ 0
+	pairs += 1
+	if type(P.AuditEpsilon) ~= "number" or P.AuditEpsilon < 0 then
+		table.insert(problems, "Plots.AuditEpsilon: должен быть числом ≥ 0")
 	end
 
 	-- ── 8b. питомцы v6.2: конфигурация сущностей

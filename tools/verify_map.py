@@ -204,7 +204,29 @@ local expectedIncome = MapConfig.Vault.BaseIncome + slots * MapConfig.Vault.Inco
 check("доход = база + вклад открытых мест",
 	index ~= nil and math.abs(VaultService.getIncome(index) - expectedIncome) < 0.001,
 	index and VaultService.getIncome(index))
--- v6.2: у владельца уже есть 3 Money-питомца → множитель дохода > 1.
+-- v6.2.1: на входе питомцы НЕ выдаются — ростер пуст, слоты ждут покупки.
+local function petTotalOf(pets)
+	local n = 0
+	if type(pets) == "table" then
+		for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
+			for _ in pairs(pets[f] or {}) do n += 1 end
+		end
+	end
+	return n
+end
+check("на входе ростер пуст — питомцы не выдаются бесплатно",
+	petTotalOf(PetService.GetPets(player)) == 0, petTotalOf(PetService.GetPets(player)))
+check("пустой слот без питомца — CanPlacePet разрешает",
+	select(1, PetService.CanPlacePet(player, "Money", 1)) == true)
+-- Покупка питомца через PlacePet — API будущей механики покупки (v6.3).
+local placedMoney = PetService.PlacePet(player, "Money", 1)
+check("PlacePet поставил Money-питомца в открытый слот", placedMoney ~= nil,
+	placedMoney and placedMoney.name)
+check("занятый слот не принимает второго питомца",
+	select(1, PetService.CanPlacePet(player, "Money", 1)) == false)
+check("закрытый слот не принимает питомца",
+	select(1, PetService.CanPlacePet(player, "Money", 4)) == false)
+-- v6.2: купленный Money-питомец → множитель дохода > 1.
 local incomeMult = PetService.GetIncomeMultiplier(player)
 check("Money-питомцы умножают доход", incomeMult > 1, string.format("×%.3f", incomeMult))
 
@@ -354,7 +376,9 @@ check("в цехе Upgrade нет старой колбы реактора",
 check("лаборатория привязана к владельцу", ResearchService.getOwner(newIndex) == again)
 local rate = ResearchService.getRate(newIndex)
 check("скорость = база + места", rate > MapConfig.Research.BaseRate, string.format("%.2f", rate))
--- v6.2: базовая скорость умножается на мощность Research-питомцев.
+-- v6.2.1: питомцы покупаются — ставим Research-питомца для замера.
+local placedResearch = PetService.PlacePet(again, "Research", 1)
+check("PlacePet поставил Research-питомца", placedResearch ~= nil, placedResearch and placedResearch.name)
 local researchMult = PetService.GetResearchSpeedMultiplier(again)
 check("Research-питомцы умножают скорость", researchMult > 1, string.format("×%.3f", researchMult))
 -- Замер идёт с чистой шкалы, иначе можно перескочить через 100 %.
@@ -455,6 +479,10 @@ local buyer = MOCK.addPlayer(1001, "Тестер")
 MOCK.step(2)
 local buyerIndex = PlotService.getPlotIndex(buyer)
 check("покупатель получил участок", buyerIndex ~= nil, buyerIndex)
+-- v6.2.1: для теста скидки (9.3) покупаем Upgrade-питомца в открытый слот.
+local placedUpgrade = PetService.PlacePet(buyer, "Upgrade", 1)
+check("PlacePet поставил Upgrade-питомца (скидка для 9.3)", placedUpgrade ~= nil,
+	placedUpgrade and placedUpgrade.name)
 
 local buyerPlot = buyerIndex and PlotService.getPlotByIndex(buyerIndex) or nil
 local buyerMoney = buyerPlot and labOf(buyerPlot, "Money") or nil
@@ -594,8 +622,9 @@ check("неизвестный цех отфильтрован", malformedOwned.U
 MOCK.removePlayer(1003)
 MOCK.step(2)
 
--- 9.11. Сущности питомцев (PetService v6.2): у каждого открытого слота
--- живёт валидный питомец, ростер реплицируется клиенту JSON'ом.
+-- 9.11. Сущности питомцев (PetService v6.2.1): на входе НИКТО не
+-- выдаёт питомцев — открытые слоты ждут покупки; PlacePet (API
+-- будущей покупки, v6.3) заселяет слот, ростер уходит клиенту JSON'ом.
 local viewer = MOCK.addPlayer(1001, "Тестер")
 MOCK.step(2)
 local viewerIndex = PlotService.getPlotIndex(viewer)
@@ -607,9 +636,42 @@ check("открытые места зрителя учтены",
 
 local viewerPets = PetService.GetPets(viewer)
 check("ростер зрителя есть", type(viewerPets) == "table")
+local function countFactory(pets, f)
+	local n = 0
+	for _ in pairs((pets and pets[f]) or {}) do n += 1 end
+	return n
+end
+-- На входе ничего не додостраивается: с собой только купленные ранее
+-- Money[1] (7.2), Research[1] (8.2) и Upgrade[1] (пролог 9).
+-- Все открытые слоты без питомцев остаются пустыми.
+check("на входе ничего не додостраивается: слоты 2 всех цехов пусты",
+	PetService.GetPet(viewer, "Money", 2) == nil
+	and PetService.GetPet(viewer, "Research", 2) == nil
+	and PetService.GetPet(viewer, "Upgrade", 2) == nil)
+check("с собой только ранее купленные питомцы (по одному на цех)",
+	petTotalOf(viewerPets) == 3, petTotalOf(viewerPets))
+-- CanPlacePet — контракт будущей покупки: все отказы без побочных эффектов.
+check("CanPlacePet: свободный открытый слот — можно",
+	select(1, PetService.CanPlacePet(viewer, "Money", 2)) == true)
+check("CanPlacePet: занятый слот — нельзя",
+	select(1, PetService.CanPlacePet(viewer, "Money", 1)) == false)
+check("CanPlacePet: закрытый слот — нельзя",
+	select(1, PetService.CanPlacePet(viewer, "Money", 5)) == false)
+check("CanPlacePet: слот вне 1..10 — нельзя",
+	select(1, PetService.CanPlacePet(viewer, "Money", 11)) == false)
+check("CanPlacePet: неизвестный цех — нельзя",
+	select(1, PetService.CanPlacePet(viewer, "Unknown", 1)) == false)
+check("CanPlacePet: нет сессии — нельзя",
+	select(1, PetService.CanPlacePet({ UserId = 999999 }, "Money", 1)) == false)
+check("PlacePet отклоняет то же, что CanPlacePet",
+	PetService.PlacePet(viewer, "Money", 5) == nil)
+-- Покупка заселяет открытый слот.
+local placedM2 = PetService.PlacePet(viewer, "Money", 2)
+check("PlacePet заселил Money-слот 2", placedM2 ~= nil, placedM2 and placedM2.name)
+
 local petTotal, petNames, petsOk = 0, {}, true
+local expectedPets = { Money = 2, Research = 1, Upgrade = 1 }
 for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
-	local open = viewerCounts[f]
 	local n = 0
 	for slot, pet in pairs((viewerPets and viewerPets[f]) or {}) do
 		n += 1
@@ -624,24 +686,23 @@ for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
 		if not (spOk and rarOk and lvlOk and nameOk) then petsOk = false end
 		if petNames[pet.name] then petsOk = false end
 		petNames[pet.name] = true
-		if type(slot) ~= "number" or slot < 1 or slot > open then petsOk = false end
+		if type(slot) ~= "number" or slot < 1 or slot > viewerCounts[f] then petsOk = false end
 	end
-	check("в цехе " .. f .. " по одному валидному питомцу на открытый слот", n == open,
-		string.format("%d из %d", n, open))
+	check("в цехе " .. f .. " только купленные валидные питомцы", n == expectedPets[f],
+		string.format("%d из %d", n, expectedPets[f]))
 	petTotal += n
 end
 check("все питомцы валидны и имена уникальны", petsOk)
-check("всего питомцев = сумме открытых мест",
-	petTotal == viewerCounts.Money + viewerCounts.Research + viewerCounts.Upgrade,
-	petTotal)
+check("всего купленных питомцев — 4", petTotal == 4, petTotal)
 local rosterJSON = PetService.GetRosterJSON(viewer)
 check("ростер опубликован в ReplicatedStorage", type(rosterJSON) == "string" and #rosterJSON > 0)
 local jsonOk, jsonPets = pcall(function() return game:GetService("HttpService"):JSONDecode(rosterJSON) end)
 check("JSON ростера декодируется и полон",
 	jsonOk and type(jsonPets) == "table" and jsonPets.Money ~= nil
 		and (jsonPets.Money[1] ~= nil or jsonPets.Money["1"] ~= nil))
-check("питомец живёт в купленном слоте 4 банка", PetService.GetPet(viewer, "Money", 4) ~= nil)
-check("питомец живёт в купленном слоте 4 лаборатории", PetService.GetPet(viewer, "Research", 4) ~= nil)
+check("питомец из 7.2 живёт в слоте 1 банка", PetService.GetPet(viewer, "Money", 1) ~= nil)
+check("купленный слот 4 банка ПУСТ — ждёт покупки питомца",
+	PetService.GetPet(viewer, "Money", 4) == nil)
 
 -- 9.12. Кепы множителей: сильнейший возможный ростер упирается в потолок.
 stored["slots_1005"] = {
@@ -685,14 +746,15 @@ local broken = MOCK.addPlayer(1004, "БитыйСейв")
 MOCK.step(2)
 local brokenPets = PetService.GetPets(broken)
 check("битый сейв загрузился", type(brokenPets) == "table")
-check("неизвестный вид выброшен и слот достроен",
-	brokenPets ~= nil and brokenPets.Money[2] ~= nil and brokenPets.Money[2].sp ~= "NoSuch",
+-- v6.2.1: автовылупления нет — битый питомец просто выбрасывается,
+-- слот остаётся пустым и ждёт покупки.
+check("неизвестный вид выброшен, слот остался пустым",
+	brokenPets ~= nil and brokenPets.Money[2] == nil,
 	brokenPets and brokenPets.Money[2] and brokenPets.Money[2].sp)
 check("питомец вне открытого слота выброшен",
 	brokenPets ~= nil and brokenPets.Money[5] == nil)
-check("битая редкость выброшена и слот достроен",
-	brokenPets ~= nil and brokenPets.Research[1] ~= nil
-		and MapConfig.Pets.Rarities[brokenPets.Research[1].r] ~= nil,
+check("битая редкость выброшена, слот Research пуст",
+	brokenPets ~= nil and brokenPets.Research[1] == nil,
 	brokenPets and brokenPets.Research[1] and brokenPets.Research[1].r)
 check("урезанный уровень приведён к валидному",
 	brokenPets ~= nil and brokenPets.Upgrade[1] ~= nil
@@ -706,7 +768,8 @@ local brokenTotal = 0
 for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
 	for _ in brokenPets[f] do brokenTotal += 1 end
 end
-check("после починки ростер полон (3 на цех)", brokenTotal == 9, brokenTotal)
+check("после починки остались только валидные (Money 1 + Upgrade 1)",
+	brokenTotal == 2, brokenTotal)
 
 -- 9.14. Переименование: пресет, только своё имя, rate-limit 1/сек.
 local remotesFolder = game:GetService("ReplicatedStorage"):FindFirstChild("PetFactoryRemotes")
@@ -807,6 +870,16 @@ check("голова пресса бьёт вниз", pressHead.Position.Y < head
 	string.format("%.2f -> %.2f", headY0, pressHead.Position.Y))
 check("пачка денег едет по ленте", (cashPack.Position - packPos0).Magnitude > 1.5,
 	string.format("%.2f", (cashPack.Position - packPos0).Magnitude))
+-- v6.2.1: MotionVector хранится в МИРОВЫХ осях — пачка едет вдоль него,
+-- а не вдоль локальной оси цеха. На повёрнутых участках это разные
+-- направления: до фикса (base.cf * CFrame.new(vec)) направление
+-- удваивалось и груз уезжал за стену, вплоть до вылета за участок.
+local packDelta = cashPack.Position - packPos0
+local packVec = cashPack:GetAttribute("MotionVector")
+local packDot = if (packDelta.Magnitude > 0.1 and packVec)
+	then packDelta.Unit:Dot(packVec.Unit) else 0
+check("пачка едет вдоль МИРОВОГО вектора движения", packDot > 0.9,
+	string.format("dot=%.2f", packDot))
 check("кольцо ядра вращается", (coreRing.Position - ringPos0).Magnitude > 0.4,
 	string.format("%.2f", (coreRing.Position - ringPos0).Magnitude))
 check("подвесная лампа качается", pendant ~= nil and (pendant.Position - pendantPos0).Magnitude > 0.05,
@@ -871,7 +944,7 @@ for _, d in ipairs(workspace:GetDescendants()) do
 		table.insert(builtPets, d)
 	end
 end
-check("модели питомцев построены на клиенте", #builtPets == 11, #builtPets)
+check("модели питомцев построены на клиенте", #builtPets == 4, #builtPets)
 
 local completePets = 0
 for _, m in ipairs(builtPets) do

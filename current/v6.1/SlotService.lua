@@ -24,9 +24,11 @@
 	   скорость знаний (ResearchService) — оба считают вклад ОТКРЫТЫХ
 	   мест, поэтому купленное место сразу начинает приносить деньги.
 	5) v6.2 «pet entities»: цена места умножается на скидку
-	   Upgrade-питомцев (PetService.GetSlotPriceMultiplier), купленное
-	   место заселяется питомцем (PetService.SyncSlots), а при входе
-	   игрока вызывается PetService.InitPlayer с открытыми местами
+	   Upgrade-питомцев (PetService.GetSlotPriceMultiplier). Купленное
+	   место открывается ПУСТЫМ (v6.2.1): питомца в нём ставит игрок
+	   покупкой — SlotService лишь сообщает PetService.SetOpenCount.
+	   При входе игрока вызывается PetService.InitPlayer с открытыми
+	   местами (без автовылупления — только валидация и подчистка).
 	   сейва (SlotService.getOpenCounts).
 
 	Безопасность
@@ -368,8 +370,10 @@ function SlotService.buySlot(player: Player, labKey: string, index: number): (bo
 	-- Открытое место сразу начинает приносить деньги и знания.
 	VaultService.refreshOpenSlots(plotIndex)
 	ResearchService.refreshOpenSlots(plotIndex)
-	-- v6.2: новое место заселяется питомцем, ростер уходит клиенту.
-	PetService.SyncSlots(player, labKey, index)
+	-- v6.2.1: место открывается ПУСТЫМ — питомец появится только после
+	-- покупки (PetService.PlacePet, API под механику v6.3). Здесь лишь
+	-- обновляем кэш открытых мест и подчищаем питомцев-сирот.
+	PetService.SetOpenCount(player, labKey, index)
 	return true, nil
 end
 
@@ -384,9 +388,9 @@ local function bindPlayer(player: Player)
 		if index then
 			applyOwnerSlots(index, player)
 		end
-		-- v6.2: инициализация сущностей питомцев по открытым местам сейва.
-		-- InitPlayer чинит битые данные и достраивает питомцев в старые
-		-- сейвы, где слоты открыты, а питомцев ещё нет.
+		-- v6.2.1: инициализация сущностей питомцев по открытым местам сейва.
+		-- InitPlayer чинит битые данные и выбрасывает питомцев-сирот;
+		-- НОВЫХ питомцев не выдаёт — пустые слоты ждут покупки.
 		PetService.InitPlayer(player, SlotService.getOpenCounts(player))
 	end)
 end

@@ -1121,6 +1121,7 @@ end
 -- ═══════════════════════════════════════════════════════════════
 function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 	local checks, problems, intentionalPairs = 0, {}, 0
+	local plotBoundsChecks = 0  -- v6.2.1: проверки границ участка (секция 6)
 	local EPS = 0.05
 	local perLab = { Money = 0, Research = 0, Upgrade = 0 }
 	local totalInteriorParts = 0
@@ -1128,6 +1129,16 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 	local function chk(name: string, penetration: number)
 		checks += 1
 		if penetration > EPS then
+			table.insert(problems, string.format("%s: пересечение %.2f студ.", name, penetration))
+		end
+	end
+	-- Ореол анимации — приближение (выборки по времени плюс реальные
+	-- мелкие заходы, например клуб пара в стену на 0.12 студ.): для него
+	-- общий допуск аудита Plots.AuditEpsilon (0.2). Ловим вылеты в студы.
+	local function chkEnv(name: string, penetration: number)
+		checks += 1
+		local eps = (config.Plots.AuditEpsilon or 0.2)
+		if penetration > eps then
 			table.insert(problems, string.format("%s: пересечение %.2f студ.", name, penetration))
 		end
 	end
@@ -1142,9 +1153,9 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 			and inner.y0 >= outer.y0 - EPS and inner.y1 <= outer.y1 + EPS
 			and inner.z0 >= outer.z0 - EPS and inner.z1 <= outer.z1 + EPS
 	end
-	local function partBox(factoryFrame: CFrame, item: BasePart)
-		local itemFrame = factoryFrame:ToObjectSpace(item.CFrame)
-		local half = item.Size / 2
+	local function boxInFrame(frame: CFrame, cf: CFrame, size: Vector3)
+		local itemFrame = frame:ToObjectSpace(cf)
+		local half = size / 2
 		local right, up, look = itemFrame.RightVector, itemFrame.UpVector, itemFrame.LookVector
 		local ex = math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z
 		local ey = math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z
@@ -1155,6 +1166,78 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 			y0 = center.Y - ey, y1 = center.Y + ey,
 			z0 = center.Z - ez, z1 = center.Z + ez,
 		}
+	end
+	local function partBox(factoryFrame: CFrame, item: BasePart)
+		return boxInFrame(factoryFrame, item.CFrame, item.Size)
+	end
+
+	-- v6.2.1: ореол клиентской анимации детали — AABB её положений
+	-- (статическая коробка + движение) в системе координат frame.
+	-- Семантика зеркалит исправленный MapClientFX.applyMotion:
+	-- MotionVector — мировое смещение (CFrame + vec), pivot/axis —
+	-- мировые точки/оси. Поворотные виды берутся с запасом по
+	-- полудиагонали: ориентация детели во время движения меняется.
+	local function motionBoxInFrame(d: BasePart, frame: CFrame)
+		local rest = partBox(frame, d)
+		local kind = d:GetAttribute("MotionKind")
+		if not kind or kind == "blink" then return rest end
+		local amp = d:GetAttribute("MotionAmp") or 1
+		local phase = d:GetAttribute("MotionPhase") or 0
+		local vec = d:GetAttribute("MotionVector")
+		local axis = d:GetAttribute("MotionAxis") or Vector3.new(0, 1, 0)
+		local pivot = d:GetAttribute("MotionPivot") or d.CFrame.Position
+
+		if kind == "travel" or kind == "press" or kind == "wave" or kind == "steam" then
+			-- Ориентация не меняется — точная коробка: статическая
+			-- плюс интервал смещений вдоль vec по отрезку [lo, hi].
+			local lo, hi
+			if kind == "travel" then
+				lo, hi = -amp * phase, amp * (1 - phase)
+			elseif kind == "wave" then
+				lo, hi = -amp, amp
+			else
+				lo, hi = 0, amp  -- press (кривая 0…1), steam (всплытие)
+			end
+			local dv = vec and frame:VectorToObjectSpace(vec) or Vector3.zero
+			local function grow(v0: number, v1: number, comp: number): (number, number)
+				local a, b = comp * lo, comp * hi
+				return v0 + math.min(a, b), v1 + math.max(a, b)
+			end
+			local x0, x1 = grow(rest.x0, rest.x1, dv.X)
+			local y0, y1 = grow(rest.y0, rest.y1, dv.Y)
+			local z0, z1 = grow(rest.z0, rest.z1, dv.Z)
+			if kind == "steam" then
+				-- Пар растёт в Size до ×1.8: каждая полуось +0.4·size.
+				local sx, sy, sz = d.Size.X * 0.4, d.Size.Y * 0.4, d.Size.Z * 0.4
+				x0, x1 = x0 - sx, x1 + sx
+				y0, y1 = y0 - sy, y1 + sy
+				z0, z1 = z0 - sz, z1 + sz
+			end
+			return { x0 = x0, x1 = x1, y0 = y0, y1 = y1, z0 = z0, z1 = z1 }
+		end
+
+		-- Поворотные: центр детали описывает дугу (sway ±amp°) или полный
+		-- оборот (spin/orbit) вокруг pivot на оси axis. Для каждой выборки
+		-- строим ТОЧНЫЙ ориентированный AABB детали в этом кадре — так
+		-- вращение вокруг своей оси (ролики) не даёт ложного вылета.
+		local loA, hiA, N
+		if kind == "sway" then
+			loA, hiA, N = -math.rad(amp), math.rad(amp), 24
+		else
+			loA, hiA, N = 0, 2 * math.pi, 24
+		end
+		local mn = Vector3.new(math.huge, math.huge, math.huge)
+		local mx = -mn
+		local baseCF = d.CFrame
+		for i = 0, N do
+			local ang = loA + (hiA - loA) * i / N
+			local worldCF = CFrame.new(pivot) * CFrame.fromAxisAngle(axis, ang)
+				* CFrame.new(-pivot) * baseCF
+			local b2 = boxInFrame(frame, worldCF, d.Size)
+			mn = Vector3.new(math.min(mn.X, b2.x0), math.min(mn.Y, b2.y0), math.min(mn.Z, b2.z0))
+			mx = Vector3.new(math.max(mx.X, b2.x1), math.max(mx.Y, b2.y1), math.max(mx.Z, b2.z1))
+		end
+		return { x0 = mn.X, x1 = mx.X, y0 = mn.Y, y1 = mx.Y, z0 = mn.Z, z1 = mx.Z }
 	end
 
 	-- Попадает ли AABB в кольцевой сектор, который описывает створка.
@@ -1330,6 +1413,30 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 							chk(name .. " × пол", floorY - b.y0)
 							chk(name .. " × потолок", b.y1 - ceilingY)
 						end
+						-- v6.2.1: ореол клиентской анимации не должен пересекать
+						-- стены/пол/потолок цеха (движение считает MapClientFX).
+						local motionKind = item:GetAttribute("MotionKind")
+						if motionKind and motionKind ~= "blink" then
+							local mb = motionBoxInFrame(item, factoryFrame)
+							local mname = name .. " × анимация [" .. motionKind .. "]"
+							if item:GetAttribute("VaultPart") == true and L.vault then
+								local v = L.vault
+								local wallT = config.Plots.WallThickness
+								chkEnv(mname .. " × проём хранилища", (v.annexX0 - 0.8) - mb.x0)
+								chkEnv(mname .. " × стенка хранилища справа", mb.x1 - (v.annexX1 - wallT))
+								chkEnv(mname .. " × передняя стена хранилища", (v.annexZ0 + wallT) - mb.z0)
+								chkEnv(mname .. " × дальняя стена хранилища", mb.z1 - (v.annexZ1 - wallT))
+								chkEnv(mname .. " × пол хранилища", 0.8 - mb.y0)
+								chkEnv(mname .. " × потолок хранилища", mb.y1 - v.ceilY)
+							else
+								chkEnv(mname .. " × левая стена", -innerX - mb.x0)
+								chkEnv(mname .. " × правая стена", mb.x1 - innerX)
+								chkEnv(mname .. " × передняя стена", -innerZ - mb.z0)
+								chkEnv(mname .. " × задняя стена", mb.z1 - innerZ)
+								chkEnv(mname .. " × пол", floorY - mb.y0)
+								chkEnv(mname .. " × потолок", mb.y1 - ceilingY)
+							end
+						end
 						if not item:GetAttribute("InteriorAllowDoor") then
 							chk(name .. " × проход", overlap(b, aisle))
 						end
@@ -1498,12 +1605,60 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 				end
 			end
 		end
+
+		-- 6. Границы участка (v6.2.1): каждая деталь участка — статически
+		--    и с учётом ореола клиентской анимации — обязана оставаться
+		--    в боксе участка 158×158. Забор/ворота стоят на границе:
+		--    допуск Plots.AuditEpsilon (0.2 — колпак FenceCap выступает
+		--    на 0.15 по дизайну). Ловит и вылет данных, и вылет движения.
+		do
+			local plotIndex = plot:GetAttribute("PlotIndex") or 1
+			local plotFrame = config.Plots.frame(plotIndex)
+			local halfPlot = P.Size.X / 2
+			local boundEPS = P.AuditEpsilon or 0.2
+			for _, item in plot:GetDescendants() do
+				if item:IsA("BasePart") then
+					local b = partBox(plotFrame, item)
+					plotBoundsChecks += 1
+					local overX = math.max(math.abs(b.x0), math.abs(b.x1)) - halfPlot
+					local overZ = math.max(math.abs(b.z0), math.abs(b.z1)) - halfPlot
+					if overX > boundEPS or overZ > boundEPS then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: деталь вылетает за участок по %s (%.2f студ.)",
+							plotIndex, item.Name, if overX > overZ then "X" else "Z",
+							math.max(overX, overZ)))
+					end
+					if b.y0 < -5 or b.y1 > 150 then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: деталь вне карты по высоте (y %.1f..%.1f)",
+							plotIndex, item.Name, b.y0, b.y1))
+					end
+					local kind = item:GetAttribute("MotionKind")
+					if kind and kind ~= "blink" then
+						local mb = motionBoxInFrame(item, plotFrame)
+						plotBoundsChecks += 1
+						local mox = math.max(math.abs(mb.x0), math.abs(mb.x1)) - halfPlot
+						local moz = math.max(math.abs(mb.z0), math.abs(mb.z1)) - halfPlot
+						if mox > boundEPS or moz > boundEPS then
+							table.insert(problems, string.format(
+								"Plot %02d/%s: ореол анимации [%s] вылетает за участок (%.2f студ.)",
+								plotIndex, item.Name, kind, math.max(mox, moz)))
+						end
+						if mb.y0 < -5 or mb.y1 > 150 then
+							table.insert(problems, string.format(
+								"Plot %02d/%s: ореол анимации [%s] вне карты по высоте (y %.1f..%.1f)",
+								plotIndex, item.Name, kind, mb.y0, mb.y1))
+						end
+					end
+				end
+			end
+		end
 	end
 
 	if #problems == 0 then
 		print(string.format(
-			"[PlotBuilder] v6 interior audit: OK · %d проверок 3D AABB · parts M/R/U=%d/%d/%d (всего %d) · %d пар внутри помеченных групп разрешены",
-			checks, perLab.Money, perLab.Research, perLab.Upgrade, totalInteriorParts, intentionalPairs
+			"[PlotBuilder] v6 interior audit: OK · %d проверок 3D AABB (из них границы участков и ореолы анимации: %d) · parts M/R/U=%d/%d/%d (всего %d) · %d пар внутри помеченных групп разрешены",
+			checks, plotBoundsChecks, perLab.Money, perLab.Research, perLab.Upgrade, totalInteriorParts, intentionalPairs
 		))
 		return true
 	end
