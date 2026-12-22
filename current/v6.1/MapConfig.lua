@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.1-igra-factories"
+MapConfig.Version = "6.2-pet-entities"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -841,6 +841,70 @@ MapConfig.Slots = {
 	StoreName = "PetFactory_Slots_v1",
 }
 
+-- ═══════════════════════════════════════════════════════════════
+--  ПИТОМЦЫ v6.2 «pet entities»
+--  Вид, имя, редкость и уровень питомца; мощность считается на
+--  сервере и НЕ хранится в сейве (античит). Рендер — клиентский:
+--  сервер держит только данные и ростер в ReplicatedStorage.
+-- ═══════════════════════════════════════════════════════════════
+MapConfig.Pets = {
+	Version = "v6.2-pet-entities",
+	RenderMode = "client",       -- "client" (модели строит MapClientFX)
+	StoreName = "PetFactory_Pets_v1",
+
+	BasePower = 1.0,             -- мощность Common-питомца 1 ур.
+	LevelGain = 0.08,            -- +8 % мощности за уровень
+	MaxLevel = 25,
+	MaxEffectBonus = 3.0,        -- кеп множителя дохода/скорости от питомцев
+	MaxDiscount = 0.5,           -- кеп скидки от Upgrade-питомцев
+	NameMaxLen = 16,
+	PartsPerPet = 5,             -- тело + 2 глаза + 2 ушка (клиентские детали)
+	PetPartsBudgetPerPlot = 160, -- лимит деталей питомцев на участок при серверном рендере
+
+	Rarities = {
+		Common    = { weight = 60, mult = 1.00, color = Color3.fromRGB(230, 230, 230) },
+		Uncommon  = { weight = 22, mult = 1.35, color = Color3.fromRGB(120, 220, 120) },
+		Rare      = { weight = 12, mult = 1.80, color = Color3.fromRGB( 90, 160, 255) },
+		Epic      = { weight =  5, mult = 2.60, color = Color3.fromRGB(190, 110, 255) },
+		Legendary = { weight =  1, mult = 4.00, color = Color3.fromRGB(255, 190,  60) },
+	},
+
+	Shapes = { Pup = true, Cat = true, Pig = true, Owl = true, Frog = true, Blob = true, Dragon = true, Bot = true },
+
+	-- Пул видов по цехам: каждый открытый слот при входе занимает
+	-- случайный вид из своего пула (Hatch в PetService).
+	Species = {
+		Money = {
+			{ id = "Coinpup",  ru = "Монетчик",   shape = "Pup",    body = Color3.fromRGB(255, 205,  70) },
+			{ id = "Piggy",    ru = "Копилка",    shape = "Pig",    body = Color3.fromRGB(255, 170, 120) },
+			{ id = "Cashcat",  ru = "Кэш-кот",    shape = "Cat",    body = Color3.fromRGB(255, 225, 140) },
+		},
+		Research = {
+			{ id = "Owlby",      ru = "Совёнок",     shape = "Owl",   body = Color3.fromRGB(110, 170, 255) },
+			{ id = "Frogessor",  ru = "Жаброфессор", shape = "Frog",  body = Color3.fromRGB(120, 220, 200) },
+			{ id = "Beaker",     ru = "Колбик",      shape = "Blob",  body = Color3.fromRGB(150, 200, 255) },
+		},
+		Upgrade = {
+			{ id = "Helix",     ru = "Спиралькин", shape = "Blob",   body = Color3.fromRGB(190, 130, 255) },
+			{ id = "Drakonid",  ru = "Драконид",   shape = "Dragon", body = Color3.fromRGB(160, 100, 230) },
+			{ id = "Gearbit",   ru = "Шестерёнок", shape = "Bot",    body = Color3.fromRGB(210, 160, 255) },
+		},
+	},
+
+	-- Только пресеты: свободного текста нет → текст-фильтр не нужен.
+	Names = {
+		"Бублик", "Пиксель", "Кнопка", "Шейк", "Мурчелло", "Пончик", "Звёздочка", "Болтик",
+		"Крош", "Фантик", "Лапусик", "Пружинка", "Снежок", "Огонёк", "Пузырь", "Тучка",
+		"Лучик", "Кексик", "Смайл", "Няшка",
+	},
+
+	Effects = {
+		Money    = { perPower = 0.10 }, -- +10 % дохода хранилища за ед. мощности
+		Research = { perPower = 0.08 }, -- +8 % скорости исследований за ед. мощности
+		Upgrade  = { perPower = 0.02 }, -- −2 % цены слотов за ед. мощности
+	},
+}
+
 MapConfig.Thresholds = {
 	Trophies = {
 		{ key = "BRONZE", amount = 1000,      color = Color3.fromHex("#CD7F32"), height = 1 },
@@ -1608,6 +1672,98 @@ function MapConfig.validate(): boolean
 	end
 	if MapConfig.World.GroundSize / 2 - MapConfig.World.FenceRadius < 8 then
 		table.insert(problems, "земля: нет запаса за внешней границей для задника")
+	end
+
+	-- ── 8b. питомцы v6.2: конфигурация сущностей
+	local PET = MapConfig.Pets
+	local function petCheck(cond: boolean, msg: string)
+		pairs += 1
+		if not cond then table.insert(problems, msg) end
+	end
+	petCheck(type(PET) == "table", "Pets: блок отсутствует")
+	if type(PET) == "table" then
+		petCheck(type(PET.RenderMode) == "string"
+			and (PET.RenderMode == "client" or PET.RenderMode == "server"),
+			"Pets.RenderMode: должен быть client или server")
+		petCheck(type(PET.BasePower) == "number" and PET.BasePower > 0, "Pets.BasePower должен быть > 0")
+		petCheck(type(PET.LevelGain) == "number" and PET.LevelGain >= 0, "Pets.LevelGain должен быть ≥ 0")
+		petCheck(type(PET.MaxLevel) == "number" and PET.MaxLevel >= 1, "Pets.MaxLevel должен быть ≥ 1")
+		petCheck(type(PET.MaxEffectBonus) == "number" and PET.MaxEffectBonus >= 1, "Pets.MaxEffectBonus должен быть ≥ 1")
+		petCheck(type(PET.MaxDiscount) == "number" and PET.MaxDiscount >= 0 and PET.MaxDiscount < 1,
+			"Pets.MaxDiscount должен быть в [0, 1)")
+
+		-- Редкости: веса редкостей в сумме дают 100, множитель ≥ 1.
+		petCheck(type(PET.Rarities) == "table", "Pets.Rarities отсутствует")
+		if type(PET.Rarities) == "table" then
+			local weightSum, rarityCount = 0, 0
+			for id, r in PET.Rarities do
+				rarityCount += 1
+				petCheck(type(r) == "table", "Pets.Rarities." .. tostring(id) .. ": не таблица")
+				petCheck(type(r.weight) == "number" and r.weight > 0,
+					"Pets.Rarities." .. tostring(id) .. ": weight должен быть > 0")
+				petCheck(type(r.mult) == "number" and r.mult >= 1,
+					"Pets.Rarities." .. tostring(id) .. ": mult должен быть ≥ 1")
+				petCheck(typeof(r.color) == "Color3",
+					"Pets.Rarities." .. tostring(id) .. ": color не Color3")
+				weightSum += if type(r.weight) == "number" then r.weight else 0
+			end
+			petCheck(rarityCount >= 2, "Pets.Rarities: нужно минимум 2 редкости")
+			petCheck(math.abs(weightSum - 100) < 0.001,
+				string.format("Pets.Rarities: сумма весов = %.4f (нужно 100)", weightSum))
+		end
+
+		-- Цеха: у каждого ≥ 1 вида, id уникальны, форма из белого списка.
+		petCheck(type(PET.Shapes) == "table", "Pets.Shapes отсутствует")
+		petCheck(type(PET.Species) == "table", "Pets.Species отсутствует")
+		petCheck(type(PET.Effects) == "table", "Pets.Effects отсутствует")
+		if type(PET.Species) == "table" and type(PET.Shapes) == "table" then
+			local seenIds = {}
+			for _, factory in ipairs({ "Money", "Research", "Upgrade" }) do
+				local pool = PET.Species[factory]
+				petCheck(type(pool) == "table" and #pool >= 1,
+					"Pets.Species." .. factory .. ": пустой пул видов")
+				if type(pool) == "table" then
+					for _, sp in ipairs(pool) do
+						petCheck(type(sp) == "table" and type(sp.id) == "string" and sp.id ~= "",
+							"Pets.Species." .. factory .. ": вид без id")
+						local id = type(sp) == "table" and sp.id or "?"
+						petCheck(not seenIds[id], "Pets.Species: дубликат id " .. tostring(id))
+						seenIds[id] = true
+						petCheck(type(sp.ru) == "string" and sp.ru ~= "",
+							"Pets.Species." .. tostring(id) .. ": нет русского имени")
+						petCheck(PET.Shapes[sp.shape] == true,
+							"Pets.Species." .. tostring(id) .. ": неизвестная форма " .. tostring(sp.shape))
+						petCheck(typeof(sp.body) == "Color3",
+							"Pets.Species." .. tostring(id) .. ": body не Color3")
+					end
+				end
+				local effect = type(PET.Effects) == "table" and PET.Effects[factory] or nil
+				petCheck(type(effect) == "table" and type(effect.perPower) == "number" and effect.perPower >= 0,
+					"Pets.Effects." .. factory .. ": нет perPower")
+			end
+		end
+
+		-- Имена-пресеты: не меньше десяти, каждое влезает в NameMaxLen.
+		petCheck(type(PET.Names) == "table" and #PET.Names >= 10, "Pets.Names: нужно ≥ 10 имён")
+		if type(PET.Names) == "table" and type(PET.NameMaxLen) == "number" then
+			for _, n in ipairs(PET.Names) do
+				local chars = if type(n) == "string" and utf8 then utf8.len(n) else nil
+				petCheck(chars ~= nil and chars >= 1 and chars <= PET.NameMaxLen,
+					"Pets.Names: слишком длинное/битое имя: " .. tostring(n))
+			end
+		end
+
+		-- Смета на питомцев: PartsPerPet × 30 мест участка ≤ бюджета участка
+		-- (при клиентском рендере сервер этих деталей не строит вообще).
+		if type(PET.PartsPerPet) == "number" and type(PET.PetPartsBudgetPerPlot) == "number" then
+			petCheck(PET.PartsPerPet * 30 <= PET.PetPartsBudgetPerPlot,
+				string.format("Pets: %d деталей/участок > бюджета %d",
+					PET.PartsPerPet * 30, PET.PetPartsBudgetPerPlot))
+		end
+		if PET.RenderMode == "server" then
+			warn(("[MapConfig] Pets: серверный рендер добавит до %d BasePart сверх карты — сверить с лимитом %d")
+				:format((PET.PartsPerPet or 0) * 30 * MapConfig.Plots.Count, MapConfig.Budgets.HardLimit))
+		end
 	end
 
 	-- ── 9. вывод

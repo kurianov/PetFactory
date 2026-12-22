@@ -15,6 +15,10 @@
    Research — это игровое правило, и оно никуда не переносится.
    После покупки места скорость пересчитывается явно
    (ResearchService.refreshOpenSlots — его зовёт SlotService).
+   С v6.2 базовая скорость умножается на мощность Research-питомцев
+   владельца (PetService.GetResearchSpeedMultiplier, кеп
+   MapConfig.Pets.MaxEffectBonus): lab.rate остаётся базовым,
+   множитель применяется в момент накопления каждого тика.
 	2) Колба знаний стоит в цехе Upgrade (широкая круглая биолабораторная
 	   колба) и наполняется снизу вверх: сервер тянет высоту столбика
 	   жидкости (fill = "Y"), а по поверхности едет мениск. Заполнение идёт
@@ -32,7 +36,8 @@
 	знаний или процент заполнения. Единственный вход — серверные тики и
 	отладочный API ResearchService.addKnowledge / setProgress для студии.
 
-	Зависимости: ReplicatedStorage/Shared/MapConfig, ServerScriptService/PlotService
+	Зависимости: ReplicatedStorage/Shared/MapConfig,
+	ServerScriptService/PlotService, /PetService (v6.2)
 ]]
 
 local Players = game:GetService("Players")
@@ -41,6 +46,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
 local PlotService = require(ServerScriptService.PlotService)
+local PetService = require(ServerScriptService.PetService)
 
 local ResearchService = {}
 
@@ -232,7 +238,11 @@ local function update(dt: number)
 	for _, lab in pairs(labs) do
 		refreshLab(lab)
 		if lab.owner then
+			-- v6.2: Research-питомцы умножают базовую скорость (кеп в
+			-- MapConfig.Pets.MaxEffectBonus); lab.rate остаётся базовым,
+			-- множитель считается по ростеру владельца на каждом тике.
 			lab.points += lab.rate * dt
+				* PetService.GetResearchSpeedMultiplier(lab.owner)
 			recompute(lab)
 		end
 	end

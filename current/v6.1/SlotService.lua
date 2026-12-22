@@ -23,6 +23,11 @@
 	4) После покупки обновляются доход хранилища (VaultService) и
 	   скорость знаний (ResearchService) — оба считают вклад ОТКРЫТЫХ
 	   мест, поэтому купленное место сразу начинает приносить деньги.
+	5) v6.2 «pet entities»: цена места умножается на скидку
+	   Upgrade-питомцев (PetService.GetSlotPriceMultiplier), купленное
+	   место заселяется питомцем (PetService.SyncSlots), а при входе
+	   игрока вызывается PetService.InitPlayer с открытыми местами
+	   сейва (SlotService.getOpenCounts).
 
 	Безопасность
 	------------
@@ -31,7 +36,8 @@
 	и каждый обработчик проверяет, что игрок владеет участком.
 
 	Зависимости: ReplicatedStorage/Shared/MapConfig и /MapBuilder,
-	ServerScriptService/PlotService, /VaultService, /ResearchService
+	ServerScriptService/PlotService, /VaultService, /ResearchService,
+	/PetService (v6.2)
 ]]
 
 local Players = game:GetService("Players")
@@ -44,6 +50,7 @@ local MapBuilder = require(ReplicatedStorage.Shared.MapBuilder)
 local PlotService = require(ServerScriptService.PlotService)
 local VaultService = require(ServerScriptService.VaultService)
 local ResearchService = require(ServerScriptService.ResearchService)
+local PetService = require(ServerScriptService.PetService)
 
 local SlotService = {}
 
@@ -333,6 +340,9 @@ function SlotService.buySlot(player: Player, labKey: string, index: number): (bo
 	if price <= 0 then
 		return false, "Место не продаётся"
 	end
+	-- Скидка от Upgrade-питомцев (v6.2): множитель считает сервер
+	-- (PetService), кеп скидки лежит в MapConfig.Pets.MaxDiscount.
+	price = math.max(1, math.floor(price * PetService.GetSlotPriceMultiplier(player) + 0.5))
 	-- Проверка баланса и списание — одной операцией (VaultService.spendCoins):
 	-- уступки потока между ними нет, поэтому монеты не тратятся дважды.
 	if not VaultService.spendCoins(player, price) then
@@ -358,6 +368,8 @@ function SlotService.buySlot(player: Player, labKey: string, index: number): (bo
 	-- Открытое место сразу начинает приносить деньги и знания.
 	VaultService.refreshOpenSlots(plotIndex)
 	ResearchService.refreshOpenSlots(plotIndex)
+	-- v6.2: новое место заселяется питомцем, ростер уходит клиенту.
+	PetService.SyncSlots(player, labKey, index)
 	return true, nil
 end
 
@@ -372,6 +384,10 @@ local function bindPlayer(player: Player)
 		if index then
 			applyOwnerSlots(index, player)
 		end
+		-- v6.2: инициализация сущностей питомцев по открытым местам сейва.
+		-- InitPlayer чинит битые данные и достраивает питомцев в старые
+		-- сейвы, где слоты открыты, а питомцев ещё нет.
+		PetService.InitPlayer(player, SlotService.getOpenCounts(player))
 	end)
 end
 
@@ -451,6 +467,17 @@ end
 -- Купленные места игрока: { [цех] = { номера } }.
 function SlotService.getOwned(player: Player): { [string]: { [number]: boolean } }
 	return owned[player.UserId] or {}
+end
+
+-- Сколько мест открыто у игрока по цехам (для PetService.InitPlayer):
+-- база OpenCount плюс непрерывный префикс купленных мест.
+function SlotService.getOpenCounts(player: Player): { [string]: number }
+	local out = {}
+	local sets = owned[player.UserId] or {}
+	for _, labKey in ipairs(LAB_KEYS) do
+		out[labKey] = ownedOpenCount(sets[labKey])
+	end
+	return out
 end
 
 -- Состояние участка (для тестов и отладки).

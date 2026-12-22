@@ -2,8 +2,8 @@
 """Сборка поставляемого архива Pet Factory.
 
 Берёт исходники из current/v6.1 (по умолчанию), пересобирает:
-  • PetFactory_Map/src/*.lua                — девять актуальных скриптов;
-  • PetFactory_Map_vX.Y_all_sources.md      — все девять файлов одним документом;
+  • PetFactory_Map/src/*.lua                — десять актуальных скриптов;
+  • PetFactory_Map_vX.Y_all_sources.md      — все десять файлов одним документом;
   • PetFactory_Map_vX.Y_sources.zip         — README + документ + src/;
   • PetFactory_Map/README.md                — краткая инструкция для архива.
 
@@ -35,6 +35,7 @@ SOURCE_ORDER = [
     "SlotService.lua",
     "VaultService.lua",
     "ResearchService.lua",
+    "PetService.lua",
     "MapClientFX.client.lua",
 ]
 
@@ -47,7 +48,8 @@ TITLES = {
     "SlotService.lua": "Покупка мест питомцев: цена, атомарное списание, владение, DataStore и синхронизация слотов",
     "VaultService.lua": "Хранилище банка: доход, наполнение, круглая створка, замок, манометр",
     "ResearchService.lua": "Очки знаний и открытые места — в цехе Research; прогресс 0→100 %, наполнение колбы знаний снизу вверх (сосуд в цехе Upgrade), полоса и табло",
-    "MapClientFX.client.lua": "Клиентские анимации Spin/Pulse/SlotGlow, LOD, авто-качество",
+    "PetService.lua": "Сущности питомцев v6.2: вид, имя, редкость, уровень → мощность; множители дохода/скорости/цен, DataStore, JSON-ростер клиенту",
+    "MapClientFX.client.lua": "Клиентские анимации Spin/Pulse/SlotGlow, LOD, авто-качество и клиентский рендер питомцев",
 }
 
 # Инструменты, которые едут в поставку: генератор интерьеров, офлайн-эмулятор и сборщик архива
@@ -73,7 +75,7 @@ def read(path):
 
 def all_sources_markdown(sources, version, codename):
     out = []
-    out.append("# Pet Factory v%s — все девять исходников\n\n" % version)
+    out.append("# Pet Factory v%s — все десять исходников\n\n" % version)
     out.append("Полные файлы проекта. Отдельные исходники также находятся в `src/`; "
                "в архиве сохранена та же структура.\n\n")
     for name in SOURCE_ORDER:

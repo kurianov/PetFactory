@@ -65,6 +65,7 @@ modules = {
     "PlotService": read(os.path.join(SRC, "PlotService.lua")),
     "VaultService": read(os.path.join(SRC, "VaultService.lua")),
     "ResearchService": read(os.path.join(SRC, "ResearchService.lua")),
+    "PetService": read(os.path.join(SRC, "PetService.lua")),
     "SlotService": read(os.path.join(SRC, "SlotService.lua")),
     "ServerMain": read(os.path.join(SRC, "ServerMain.server.lua")),
     "MapClientFX": read(os.path.join(SRC, "MapClientFX.client.lua")),
@@ -178,6 +179,7 @@ print("7. Сценарии хранилища (PlotService + VaultService)")
 local ServerScriptService = game:GetService("ServerScriptService")
 local PlotService = require(ServerScriptService.PlotService)
 local VaultService = require(ServerScriptService.VaultService)
+local PetService = require(ServerScriptService.PetService)
 
 local function labOf(plot, key)
 	for _, child in ipairs(plot:GetChildren()) do
@@ -202,6 +204,9 @@ local expectedIncome = MapConfig.Vault.BaseIncome + slots * MapConfig.Vault.Inco
 check("доход = база + вклад открытых мест",
 	index ~= nil and math.abs(VaultService.getIncome(index) - expectedIncome) < 0.001,
 	index and VaultService.getIncome(index))
+-- v6.2: у владельца уже есть 3 Money-питомца → множитель дохода > 1.
+local incomeMult = PetService.GetIncomeMultiplier(player)
+check("Money-питомцы умножают доход", incomeMult > 1, string.format("×%.3f", incomeMult))
 
 -- 7.3. Доход капает в хранилище и на счёт игрока.
 MOCK.step(200) -- 200 шагов по 0.05 сек = 10 секунд
@@ -209,10 +214,12 @@ local balance = index and VaultService.getBalance(index) or 0
 local coins = index and VaultService.getCoins(player) or 0
 check("баланс хранилища растёт", balance > 0, string.format("%.1f", balance))
 check("монеты игрока растут", coins > 0, string.format("%.1f", coins))
--- 200 шагов по 0.05 сек = 10 секунд: доход должен начислиться тиками IncomeTick
-check("доход начислен целыми тиками",
-	math.abs(balance - VaultService.getIncome(index) * 10) < 1,
-	string.format("%.2f vs %.2f", balance, VaultService.getIncome(index) * 10))
+-- 200 шагов по 0.05 сек = 10 секунд: доход должен начислиться тиками
+-- IncomeTick, умноженный на мощность Money-питомцев (v6.2).
+local expectedBalance = VaultService.getIncome(index) * incomeMult * 10
+check("доход начислен целыми тиками с учётом питомцев",
+	math.abs(balance - expectedBalance) < 1,
+	string.format("%.2f vs %.2f", balance, expectedBalance))
 check("leaderstats.Coins догоняет счёт", player.leaderstats.Coins.Value == math.floor(coins))
 check("в хранилище уходит вся доля (VaultShare = 1)", math.abs(balance - coins) < 0.001)
 
@@ -347,6 +354,9 @@ check("в цехе Upgrade нет старой колбы реактора",
 check("лаборатория привязана к владельцу", ResearchService.getOwner(newIndex) == again)
 local rate = ResearchService.getRate(newIndex)
 check("скорость = база + места", rate > MapConfig.Research.BaseRate, string.format("%.2f", rate))
+-- v6.2: базовая скорость умножается на мощность Research-питомцев.
+local researchMult = PetService.GetResearchSpeedMultiplier(again)
+check("Research-питомцы умножают скорость", researchMult > 1, string.format("×%.3f", researchMult))
 -- Замер идёт с чистой шкалы, иначе можно перескочить через 100 %.
 ResearchService.setProgress(newIndex, 0)
 local points0 = ResearchService.getPoints(newIndex)
@@ -356,7 +366,11 @@ MOCK.step(200) -- 200 шагов по 0.05 сек = 10 секунд
 local points1 = ResearchService.getPoints(newIndex)
 local progress1 = ResearchService.getProgress(newIndex)
 local height1 = liquid and liquid.Size.X or 0
-check("очки знаний растут", points1 > points0, string.format("%.1f -> %.1f", points0, points1))
+-- За 200 шагов по 0.05 сек: points0 + rate × множитель × 10 сек.
+local pointsExpected = points0 + rate * researchMult * (200 * 0.05)
+check("очки знаний растут с учётом питомцев",
+	math.abs(points1 - pointsExpected) < 0.5,
+	string.format("%.1f -> %.1f (ждали %.1f)", points0, points1, pointsExpected))
 check("заполнение растёт", progress1 > progress0, string.format("%.3f -> %.3f", progress0, progress1))
 check("жидкость в колбе поднялась", height1 > height0 + 0.01, string.format("%.2f -> %.2f", height0, height1))
 check("мениск едет по поверхности жидкости",
@@ -480,13 +494,17 @@ check("без денег место не открылось", SlotService.getOpe
 check("без денег монеты не списались", VaultService.getCoins(buyer) == coinsBefore)
 
 -- 9.3. Покупка за монеты: место становится обычным, следующим идёт 5-е.
+-- v6.2: цена со скидкой от Upgrade-питомцев — её и платим.
 local price4 = SlotService.getPrice(4)
-VaultService.addCoins(buyer, price4)
+local price4pay = math.max(1, math.floor(price4 * PetService.GetSlotPriceMultiplier(buyer) + 0.5))
+check("скидка Upgrade-питомцев уменьшает цену", price4pay < price4,
+	string.format("%d -> %d", price4, price4pay))
+VaultService.addCoins(buyer, price4pay)
 coinsBefore = VaultService.getCoins(buyer)
 prompt4.Triggered:Fire(buyer)
 check("место 4 куплено", SlotService.getOpenSlots(buyerIndex, "Money") == 4, SlotService.getOpenSlots(buyerIndex, "Money"))
-check("монеты списаны", math.abs(VaultService.getCoins(buyer) - (coinsBefore - price4)) < 0.001,
-	string.format("%.1f -> %.1f", coinsBefore, VaultService.getCoins(buyer)))
+check("монеты списаны со скидкой", math.abs(VaultService.getCoins(buyer) - (coinsBefore - price4pay)) < 0.001,
+	string.format("%.1f -> %.1f", VaultService.getCoins(buyer), coinsBefore - price4pay))
 check("купленное место стало обычным", money4:GetAttribute("SlotState") == "open", money4:GetAttribute("SlotState"))
 check("следующим стало место 5", money5:GetAttribute("SlotState") == "next", money5:GetAttribute("SlotState"))
 check("место 6 осталось скрытым", money6:GetAttribute("SlotState") == "hidden", money6:GetAttribute("SlotState"))
@@ -575,6 +593,164 @@ check("нормализованный банк содержит только м�
 check("неизвестный цех отфильтрован", malformedOwned.Unknown == nil)
 MOCK.removePlayer(1003)
 MOCK.step(2)
+
+-- 9.11. Сущности питомцев (PetService v6.2): у каждого открытого слота
+-- живёт валидный питомец, ростер реплицируется клиенту JSON'ом.
+local viewer = MOCK.addPlayer(1001, "Тестер")
+MOCK.step(2)
+local viewerIndex = PlotService.getPlotIndex(viewer)
+check("зритель получил участок", viewerIndex ~= nil, viewerIndex)
+local viewerCounts = SlotService.getOpenCounts(viewer)
+check("открытые места зрителя учтены",
+	viewerCounts.Money == 4 and viewerCounts.Research == 4 and viewerCounts.Upgrade == 3,
+	string.format("M=%d R=%d U=%d", viewerCounts.Money, viewerCounts.Research, viewerCounts.Upgrade))
+
+local viewerPets = PetService.GetPets(viewer)
+check("ростер зрителя есть", type(viewerPets) == "table")
+local petTotal, petNames, petsOk = 0, {}, true
+for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
+	local open = viewerCounts[f]
+	local n = 0
+	for slot, pet in pairs((viewerPets and viewerPets[f]) or {}) do
+		n += 1
+		local spOk, rarOk, lvlOk, nameOk = false, false, false, false
+		for _, sp in ipairs(MapConfig.Pets.Species[f]) do
+			if sp.id == pet.sp then spOk = true end
+		end
+		rarOk = MapConfig.Pets.Rarities[pet.r] ~= nil
+		lvlOk = type(pet.lvl) == "number" and pet.lvl >= 1 and pet.lvl <= MapConfig.Pets.MaxLevel
+		nameOk = type(pet.name) == "string" and utf8.len(pet.name) ~= nil
+			and utf8.len(pet.name) <= MapConfig.Pets.NameMaxLen
+		if not (spOk and rarOk and lvlOk and nameOk) then petsOk = false end
+		if petNames[pet.name] then petsOk = false end
+		petNames[pet.name] = true
+		if type(slot) ~= "number" or slot < 1 or slot > open then petsOk = false end
+	end
+	check("в цехе " .. f .. " по одному валидному питомцу на открытый слот", n == open,
+		string.format("%d из %d", n, open))
+	petTotal += n
+end
+check("все питомцы валидны и имена уникальны", petsOk)
+check("всего питомцев = сумме открытых мест",
+	petTotal == viewerCounts.Money + viewerCounts.Research + viewerCounts.Upgrade,
+	petTotal)
+local rosterJSON = PetService.GetRosterJSON(viewer)
+check("ростер опубликован в ReplicatedStorage", type(rosterJSON) == "string" and #rosterJSON > 0)
+local jsonOk, jsonPets = pcall(function() return game:GetService("HttpService"):JSONDecode(rosterJSON) end)
+check("JSON ростера декодируется и полон",
+	jsonOk and type(jsonPets) == "table" and jsonPets.Money ~= nil
+		and (jsonPets.Money[1] ~= nil or jsonPets.Money["1"] ~= nil))
+check("питомец живёт в купленном слоте 4 банка", PetService.GetPet(viewer, "Money", 4) ~= nil)
+check("питомец живёт в купленном слоте 4 лаборатории", PetService.GetPet(viewer, "Research", 4) ~= nil)
+
+-- 9.12. Кепы множителей: сильнейший возможный ростер упирается в потолок.
+stored["slots_1005"] = {
+	Money = { ["4"] = true, ["5"] = true, ["6"] = true, ["7"] = true, ["8"] = true, ["9"] = true, ["10"] = true },
+	Upgrade = { ["4"] = true, ["5"] = true, ["6"] = true, ["7"] = true, ["8"] = true, ["9"] = true, ["10"] = true },
+}
+do
+	local whaleMoney, whaleUpgrade = {}, {}
+	for i = 1, 10 do
+		whaleMoney[i] = { sp = "Coinpup", r = "Legendary", lvl = 25, name = "Кит" .. i, born = 1 }
+		whaleUpgrade[i] = { sp = "Helix", r = "Legendary", lvl = 25, name = "Тюнинг" .. i, born = 1 }
+	end
+	local petStore = MOCK.getStoreData(MapConfig.Pets.StoreName)
+	petStore["pets_1005"] = { Money = whaleMoney, Upgrade = whaleUpgrade }
+end
+local whale = MOCK.addPlayer(1005, "Кит")
+MOCK.step(2)
+check("кеп дохода: множитель не выше MaxEffectBonus",
+	math.abs(PetService.GetIncomeMultiplier(whale) - MapConfig.Pets.MaxEffectBonus) < 0.001,
+	string.format("×%.3f", PetService.GetIncomeMultiplier(whale)))
+check("кеп скидки: не ниже 1 − MaxDiscount",
+	math.abs(PetService.GetSlotPriceMultiplier(whale) - (1 - MapConfig.Pets.MaxDiscount)) < 0.001,
+	string.format("×%.3f", PetService.GetSlotPriceMultiplier(whale)))
+
+-- 9.13. Битый сейв питомцев чинится при входе (зеркало a5abcec).
+local petStore = MOCK.getStoreData(MapConfig.Pets.StoreName)
+petStore["pets_1004"] = {
+	Money = {
+		[1] = { sp = "Coinpup", r = "Common", lvl = 1, name = "Хороший", born = 1 },
+		[2] = { sp = "NoSuch", r = "Common", lvl = 1, name = "БитыйВид", born = 1 },
+		[5] = { sp = "Piggy", r = "Rare", lvl = 1, name = "Лишний", born = 1 },
+	},
+	Research = {
+		[1] = { sp = "Owlby", r = "Hack", lvl = 1, name = "БитаяРедкость", born = 1 },
+	},
+	Upgrade = {
+		[1] = { sp = "Helix", r = "Legendary", lvl = 999, name = "" },
+	},
+}
+local broken = MOCK.addPlayer(1004, "БитыйСейв")
+MOCK.step(2)
+local brokenPets = PetService.GetPets(broken)
+check("битый сейв загрузился", type(brokenPets) == "table")
+check("неизвестный вид выброшен и слот достроен",
+	brokenPets ~= nil and brokenPets.Money[2] ~= nil and brokenPets.Money[2].sp ~= "NoSuch",
+	brokenPets and brokenPets.Money[2] and brokenPets.Money[2].sp)
+check("питомец вне открытого слота выброшен",
+	brokenPets ~= nil and brokenPets.Money[5] == nil)
+check("битая редкость выброшена и слот достроен",
+	brokenPets ~= nil and brokenPets.Research[1] ~= nil
+		and MapConfig.Pets.Rarities[brokenPets.Research[1].r] ~= nil,
+	brokenPets and brokenPets.Research[1] and brokenPets.Research[1].r)
+check("урезанный уровень приведён к валидному",
+	brokenPets ~= nil and brokenPets.Upgrade[1] ~= nil
+		and brokenPets.Upgrade[1].lvl >= 1 and brokenPets.Upgrade[1].lvl <= MapConfig.Pets.MaxLevel,
+	brokenPets and brokenPets.Upgrade[1] and brokenPets.Upgrade[1].lvl)
+check("пустое имя перегенерировано",
+	brokenPets ~= nil and brokenPets.Upgrade[1] ~= nil
+		and utf8.len(brokenPets.Upgrade[1].name) ~= nil and utf8.len(brokenPets.Upgrade[1].name) >= 1,
+	brokenPets and brokenPets.Upgrade[1] and brokenPets.Upgrade[1].name)
+local brokenTotal = 0
+for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
+	for _ in brokenPets[f] do brokenTotal += 1 end
+end
+check("после починки ростер полон (3 на цех)", brokenTotal == 9, brokenTotal)
+
+-- 9.14. Переименование: пресет, только своё имя, rate-limit 1/сек.
+local remotesFolder = game:GetService("ReplicatedStorage"):FindFirstChild("PetFactoryRemotes")
+local petEvent = remotesFolder and remotesFolder:FindFirstChild("PetEvent")
+check("RemoteEvent PetEvent создан", petEvent ~= nil)
+local named = PetService.GetPet(viewer, "Money", 1)
+local oldName = named and named.name
+petEvent:FireServer(viewer, "rerollName", "Money", 1)
+local newName = PetService.GetPet(viewer, "Money", 1).name
+check("переименование сменило имя", newName ~= oldName, string.format("%s -> %s", oldName, newName))
+petEvent:FireServer(viewer, "rerollName", "Money", 1)
+check("rate-limit блокирует мгновенный повтор",
+	PetService.GetPet(viewer, "Money", 1).name == newName,
+	PetService.GetPet(viewer, "Money", 1).name)
+petEvent:FireServer(viewer, "rerollName", "Money", 99)
+check("слот вне диапазона не трогается",
+	PetService.GetPet(viewer, "Money", 1).name == newName)
+petEvent:FireServer(viewer, "rerollName", "UnknownFactory", 1)
+check("неизвестный цех не трогает ростер",
+	PetService.GetPet(viewer, "Money", 1).name == newName)
+
+-- 9.15. Персистентность: ростер переживает перезаход байт в байт.
+local jsonBefore = PetService.GetRosterJSON(viewer)
+MOCK.removePlayer(1001)
+MOCK.step(2)
+local viewerBack = MOCK.addPlayer(1001, "Тестер")
+MOCK.step(2)
+local jsonAfter = PetService.GetRosterJSON(viewerBack)
+check("питомцы пережили перезаход без изменений",
+	type(jsonBefore) == "string" and jsonBefore == jsonAfter,
+	jsonAfter and #jsonAfter)
+
+-- Клиентскому разделу нужен ровно один владелец с ростером:
+-- убираем всех, кроме зрителя 1001 (в том числе «Чужой» ещё из раздела 7).
+do
+	local playersSvc = game:GetService("Players")
+	for _, pl in ipairs(playersSvc:GetPlayers()) do
+		if pl.UserId ~= 1001 then MOCK.removePlayer(pl.UserId) end
+	end
+end
+MOCK.step(2)
+check("для клиентского рендера остался один владелец",
+	#game:GetService("Players"):GetPlayers() == 1,
+	#game:GetService("Players"):GetPlayers())
 
 line()
 print("10. Анимация интерьера (MapClientFX.client.lua)")
@@ -685,6 +861,98 @@ end
 check("груз гаснет у края ленты", faded > 0, faded)
 
 line()
+print("11. Питомцы: клиентский рендер (MapClientFX)")
+
+-- Модели питомцев строятся ТОЛЬКО на клиенте из JSON-ростера:
+-- серверный бюджет деталей не вырос ни на одну BasePart.
+local builtPets = {}
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("Model") and d:GetAttribute("IsPet") then
+		table.insert(builtPets, d)
+	end
+end
+check("модели питомцев построены на клиенте", #builtPets == 11, #builtPets)
+
+local completePets = 0
+for _, m in ipairs(builtPets) do
+	local body = m:FindFirstChild("Body")
+	local gui = body and body:FindFirstChildOfClass("BillboardGui")
+	local label = gui and gui:FindFirstChildWhichIsA("TextLabel")
+	local eyeL = m:FindFirstChild("EyeL")
+	local eyeR = m:FindFirstChild("EyeR")
+	if body and gui and label and eyeL and eyeR and m.PrimaryPart == body then
+		completePets += 1
+	end
+end
+check("у каждого питомца тело, глаза и табличка с именем", completePets == #builtPets,
+	string.format("%d из %d", completePets, #builtPets))
+
+-- Табличка несёт имя, уровень и цвет редкости.
+local sampleModel, sampleLabel
+for _, m in ipairs(builtPets) do
+	if m.Name == "Pet_Money_01" then
+		sampleModel = m
+		local body = m:FindFirstChild("Body")
+		local gui = body and body:FindFirstChildOfClass("BillboardGui")
+		sampleLabel = gui and gui:FindFirstChildWhichIsA("TextLabel")
+	end
+end
+check("питомец Money-слота 1 найден по имени модели", sampleModel ~= nil, sampleModel and sampleModel.Name)
+check("на табличке имя, уровень и вид",
+	sampleLabel ~= nil and string.find(sampleLabel.Text, "· Ур.", 1, true) ~= nil,
+	sampleLabel and sampleLabel.Text)
+
+-- Тело стоит над падом своего слота (базовая поза до bob-анимации).
+local ownerPlot = PlotService.getPlotByIndex(viewerIndex)
+local ownerMoney = ownerPlot and labOf(ownerPlot, "Money") or nil
+local ownerPad = ownerMoney and slotModel(ownerMoney, 1)
+		and slotModel(ownerMoney, 1):FindFirstChild("SlotPad") or nil
+local sampleBody = sampleModel and sampleModel:FindFirstChild("Body")
+check("питомец висит над своим падом",
+	ownerPad ~= nil and sampleBody ~= nil
+		and math.abs(sampleBody.CFrame.Position.X - ownerPad.CFrame.Position.X) < 0.01
+		and math.abs(sampleBody.CFrame.Position.Z - ownerPad.CFrame.Position.Z) < 0.01
+		and sampleBody.CFrame.Position.Y > ownerPad.CFrame.Position.Y,
+	sampleBody and string.format("ΔY=%.2f", sampleBody.CFrame.Position.Y - ownerPad.CFrame.Position.Y))
+
+-- Pop-in завершился: масштаб вернулся к единице.
+local fullScale = 0
+for _, m in ipairs(builtPets) do
+	if m:GetScale() == 1 then fullScale += 1 end
+end
+check("pop-in завершился у всех питомцев", fullScale == #builtPets,
+	string.format("%d из %d", fullScale, #builtPets))
+
+-- Чужим игрокам (LocalPlayer ≠ владельцу) ClickDetector не ставится.
+local detectors = 0
+for _, m in ipairs(builtPets) do
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("ClickDetector") then detectors += 1 end
+	end
+end
+check("без владельца ClickDetector не создаётся", detectors == 0, detectors)
+
+-- Серверный бюджет не вырос: клиентские тела питомцев живут в Model с
+-- атрибутом IsPet и в счёт MapBuilder не входят (RenderMode = "client").
+local function underPetModel(inst)
+	local node = inst
+	while node do
+		if node:IsA("Model") and node:GetAttribute("IsPet") then return true end
+		node = node.Parent
+	end
+	return false
+end
+local mapRoot = workspace:FindFirstChild("Map")
+local serverParts = 0
+if mapRoot then
+	for _, d in ipairs(mapRoot:GetDescendants()) do
+		if d:IsA("BasePart") and not underPetModel(d) then serverParts += 1 end
+	end
+end
+check("после клиентского рендера серверный бюджет не вырос (9637)",
+	serverParts == 9637, serverParts)
+
+line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))
 if failures > 0 then error("проверки не пройдены: " .. failures) end
 '''
@@ -693,7 +961,7 @@ p = []
 p.append("--!nonstrict\n-- Драйвер офлайн-проверки (генерируется build_combined.py)\n\n")
 p.append("local MOCK = (loadstring(" + luau_str(mock_src) + ', "@mock.luau"))()\n')
 p.append("MOCK.setup({\n")
-for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService", "ResearchService", "SlotService"):
+for k in ("MapConfig", "MapBuilder", "PlotBuilder", "PlotService", "VaultService", "ResearchService", "PetService", "SlotService"):
     p.append("\t%s = %s,\n" % (k, luau_str(modules[k])))
 p.append("})\n\n")
 p.append("MOCK.ENV.SERVERMAIN = %s\n\n" % luau_str(modules["ServerMain"]))

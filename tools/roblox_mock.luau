@@ -392,6 +392,7 @@ local ClassParents = {
 	Folder = "Instance",
 	ModuleScript = "Instance",
 	Script = "Instance",
+	ClickDetector = "Instance",
 	SurfaceGui = "GuiBase",
 	BillboardGui = "GuiBase",
 	Frame = "GuiBase",
@@ -413,11 +414,14 @@ local ClassParents = {
 	PointLight = "Instance",
 }
 
--- События, которые есть у конкретных классов
+-- События, которые есть у конкретных классов.
+-- RemoteEvent: OnServerEvent — сигнал сервера; FireServer — метод
+-- (клиентский вызов), он подаёт в тот же сигнал, см. InstanceMT.FireServer.
 local CLASS_EVENTS = {
 	ProximityPrompt = { "Triggered" },
 	BindableEvent = { "Event" },
-	RemoteEvent = { "FireServer", "OnServerEvent" },
+	RemoteEvent = { "OnServerEvent" },
+	ClickDetector = { "MouseClick" },
 	Player = { "CharacterAdded", "AncestryChanged" },
 }
 
@@ -574,6 +578,14 @@ function InstanceMT.Fire(self, ...)
 	if signal then signal:Fire(...) end
 end
 
+-- RemoteEvent:FireServer — клиент шлёт событие серверу (OnServerEvent).
+-- В офлайн-проверках так имитируется вызов клиента.
+function InstanceMT.FireServer(self, ...)
+	local signals = rawget(self, "_signals")
+	local signal = signals and signals["OnServerEvent"]
+	if signal then signal:Fire(...) end
+end
+
 function InstanceMT.GetAttribute(self, key)
 	return rawget(self, "_attributes")[key]
 end
@@ -599,6 +611,13 @@ function InstanceMT.Clone(self)
 end
 
 function InstanceMT.PivotTo(self, cf) end
+-- Model:ScaleTo — pop-in питомцев; масштаб хранится, геометрия не считается.
+function InstanceMT.ScaleTo(self, scale)
+	rawset(self, "_scale", scale)
+end
+function InstanceMT.GetScale(self)
+	return rawget(self, "_scale") or 1
+end
 function InstanceMT.GetPivot(self)
 	local class = rawget(self, "_class")
 	if class == "Part" or class == "SpawnLocation" or class == "Camera" then
@@ -768,6 +787,197 @@ function UserSettingsService:GetService(_name)
 	return UserGameSettings
 end
 
+-- ══════════════════════════════════════════════════════════════
+--  HttpService:JSONEncode / JSONDecode (минимальный JSON)
+--  Нужен ростеру питомцев (PetService → StringValue → MapClientFX).
+-- ══════════════════════════════════════════════════════════════
+local function jsonEscape(s)
+	s = string.gsub(s, "\\", "\\\\")
+	s = string.gsub(s, "\"", "\\\"")
+	s = string.gsub(s, "\n", "\\n")
+	s = string.gsub(s, "\r", "\\r")
+	s = string.gsub(s, "\t", "\\t")
+	s = string.gsub(s, "[%z\1-\31]", function(c)
+		return string.format("\\u%04x", string.byte(c))
+	end)
+	return s
+end
+
+local jsonEncodeValue
+
+local function jsonIsArray(t)
+	local count, maxIndex = 0, 0
+	for k in pairs(t) do
+		if type(k) ~= "number" or k < 1 or k % 1 ~= 0 then return false end
+		count += 1
+		if k > maxIndex then maxIndex = k end
+	end
+	return count == maxIndex -- пустая таблица тоже «массив» (0 == 0)
+end
+
+jsonEncodeValue = function(value)
+	local t = type(value)
+	if t == "nil" then
+		return "null"
+	elseif t == "boolean" then
+		return value and "true" or "false"
+	elseif t == "number" then
+		if value ~= value or value == math.huge or value == -math.huge then return "null" end
+		if value % 1 == 0 and math.abs(value) < 2 ^ 53 then
+			return string.format("%d", value)
+		end
+		return string.format("%.14g", value)
+	elseif t == "string" then
+		return "\"" .. jsonEscape(value) .. "\""
+	elseif t == "table" then
+		if jsonIsArray(value) then
+			local n = 0
+			for k in pairs(value) do if k > n then n = k end end
+			local parts = {}
+			for i = 1, n do parts[i] = jsonEncodeValue(value[i]) end
+			return "[" .. table.concat(parts, ",") .. "]"
+		end
+		local parts = {}
+		for k, v in pairs(value) do
+			local key = if type(k) == "string" then k else tostring(k)
+			parts[#parts + 1] = "\"" .. jsonEscape(key) .. "\":" .. jsonEncodeValue(v)
+		end
+		return "{" .. table.concat(parts, ",") .. "}"
+	end
+	error("JSONEncode: неподдерживаемый тип " .. t, 0)
+end
+
+local function jsonDecode(str)
+	if type(str) ~= "string" then error("JSONDecode: ожидается строка", 2) end
+	local pos = 1
+	local len = #str
+	local parseValue
+
+	local function skipWs()
+		while pos <= len do
+			local c = str:sub(pos, pos)
+			if c == " " or c == "\t" or c == "\n" or c == "\r" then pos += 1 else break end
+		end
+	end
+
+	local function fail(msg)
+		error("JSONDecode: " .. msg .. " (позиция " .. pos .. ")", 0)
+	end
+
+	local function parseString()
+		pos += 1 -- кавычка
+		local buf = {}
+		while pos <= len do
+			local c = str:sub(pos, pos)
+			if c == "\"" then
+				pos += 1
+				return table.concat(buf)
+			elseif c == "\\" then
+				pos += 1
+				local esc = str:sub(pos, pos)
+				if esc == "n" then buf[#buf + 1] = "\n"
+				elseif esc == "r" then buf[#buf + 1] = "\r"
+				elseif esc == "t" then buf[#buf + 1] = "\t"
+				elseif esc == "b" then buf[#buf + 1] = "\b"
+				elseif esc == "f" then buf[#buf + 1] = "\f"
+				elseif esc == "u" then
+					local cp = tonumber(str:sub(pos + 1, pos + 4), 16)
+					if not cp then fail("битый \\u-эскейп") end
+					pos += 4
+					if cp < 0x80 then
+						buf[#buf + 1] = string.char(cp)
+					elseif cp < 0x800 then
+						buf[#buf + 1] = string.char(
+							bit32.bor(0xC0, bit32.rshift(cp, 6)),
+							bit32.bor(0x80, bit32.band(cp, 0x3F)))
+					else
+						buf[#buf + 1] = string.char(
+							bit32.bor(0xE0, bit32.rshift(cp, 12)),
+							bit32.bor(0x80, bit32.band(bit32.rshift(cp, 6), 0x3F)),
+							bit32.bor(0x80, bit32.band(cp, 0x3F)))
+					end
+				else
+					buf[#buf + 1] = esc
+				end
+				pos += 1
+			else
+				buf[#buf + 1] = c
+				pos += 1
+			end
+		end
+		fail("незакрытая строка")
+	end
+
+	local function parseNumber()
+		local s = str:match("^-?%d+%.?%d*[eE][%+%-]?%d+", pos)
+			or str:match("^-?%d+%.?%d*", pos)
+		if not s then fail("битое число") end
+		pos += #s
+		return tonumber(s)
+	end
+
+	parseValue = function()
+		skipWs()
+		local c = str:sub(pos, pos)
+		if c == "\"" then return parseString() end
+		if c == "{" then
+			pos += 1
+			local out = {}
+			skipWs()
+			if str:sub(pos, pos) == "}" then pos += 1 return out end
+			while true do
+				skipWs()
+				if str:sub(pos, pos) ~= "\"" then fail("ожидался ключ") end
+				local key = parseString()
+				skipWs()
+				if str:sub(pos, pos) ~= ":" then fail("ожидалось двоеточие") end
+				pos += 1
+				out[key] = parseValue()
+				skipWs()
+				local ch = str:sub(pos, pos)
+				pos += 1
+				if ch == "}" then return out end
+				if ch ~= "," then fail("ожидалась запятая или }") end
+			end
+		end
+		if c == "[" then
+			pos += 1
+			local out = {}
+			skipWs()
+			if str:sub(pos, pos) == "]" then pos += 1 return out end
+			local i = 1
+			while true do
+				out[i] = parseValue()
+				i += 1
+				skipWs()
+				local ch = str:sub(pos, pos)
+				pos += 1
+				if ch == "]" then return out end
+				if ch ~= "," then fail("ожидалась запятая или ]") end
+			end
+		end
+		if str:sub(pos, pos + 3) == "true" then pos += 4 return true end
+		if str:sub(pos, pos + 4) == "false" then pos += 5 return false end
+		if str:sub(pos, pos + 3) == "null" then pos += 4 return nil end
+		if c == "-" or (c >= "0" and c <= "9") then return parseNumber() end
+		fail("неизвестный символ " .. tostring(c))
+	end
+
+	local result = parseValue()
+	skipWs()
+	if pos <= len then fail("лишние символы в конце") end
+	return result
+end
+
+local HttpService = makeService("HttpService")
+-- Колонный вызов (HttpService:JSONEncode(v)) передаёт self первым аргументом.
+function HttpService.JSONEncode(_self, value)
+	return jsonEncodeValue(value)
+end
+function HttpService.JSONDecode(_self, text)
+	return jsonDecode(text)
+end
+
 local services = {
 	ReplicatedStorage = ReplicatedStorage,
 	ServerStorage = ServerStorage,
@@ -780,7 +990,7 @@ local services = {
 	UserInputService = UserInputService,
 	DataStoreService = DataStoreService,
 	Players = Players,
-	HttpService = makeService("HttpService"),
+	HttpService = HttpService,
 }
 
 local game = {
@@ -795,10 +1005,13 @@ local game = {
 }
 
 local function makeRandom(seed)
-	local state = math.floor(seed) % 2147483647
+	-- Без аргумента (Random.new()) — фиксированное зерно: офлайн-прогон
+	-- воспроизводимый, редкости питомцев одинаковы от запуска к запуску.
+	local state = math.floor(seed or 20261221) % 2147483647
 	if state <= 0 then state = 1 end
 	local rand = {}
 	function rand:NextNumber(a, b)
+		if a == nil then a, b = 0, 1 end -- NextNumber() → [0, 1), как в Roblox
 		state = (state * 48271) % 2147483647
 		local u = state / 2147483647
 		return a + u * (b - a)
@@ -1047,6 +1260,15 @@ return ResearchService
 local SlotService = {}
 function SlotService.start(mapFolder: Instance) end
 return SlotService
+]])
+	serverScriptService.PetService = registerModule(serverScriptService, "PetService",
+		sources.PetService or [[
+local PetService = {}
+function PetService.start(mapFolder: Instance) end
+function PetService.GetIncomeMultiplier(player) return 1 end
+function PetService.GetResearchSpeedMultiplier(player) return 1 end
+function PetService.GetSlotPriceMultiplier(player) return 1 end
+return PetService
 ]])
 	MOCK.sources = sources
 	return MOCK

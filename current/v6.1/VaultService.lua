@@ -14,8 +14,12 @@
 	   ступенями. Скрытые детали не участвуют в физике.
 2) Доход капает от ОТКРЫТЫХ мест питомцев: база фабрики плюс вклад
    каждого открытого места (закрытые «призрачные» места дохода не дают,
-   пока их не купят). Деньги идут и на счёт игрока (leaderstats.Coins),
-   и в баланс хранилища — поэтому копится и то, что видно снаружи.
+   пока их не купят). С v6.2 базовый доход умножается на мощность
+   Money-питомцев владельца (PetService.GetIncomeMultiplier, кеп
+   MapConfig.Pets.MaxEffectBonus) — множитель применяется в момент
+   начисления тика, поле vault.income остаётся базовым. Деньги идут
+   и на счёт игрока (leaderstats.Coins), и в баланс хранилища —
+   поэтому копится и то, что видно снаружи.
 3) Створка двери открывается и закрывается промптом «E» у пульта у проёма.
    Створка круглая, вращается вокруг вертикальной петли и уходит внутрь
    аннекса; в зале цеха она не ходит. Угол открывания ЗНАКОВЫЙ
@@ -40,7 +44,8 @@
 	обработчик проверяет, что игрок владеет участком. Ручная выдача денег
 	существует только как серверный API для отладочных команд в Studio.
 
-	Зависимости: ReplicatedStorage/Shared/MapConfig, ServerScriptService/PlotService
+	Зависимости: ReplicatedStorage/Shared/MapConfig,
+	ServerScriptService/PlotService, /PetService (v6.2)
 ]]
 
 local Players = game:GetService("Players")
@@ -49,6 +54,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
 local PlotService = require(ServerScriptService.PlotService)
+local PetService = require(ServerScriptService.PetService)
 
 local VaultService = {}
 
@@ -435,7 +441,11 @@ local function update(dt: number)
 			if vault.accrued >= V.IncomeTick then
 				local ticks = math.floor(vault.accrued / V.IncomeTick)
 				vault.accrued -= ticks * V.IncomeTick
+				-- v6.2: Money-питомцы умножают базовый доход (кеп в
+				-- MapConfig.Pets.MaxEffectBonus); множитель живой —
+				-- считается на сервере каждый тик по ростеру владельца.
 				local gain = ticks * V.IncomeTick * vault.income
+					* PetService.GetIncomeMultiplier(vault.owner)
 				vault.balance += gain * V.VaultShare
 				local state = playerState[vault.owner.UserId]
 				if state then

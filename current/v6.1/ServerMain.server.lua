@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	ServerMain v6.1 «фабрики Igra»
+	ServerMain v6.2 «pet entities» (на базе фабрик Igra)
 	Путь: ServerScriptService/ServerMain (Script)
 
 	Сборка: свет → спокойная земля и лесной горизонт → кольцевая без нахлёстов
@@ -20,6 +20,7 @@ local PlotBuilder = require(ReplicatedStorage.Shared.PlotBuilder)
 local PlotService = require(ServerScriptService.PlotService)
 local VaultService = require(ServerScriptService.VaultService)
 local ResearchService = require(ServerScriptService.ResearchService)
+local PetService = require(ServerScriptService.PetService)
 local SlotService = require(ServerScriptService.SlotService)
 
 local part = MapBuilder.part
@@ -627,7 +628,14 @@ VaultService.start(Map)
 ResearchService.start(Map)
 
 -- ═══════════════════════════════════════════════════════════════
---  8d. МЕСТА ПИТОМЦЕВ: покупка, оплата, сохранение и синхронизация
+--  8d. ПИТОМЦЫ v6.2: сущности, редкости, мощность и ростер клиенту.
+--  Старт ДО SlotService: тот при входе игрока зовёт PetService.InitPlayer
+--  и при покупке — SyncSlots, а Publish требует готовый remotes-фолдер.
+-- ═══════════════════════════════════════════════════════════════
+PetService.start(Map)
+
+-- ═══════════════════════════════════════════════════════════════
+--  8e. МЕСТА ПИТОМЦЕВ: покупка, оплата, сохранение и синхронизация
 -- ═══════════════════════════════════════════════════════════════
 SlotService.start(Map)
 

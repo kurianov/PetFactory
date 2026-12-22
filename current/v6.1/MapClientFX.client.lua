@@ -1,6 +1,7 @@
 --!nonstrict
 --[[
-	MapClientFX v6.1 — сегментный SlotGlow, локальные анимации, LOD и авто-режим качества.
+	MapClientFX v6.2 — сегментный SlotGlow, локальные анимации, LOD,
+	авто-режим качества и КЛИЕНТСКИЙ РЕНДЕР ПИТОМЦЕВ.
 	Путь: StarterPlayer/StarterPlayerScripts/MapClientFX  (LocalScript)
 
 	Что делает:
@@ -11,7 +12,12 @@
 	  5) SlotGlow — два десятисегментных SurfaceGui-ободка на слот; дальние GUI отключаются,
      скрытые места (SlotState = "hidden", их снял сервер после покупки) не светятся;
 	  6) LOD      — участки: полный / сводка / выгружен + билборды по дистанции;
-	  7) чистка декора, если StreamingEnabled выключен.
+	  7) чистка декора, если StreamingEnabled выключен;
+	  8) питомцы v6.2 — ростер из ReplicatedStorage/PetFactoryRemotes
+	     (StringValue «Roster_<userId>», JSON от PetService): модели
+	     строятся ТОЛЬКО на клиенте (бюджет сервера не растёт), стоят
+	     над падами своих слотов, подпрыгивают и моргают; своё имя
+	     меняется кликом (RemoteEvent PetEvent → сервер, пресет).
 
 	Всё значения — из MapConfig.LOD (один источник правды с сервером).
 ]]
@@ -388,7 +394,270 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- ═══════════════════════════════════════════════════════════════
---  7. СТАРТ
+--  7. ПИТОМЦЫ v6.2: ростер сервера → модели над падами слотов
+--
+--  Сервер (PetService) шлёт JSON-ростер в StringValue «Roster_<userId>»
+--  (ReplicatedStorage/PetFactoryRemotes) и не строит НИ ОДНОЙ детали —
+--  модели (5 частей + BillboardGui) создаёт этот блок на клиенте.
+--  Обновление ростера опрашивается по тику (Value/существование),
+--  потому что PropertySignal'ы эмулятора не стреляют; в Roblox тот же
+--  код работает через обычное чтение свойства.
+-- ═══════════════════════════════════════════════════════════════
+local PetHttpService = game:GetService("HttpService")
+local PetReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PETCFG, PETMAP
+do
+	local ok, cfg = pcall(function()
+		return require(game:GetService("ReplicatedStorage").Shared.MapConfig)
+	end)
+	if ok and cfg and cfg.Pets then
+		PETCFG = cfg.Pets
+		PETMAP = cfg
+	end
+end
+
+local petModels = {}   -- [Model] = базовый CFrame (опора для bob)
+local builtByKey = {}  -- ["userId|factory|slot"] = Model
+local rosterSync = {}  -- [StringValue] = { uid = number, seen = string }
+
+local PET_FACTORIES = { "Money", "Research", "Upgrade" }
+
+local function petKey(userId: number, factory: string, slot: number): string
+	return string.format("%d|%s|%d", userId, factory, slot)
+end
+
+local function findSpecies(factory: string, spId: any)
+	for _, sp in ipairs(PETCFG.Species[factory] or {}) do
+		if sp.id == spId then return sp end
+	end
+	return nil
+end
+
+-- Якорь — пад слота: участок (OwnerUserId) → цех (LabKey) →
+-- PetSlot_XX → SlotPad. Дополнительных атрибутов не нужно.
+local function anchorFor(userId: number, factory: string, slot: number)
+	for _, plot in plots do
+		if plot:IsA("Model") and plot:GetAttribute("OwnerUserId") == userId then
+			for _, child in plot:GetChildren() do
+				if child:IsA("Model") and child:GetAttribute("LabKey") == factory then
+					local slots = child:FindFirstChild("Slots")
+					local slotModel = slots and slots:FindFirstChild(string.format("PetSlot_%02d", slot))
+					local pad = slotModel and slotModel:FindFirstChild("SlotPad")
+					if pad then return pad, plot end
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+local function buildPetModel(ownerUserId: number, factory: string, slot: number,
+	pet: any, pad: BasePart, plot: Model)
+	local spDef = findSpecies(factory, pet.sp)
+	if not spDef then return nil end
+	local rar = PETCFG.Rarities[pet.r] or PETCFG.Rarities.Common
+	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
+
+	-- Сначала базовая поза над падом: глаза и уши строятся ОТ body.CFrame,
+	-- иначе они остались бы стоять на нуле, пока тело переезжает.
+	local baseCF = pad.CFrame * CFrame.new(0, pad.Size.Y * 0.5 + 1.4, 0)
+
+	local model = Instance.new("Model")
+	model.Name = string.format("Pet_%s_%02d", factory, slot)
+
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Shape = if spDef.shape == "Bot" then Enum.PartType.Block else Enum.PartType.Ball
+	body.Size = Vector3.new(2.2, 2.2, 2.2)
+	body.Color = spDef.body
+	body.Material = Enum.Material.SmoothPlastic
+	body.Anchored = true
+	body.CanCollide = false
+	body.CanQuery = false
+	body.CanTouch = false
+	body.CFrame = baseCF
+	body.Parent = model
+
+	for _, sx in ipairs({ -0.55, 0.55 }) do
+		local eye = Instance.new("Part")
+		eye.Name = if sx < 0 then "EyeL" else "EyeR"
+		eye.Shape = Enum.PartType.Ball
+		eye.Size = Vector3.new(0.34, 0.34, 0.34)
+		eye.Color = Color3.new(0, 0, 0)
+		eye.Anchored = true
+		eye.CanCollide = false
+		eye.CanQuery = false
+		eye.CanTouch = false
+		eye.CFrame = body.CFrame * CFrame.new(sx, 0.25, -1.0)
+		eye.Parent = model
+
+		if spDef.shape ~= "Blob" then
+			local ear = Instance.new("Part")
+			ear.Name = if sx < 0 then "EarL" else "EarR"
+			ear.Shape = Enum.PartType.Block
+			ear.Size = Vector3.new(0.4, 0.7, 0.25)
+			ear.Color = spDef.body
+			ear.Anchored = true
+			ear.CanCollide = false
+			ear.CanQuery = false
+			ear.CanTouch = false
+			ear.CFrame = body.CFrame * CFrame.new(sx * 0.9, 1.25, 0)
+				* CFrame.Angles(0, 0, math.rad(if sx > 0 then -15 else 15))
+			ear.Parent = model
+		end
+	end
+
+	-- Имя, уровень и цвет редкости — BillboardGui, без лишних BasePart.
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "PetNameGui"
+	bb.Size = UDim2.fromOffset(120, 44)
+	bb.StudsOffset = Vector3.new(0, 2.2, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = SETTINGS.BillboardFarDistance
+	local tl = Instance.new("TextLabel")
+	tl.Size = UDim2.fromScale(1, 1)
+	tl.BackgroundTransparency = 1
+	tl.TextScaled = true
+	tl.Font = Enum.Font.Gotham
+	tl.TextColor3 = rar.color
+	tl.TextStrokeTransparency = 0.4
+	tl.Text = string.format("%s · Ур.%d\n%s", tostring(pet.name), lvl, spDef.ru)
+	tl.Parent = bb
+	bb.Parent = body
+
+	model.PrimaryPart = body
+	model:SetAttribute("IsPet", true)
+	model:SetAttribute("Phase", math.random() * math.pi * 2)
+	model.Parent = plot -- под LOD участка: сводка/выгрузка гасит BillboardGui
+	petModels[model] = baseCF
+
+	-- Переименование — только СВОИМ питомцем и только пресет (сервер
+	-- проверяет владельца и rate-limit; свободного текста нет).
+	if ownerUserId == player.UserId then
+		local cd = Instance.new("ClickDetector")
+		cd.MaxActivationDistance = 10
+		cd.Parent = body
+		cd.MouseClick:Connect(function()
+			local remotes = PetReplicatedStorage:FindFirstChild("PetFactoryRemotes")
+			local ev = remotes and remotes:FindFirstChild("PetEvent")
+			if ev then ev:FireServer("rerollName", factory, slot) end
+		end)
+	end
+
+	-- Pop-in: маленький шарик вырастает до полного размера.
+	model:ScaleTo(0.05)
+	task.spawn(function()
+		for i = 1, 10 do
+			model:ScaleTo(0.1 + 0.09 * i)
+			task.wait(0.03)
+		end
+		model:ScaleTo(1)
+	end)
+	return model
+end
+
+local function removeRosterModels(userId: number)
+	local prefix = tostring(userId) .. "|"
+	for key, model in builtByKey do
+		if key:sub(1, #prefix) == prefix then
+			petModels[model] = nil
+			model:Destroy()
+			builtByKey[key] = nil
+		end
+	end
+end
+
+local function applyRoster(userId: number, json: any)
+	if type(json) ~= "string" or json == "" then return end
+	local ok, pets = pcall(function() return PetHttpService:JSONDecode(json) end)
+	if not ok or type(pets) ~= "table" then return end
+	for _, factory in ipairs(PET_FACTORIES) do
+		local bySlot = pets[factory]
+		for slot = 1, PETMAP.Slots.Count do
+			local pet = nil
+			if type(bySlot) == "table" then
+				-- JSON: слоты — массив (числовые ключи) или объект (строковые).
+				local candidate = bySlot[slot] or bySlot[tostring(slot)]
+				if type(candidate) == "table" then pet = candidate end
+			end
+			local key = petKey(userId, factory, slot)
+			local existing = builtByKey[key]
+			if pet and not existing then
+				local pad, plot = anchorFor(userId, factory, slot)
+				if pad and plot then
+					local model = buildPetModel(userId, factory, slot, pet, pad, plot)
+					if model then builtByKey[key] = model end
+				end
+			elseif not pet and existing then
+				petModels[existing] = nil
+				existing:Destroy()
+				builtByKey[key] = nil
+			end
+		end
+	end
+end
+
+-- Опрос ростеров: ушедший владелец → StringValue удалён → модели убраны;
+-- обновлённый JSON → точечный дифф (только изменившиеся слоты).
+local function syncRosters()
+	local remotes = PetReplicatedStorage:FindFirstChild("PetFactoryRemotes")
+	if not remotes then return end
+	-- Сначала уборка: ростер пересоздался тем же uid после перезахода —
+	-- старый StringValue уничтожен, модели старого ростера сняты до сборки.
+	for sv, watch in rosterSync do
+		if not sv.Parent then
+			rosterSync[sv] = nil
+			removeRosterModels(watch.uid)
+		end
+	end
+	for _, child in remotes:GetChildren() do
+		if child:IsA("StringValue") and child.Name:sub(1, 7) == "Roster_" then
+			local uid = tonumber(child.Name:sub(8))
+			local watch = rosterSync[child]
+			if uid and (not watch or watch.seen ~= child.Value) then
+				rosterSync[child] = { uid = uid, seen = child.Value }
+				applyRoster(uid, child.Value)
+			end
+		end
+	end
+end
+
+-- Движение питомцев: покачивание, лёгкий поворот и моргание —
+-- девятый вид движения, идёт отдельным каналом от интерьера.
+local petAcc = 0
+RunService.Heartbeat:Connect(function(dt)
+	if not PETCFG then return end
+	petAcc += dt
+	if petAcc >= 0.15 then
+		petAcc = 0
+		syncRosters()
+	end
+	local now = os.clock()
+	for model, baseCF in pairs(petModels) do
+		if model.Parent then
+			local phase = model:GetAttribute("Phase") or 0
+			local tt = now * 1.6 + phase
+			model:PivotTo(baseCF
+				* CFrame.new(0, math.sin(tt) * 0.15, 0)
+				* CFrame.Angles(0, math.sin(tt * 0.5) * 0.1, 0))
+			local blink = (tt % 3.7) < 0.12
+			for _, ch in model:GetChildren() do
+				if ch.Name == "EyeL" or ch.Name == "EyeR" then
+					ch.Transparency = blink and 1 or 0
+				end
+			end
+		else
+			petModels[model] = nil
+		end
+	end
+end)
+
+-- Первичная сборка сразу при загрузке (не ждём первый тик).
+if PETCFG then syncRosters() end
+
+-- ═══════════════════════════════════════════════════════════════
+--  8. СТАРТ
 -- ═══════════════════════════════════════════════════════════════
 task.defer(collectBillboards)
 workspace.DescendantAdded:Connect(function(inst)
@@ -402,5 +671,5 @@ workspace.DescendantAdded:Connect(function(inst)
 	end
 end)
 
-print(string.format("[MapClientFX] v6.1 запущен · low-end: %s · участков в LOD: %d · SlotGlow SurfaceGui: %d",
-	tostring(LOW_END), #plots, #slotGlowGuis))
+print(string.format("[MapClientFX] v6.2 запущен · low-end: %s · участков в LOD: %d · SlotGlow SurfaceGui: %d · питомцы: %s",
+	tostring(LOW_END), #plots, #slotGlowGuis, PETCFG and "клиентский рендер" or "нет конфига"))
