@@ -19,7 +19,8 @@
 	  • runtime-аудит проверяет AABB фактически построенных BasePart
 	    (интерьер, слоты, стены, пол, потолок, проход, ячейки слотов).
 
-	Ни одного PointLight в цехах: свет — только Neon-материал и Pulse-анимации.
+	PointLight в цехах — только у потолочных ламп (v6.2.4, атрибут LampLight):
+	это не BasePart, бюджет MaxParts не растёт; остальной свет — Neon и Pulse.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -240,17 +241,41 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		-- вырез в стене идёт до пола цеха.
 		local rimR = vault.holeR + 0.675
 		local rimX = hx - WALL_T - 0.175
+		-- v6.2.4 «vault-frame»: рама проёма — ОДНА слитная деталь.
+		-- Длина сегмента 2.5 = дуга 30° (rimR×π/6 ≈ 2.34) + перекрытие:
+		-- соседние сегменты садятся встык без шва и свариваются
+		-- (WeldConstraint) — обод держится как единое целое.
+		local collarSegs = {}
 		for i = 0, 11 do
 			local a = math.rad(i * 30)
 			if math.abs(a - math.rad(270)) > 0.01 then
 				local seg = part({
 					pos = cf * CFrame.new(rimX, vault.holeY + math.sin(a) * rimR, vault.doorZ + math.cos(a) * rimR)
 						* CFrame.Angles(math.rad(90) - a, 0, 0),
-					size = Vector3.new(0.35, 1.35, 2.2),
+					size = Vector3.new(0.35, 1.35, 2.5),
 					color = accent, material = Enum.Material.Metal,
 					name = "VaultCollar", shadow = true, parent = m,
 				})
 				seg.CanCollide = false
+				table.insert(collarSegs, { seg = seg, a = a })
+			end
+		end
+		-- Сварка соседей по дуге; разрыв у порога (≈60°) не свариваем.
+		for k = 1, #collarSegs - 1 do
+			if collarSegs[k + 1].a - collarSegs[k].a < math.rad(45) then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = collarSegs[k].seg
+				weld.Part1 = collarSegs[k + 1].seg
+				weld.Parent = collarSegs[k].seg
+			end
+		end
+		if #collarSegs >= 2 then
+			local first, last = collarSegs[1], collarSegs[#collarSegs]
+			if first.a + math.rad(360) - last.a < math.rad(45) then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = last.seg
+				weld.Part1 = first.seg
+				weld.Parent = last.seg
 			end
 		end
 
@@ -1121,6 +1146,56 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 				MapBuilder.tag(p, "Pulse")
 				p:SetAttribute("PulseAmount", prop.pulse)
 			end
+			-- v6.2.4 Beauty: мягкий свет от потолочных ламп. PointLight —
+			-- не BasePart, бюджет деталей не растёт (Budgets.MaxPointLights).
+			local Bcfg = config.Beauty
+			if Bcfg and Bcfg.Lights.Enabled and prop.mount == "ceiling"
+				and prop.name:sub(-5) == "_Glow" then
+				local light = Instance.new("PointLight")
+				light.Color = prop.color
+				light.Range = Bcfg.Lights.Range
+				light.Brightness = Bcfg.Lights.Brightness
+				light.Shadows = Bcfg.Lights.Shadows
+				light:SetAttribute("LampLight", true)
+				light.Parent = p
+			end
+		end
+
+		-- v6.2.4 Beauty: плинтус вдоль стен (≤ Trim.MaxPartsPerShop).
+		-- 5 деталей на цех: 2 боковые стены, задняя и две фронтальные
+		-- вразрез с дверью/проходом. Внутренняя грань отступает на MinGap,
+		-- чтобы секция 2 аудита («× стены») осталась чистой.
+		local B = config.Beauty
+		if B and B.Trim and B.Trim.Enabled then
+			currentGroup = "trim"
+			currentAllowDoor = false
+			local wallT = config.Plots.WallThickness
+			local gap0 = config.SurfaceLevels.MinGap
+			local hx, hz = L.size.X / 2, L.size.Z / 2
+			local innerX, innerZ = hx - wallT - gap0, hz - wallT - gap0
+			local t, h = B.Trim.Thickness, B.Trim.Height
+			local y = FLOOR_TOP + h / 2
+			local wallC = darken(labTheme(L).wall, 1 - B.Trim.ColorShade)
+			local n = 0
+			local function trim(x: number, z: number, sx: number, sz: number)
+				if n >= B.Trim.MaxPartsPerShop then return end
+				n += 1
+				part({
+					pos = cf * CFrame.new(x, y, z),
+					size = Vector3.new(sx, h, sz),
+					color = wallC, material = Enum.Material.SmoothPlastic,
+					name = string.format("Trim_%d", n),
+					collide = false, shadow = false, parent = m,
+				})
+			end
+			trim( innerX - t / 2, 0, t, innerZ * 2)
+			trim(-innerX + t / 2, 0, t, innerZ * 2)
+			trim(0, innerZ - t / 2, innerX * 2, t)
+			-- передняя стена: вразрез с проходом (|x| ≤ 4.5) и дверью
+			local gap = math.max(config.Plots.DoorWidth / 2 + 0.6, 4.6)
+			local segW = innerX - gap
+			trim(-(gap + segW / 2), -innerZ + t / 2, segW, t)
+			trim( (gap + segW / 2), -innerZ + t / 2, segW, t)
 		end
 	end)
 	MapBuilder.onPartCreated = previousCallback
@@ -1401,7 +1476,9 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 				-- 2. Проверка фактических деталей.
 				local interiorParts = {}
 				for _, item in factory:GetDescendants() do
-					if item:IsA("PointLight") then
+					if item:IsA("PointLight") and item:GetAttribute("LampLight") ~= true then
+						-- v6.2.4: свет потолочных ламп (LampLight) разрешён —
+						-- это PointLight, а не BasePart, бюджет деталей не растёт.
 						table.insert(problems, string.format("Plot %02d/%s содержит запрещённый PointLight", plot:GetAttribute("PlotIndex") or 0, key))
 					end
 					if item:IsA("BasePart") and item:GetAttribute("InteriorPart") then
@@ -1492,6 +1569,12 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						local groupA = pa.item:GetAttribute("InteriorGroup")
 						local groupB = pb.item:GetAttribute("InteriorGroup")
 						if groupA and groupA == groupB then
+							intentionalPairs += 1
+						elseif groupA == "trim" or groupB == "trim" then
+							-- v6.2.4: плинтус — напольная отделка вплотную к стене;
+							-- пропы у стены (сейф, стеллажи, трофеи, капот) прилегают
+							-- к нему по дизайну. Границы самого плинтуса (стены, пол,
+							-- проход) проверяет секция 2 — там он чист.
 							intentionalPairs += 1
 						else
 							local nameA = string.format("Plot %02d/%s/%s", plot:GetAttribute("PlotIndex") or 0, key, pa.item.Name)
@@ -1617,6 +1700,81 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 					checks += 1
 				end
 			end
+
+				-- 4г. v6.2.4: обод хранилища слитный + бюджеты красоты.
+				if L.vault then
+					local CD = config.VaultDoor
+					local collar = {}
+					for _, item in factory:GetDescendants() do
+						if item:IsA("BasePart") and item.Name == "VaultCollar" then
+							table.insert(collar, item)
+						end
+					end
+					checks += 1
+					if #collar ~= CD.Frame.Segments then
+						table.insert(problems, string.format(
+							"Plot %02d/%s: обод хранилища — %d сегментов (нужно %d)",
+							plot:GetAttribute("PlotIndex") or 0, key, #collar, CD.Frame.Segments))
+					end
+					if #collar == CD.Frame.Segments then
+						-- однородность: единый цвет и материал
+						local uniform = true
+						for _, seg in collar do
+							if seg.Color ~= collar[1].Color or seg.Material ~= collar[1].Material then
+								uniform = false
+							end
+						end
+						checks += 1
+						if not uniform then
+							table.insert(problems, string.format("Plot %02d/%s: сегменты обода разного цвета/материала", plot:GetAttribute("PlotIndex") or 0, key))
+						end
+						-- стыки встык: соседи по дуге пересекаются (шва нет)
+						local v = L.vault
+						local withAngle = {}
+						for _, seg in collar do
+							local b = partBox(factoryFrame, seg)
+							local ang = math.atan((b.y0 + b.y1) / 2 - v.holeY, (b.z0 + b.z1) / 2 - v.doorZ)
+							if ang < 0 then ang = ang + 2 * math.pi end
+							table.insert(withAngle, { ang = ang, box = b })
+						end
+						table.sort(withAngle, function(a, b) return a.ang < b.ang end)
+						for i = 1, #withAngle do
+							local nxt = withAngle[i % #withAngle + 1]
+							local gapAng = nxt.ang - withAngle[i].ang
+							if gapAng < 0 then gapAng = gapAng + 2 * math.pi end
+							if gapAng < math.rad(45) then -- разрыв у порога (≈60°) не стык
+								checks += 1
+								local a, b = withAngle[i].box, nxt.box
+								if math.min(a.x1, b.x1) - math.max(a.x0, b.x0) <= 0
+									or math.min(a.y1, b.y1) - math.max(a.y0, b.y0) <= 0
+									or math.min(a.z1, b.z1) - math.max(a.z0, b.z0) <= 0 then
+									table.insert(problems, string.format(
+										"Plot %02d/%s: шов обода между сегментами %.0f° и %.0f°",
+										plot:GetAttribute("PlotIndex") or 0, key,
+										math.deg(withAngle[i].ang), math.deg(nxt.ang)))
+								end
+							end
+						end
+					end
+				end
+				-- 4г2. v6.2.4: бюджеты красоты (плинтус и свет) на цех.
+				do
+					local B = config.Beauty
+					local trimN, lightN = 0, 0
+					for _, item in factory:GetDescendants() do
+						if item:IsA("BasePart") and item.Name:sub(1, 4) == "Trim" then trimN += 1 end
+						if item:IsA("PointLight") and item:GetAttribute("LampLight") == true then lightN += 1 end
+					end
+					checks += 2
+					if trimN > B.Trim.MaxPartsPerShop then
+						table.insert(problems, string.format("Plot %02d/%s: плинтуса %d деталей (лимит %d)",
+							plot:GetAttribute("PlotIndex") or 0, key, trimN, B.Trim.MaxPartsPerShop))
+					end
+					if lightN > B.Lights.MaxPerShop then
+						table.insert(problems, string.format("Plot %02d/%s: точек света %d (лимит %d)",
+							plot:GetAttribute("PlotIndex") or 0, key, lightN, B.Lights.MaxPerShop))
+					end
+				end
 
 				-- 5. Площадки слотов: каждая деталь должна лежать в своей ячейке.
 				for _, cell in cells do

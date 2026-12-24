@@ -16,7 +16,8 @@
                 и (для закрытых мест) «призрачная» плита с кристаллом-замком;
 	  • avenue(); billboard(); prompt(); cloneTemplate(); батчинг и отчёт по бюджету.
 
-	Принцип производительности: ни одного PointLight; SlotGlow не добавляет BasePart.
+	Принцип производительности: ни одного PointLight в бюджете деталей;
+	v6.2.4: мягкий свет ламп (LampLight) — вне BasePart-бюджета (MaxPointLights).
 ]]
 
 local CollectionService = game:GetService("CollectionService")

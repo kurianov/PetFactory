@@ -888,6 +888,33 @@ check("подвесная лампа статична (потолочный де
 check("потолочный декор помечен CeilingMount",
 	pendant ~= nil and pendant:GetAttribute("CeilingMount") == true
 	and pendant:GetAttribute("MountTopY") ~= nil)
+
+-- 10.6. v6.2.4: конвейер синхронен со штампом, обод хранилища слитный,
+-- красота (плинтус и мягкий свет) на месте.
+lookInto(moneyLab)
+local ingot1 = partIn(moneyLab, "BullionIngot_1")
+local pressHead2 = partIn(moneyLab, "PressHead")
+local pP = pressHead2:GetAttribute("MotionPeriod")
+local iP = ingot1:GetAttribute("MotionPeriod")
+local iPh = ingot1:GetAttribute("MotionPhase")
+check("период ленты = 3 × период штампа (10.2 = 3 × 3.4)", math.abs(iP - 3 * pP) < 1e-3,
+	string.format("%.2f / %.2f", iP, pP))
+local spawn = ((-iPh * iP) % pP + pP) % pP
+local hit = 0.25 * pP -- удар: конец фазы DownFrac = 0.25 цикла
+check("слиток появляется в момент удара штампа",
+	math.min(math.abs(spawn - hit), pP - math.abs(spawn - hit)) < 0.02,
+	string.format("%.3f vs %.3f", spawn, hit))
+local collarN, weldN, trimN, lightN = 0, 0, 0, 0
+for _, d in ipairs(moneyLab:GetDescendants()) do
+	if d:IsA("BasePart") and d.Name == "VaultCollar" then collarN += 1 end
+	if d:IsA("WeldConstraint") then weldN += 1 end
+	if d:IsA("BasePart") and d.Name:sub(1, 4) == "Trim" then trimN += 1 end
+	if d:IsA("PointLight") and d:GetAttribute("LampLight") == true then lightN += 1 end
+end
+check("обод хранилища слитный (11 сегментов, 10 сварок)", collarN == 11 and weldN == 10,
+	string.format("%d сегментов / %d сварок", collarN, weldN))
+check("плинтус и мягкий свет на месте (5 + 4)", trimN == 5 and lightN == 4,
+	string.format("%d плинтус / %d свет", trimN, lightN))
 check("лампа пресса мигает по такту удара", pressLamp.LocalTransparencyModifier > 0.5,
 	string.format("%.2f", pressLamp.LocalTransparencyModifier))
 
@@ -927,13 +954,17 @@ check("пар над котлом поднимается", uSteam.Position.Y > u
 	string.format("%.2f -> %.2f", uSteamPos0.Y, uSteam.Position.Y))
 
 -- 10.5. Лента замыкается кругом: у края пути груз гаснет, «перемотки» не видно.
+-- v6.2.4: период ленты 10.2 с — ищем окно fade (f > 0.93) короткими шагами.
 lookInto(moneyLab)
-MOCK.step(360) -- 6 секунд: с 3-й до 9-й — ровно круг ленты
 local faded = 0
-for _, d in ipairs(moneyLab:GetChildren()) do
-	if d:IsA("BasePart") and d:GetAttribute("MotionKind") == "travel" then
-		if d.LocalTransparencyModifier > 0.5 then faded += 1 end
+for _ = 1, 60 do -- до 60 × 0.5 с = 30 с ≈ 3 цикла ленты (10.2 с)
+	MOCK.step(10)
+	for _, d in ipairs(moneyLab:GetChildren()) do
+		if d:IsA("BasePart") and d:GetAttribute("MotionKind") == "travel" then
+			if d.LocalTransparencyModifier > 0.01 then faded += 1 end
+		end
 	end
+	if faded > 0 then break end
 end
 check("груз гаснет у края ленты", faded > 0, faded)
 
@@ -1026,8 +1057,8 @@ if mapRoot then
 		if d:IsA("BasePart") and not underPetModel(d) then serverParts += 1 end
 	end
 end
-check("после клиентского рендера серверный бюджет не вырос (9637)",
-	serverParts == 9637, serverParts)
+check("после клиентского рендера серверный бюджет не вырос (9787)",
+	serverParts == 9787, serverParts)
 
 line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))

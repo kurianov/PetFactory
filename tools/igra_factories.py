@@ -270,6 +270,27 @@ class Prop:
 # ════════════════════════════════════════════════════════════════════════════
 
 
+def snap_prop(pr, step=0.25):
+    """v6.2.4 «interior-beauty»: привязка позиции пропа к сетке (x, z)."""
+    def s(v):
+        return math.floor(v / step + 0.5) * step
+    pr.pos = V(s(pr.pos.x), pr.pos.y, s(pr.pos.z))
+    if pr.to is not None:
+        pr.to = V(s(pr.to.x), pr.to.y, s(pr.to.z))
+
+
+def snap_interior(props, step=0.25):
+    """Снап интерьерных пропов (эстетика «стоит ровно по сетке»).
+
+    Дверь хранилища и всё динамическое (петля/маховик/стрелка) —
+    функциональная геометрия: её не трогаем.
+    """
+    for pr in props:
+        if not pr.dynamic and pr.group != "door":
+            snap_prop(pr, step)
+    return props
+
+
 def motion(kind, vec=None, amp=1.0, period=4.0, phase=0.0, pivot=None, axis=None, **extra):
     """Спецификация клиентской анимации детали (локальные оси цеха)."""
     mo = {"kind": kind, "amp": float(amp), "period": float(period), "phase": float(phase)}
@@ -581,21 +602,25 @@ def money_props():
                       pos=(-18.6, 2.95, z), size=(0.5, 0.5, 3.0), color=PAL["steel"], material="Metal",
                       motion=motion("spin", axis=(1, 0, 0), amp=3.6)))
     # Лента конвейера: пачки и слитки едут от пресса к счётной машине.
-    # Базы стоят на ленте через равные шаги, фаза разводит их по траектории,
-    # поэтому груз идёт ровным потоком, а в момент сборки детали стоят
-    # именно там, где объявлены (и не наезжают друг на друга).
-    for i in range(3):
-        z = 11.5 - i * 8.0
+    # v6.2.4 «conveyor-sync»: скорость одна у обоих потоков = 23/10.2 studs/с,
+    # период ленты 10.2 с = 3 × период штампа (3.4 с); инвариант трека
+    # base + amp×φ = 11.5 (правый край ленты), путь [−11.5, 11.5].
+    # Слитки (φ = 0.25 + k/3) появляются (f=0) строго в момент удара штампа
+    # (t ≡ 0.85 mod 3.4), пачки (φ = k/3) — на 0.85 с раньше, между ударами;
+    # при равной скорости потоки всегда на расстоянии 5.75 studs.
+    # Снап базы к сетке 0.25 сдвигает её ≤0.13 — на фазы/синхронность не влияет.
+    for i, phase in enumerate((0.0, 1.0 / 3.0, 2.0 / 3.0)):
+        z = 11.5 - 23.0 * phase
         p.append(Prop("CashPack_%d" % (i + 1), "line", pos=(-18.6, 3.51, z), size=(1.3, 0.62, 0.9),
                       color=gold, material="Metal", shadow=True,
-                      motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=9.0,
-                                    phase=(11.5 - z) / 23.0)))
-    for i in range(3):
-        z = 7.5 - i * 8.0
+                      motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=10.2,
+                                    phase=phase)))
+    for i, phase in enumerate((0.25, 0.25 + 1.0 / 3.0, 0.25 + 2.0 / 3.0)):
+        z = 11.5 - 23.0 * phase
         p.append(Prop("BullionIngot_%d" % (i + 1), "line", pos=(-18.6, 3.38, z), size=(1.5, 0.36, 0.95),
                       color=gold, material="Metal", shadow=True,
-                      motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=9.0,
-                                    phase=(11.5 - z) / 23.0)))
+                      motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=10.2,
+                                    phase=phase)))
 
     # чеканный пресс
     for sx in (-1.25, 1.25):
@@ -1438,7 +1463,9 @@ def research_dressing():
     g = "shelf"
     for i, z in enumerate((4.0, 13.0)):
         p.append(Prop("ResearchShelfPost_%d" % (i + 1), g, kind="beam",
-                      pos=(-21.9, F, z), to=(-21.9, 9.0, z),
+                      # v6.2.4: −21.75 — узел сетки 0.25 (со снапом −21.9
+                      # уходил за внутреннюю грань стены на 0.08)
+                      pos=(-21.75, F, z), to=(-21.75, 9.0, z),
                       size=(0.4, 0.4, 0), color=PAL["steelDark"], material="Metal", shadow=True))
     for i, yy in enumerate((3.6, 5.6)):
         p.append(Prop("ResearchShelfBoard_%d" % (i + 1), g,
@@ -2194,10 +2221,11 @@ def audit_all():
     problems = []
     total = 0
     for key in ("Money", "Research", "Upgrade"):
-        props = PROP_BUILDERS[key]()
+        props = snap_interior(PROP_BUILDERS[key]())
         total += audit_lab(key, props, problems)
         audit_rhythm_symmetry(key, props, problems)
-    total += audit_vault(money_vault_props(), PROP_BUILDERS["Money"](), problems)
+    total += audit_vault(snap_interior(money_vault_props()),
+                         snap_interior(PROP_BUILDERS["Money"]()), problems)
     audit_vault_site(problems)
     for key, builder in EXTERIOR_BUILDERS.items():
         total += audit_exterior(key, builder(), problems)
@@ -2300,7 +2328,7 @@ def emit():
             num(spec["aisle"][0]), num(spec["aisle"][1]), num(spec["aisle"][2]),
             num(spec["aisle"][3]), num(spec["aisle"][4]), num(spec["aisle"][5])))
         out.append("\t\tprops = {")
-        for pr in PROP_BUILDERS[key]():
+        for pr in snap_interior(PROP_BUILDERS[key]()):
             out.append(luau_prop(pr))
         out.append("\t\t},")
         if key in EXTERIOR_BUILDERS:
@@ -2327,7 +2355,7 @@ def emit():
                 out.append("\t\t\t%s = %s," % (field, num(VAULT[field])))
             out.append("\t\t},")
             out.append("\t\tvaultProps = {")
-            for pr in money_vault_props():
+            for pr in snap_interior(money_vault_props()):
                 out.append(luau_prop(pr))
             out.append("\t\t},")
         out.append("\t},")

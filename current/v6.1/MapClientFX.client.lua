@@ -174,9 +174,22 @@ local function baseOf(p: BasePart)
 	return b
 end
 
+-- v6.2.4: фазы удара — из MapConfig.Conveyor.Press (тот же конфиг, что
+-- validate сверяет с данными штампа: DownFrac заканчивается ударом).
+local PRESS_DOWN, PRESS_HOLD = 0.25, 0.12
+do
+	local ok, cfg = pcall(function()
+		return require(game:GetService("ReplicatedStorage").Shared.MapConfig)
+	end)
+	if ok and cfg and cfg.Conveyor and cfg.Conveyor.Press then
+		PRESS_DOWN = cfg.Conveyor.Press.DownFrac
+		PRESS_HOLD = cfg.Conveyor.Press.HoldFrac
+	end
+end
+
 -- Кривая удара пресса: быстрое падение, короткая пауза, медленный подъём.
 local function pressCurve(f: number): number
-	local down, hold = 0.25, 0.12
+	local down, hold = PRESS_DOWN, PRESS_HOLD
 	local function smooth(u: number): number
 		return u * u * (3 - 2 * u)
 	end

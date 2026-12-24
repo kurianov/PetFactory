@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.2.3-ceiling-decor"
+MapConfig.Version = "6.2.4-interior-beauty"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -190,6 +190,63 @@ MapConfig.CeilingDecor = {
 	CeilingMountEpsilon = 0.15,  -- допуск «верхняя грань на заявленной высоте», studs
 }
 
+-- ── КОНВЕЙЕР БАНКА v6.2.4 «conveyor-sync» ──
+-- Зеркало данных Labs.Money.props (штамп/слитки/пачки): validate сверяет,
+-- что движение в данных согласовано с этим конфигом. Синхронность достигнута
+-- кратностью периода ленты периоду штампа и посадкой фаз слитков на момент
+-- удара — новых деталей конвейер не добавляет (рендер тот же, что у пропов).
+MapConfig.Conveyor = {
+	Enabled = true,
+	Press = {
+		Period   = 3.4,  -- полный цикл штампа, сек (MotionPeriod PressHead)
+		DownFrac = 0.25, -- доля цикла на быстрое опускание: конец фазы = УДАР
+		HoldFrac = 0.12, -- доля цикла на удержание внизу (см. pressCurve)
+		Stroke   = 3.4,  -- ход штампа, studs (MotionAmp PressHead)
+	},
+	Belt  = { Speed = 2.2549, Length = 23 }, -- studs/с = 23/10.2; Length = амплитуда travel
+	Ingot = { MaxOnBelt = 6 },                -- пул на ленте в данных (3 пачки + 3 слитка)
+	MaxPartsPerShop = 0,                      -- лента/пресс уже в данных — новых деталей нет
+}
+
+-- ── РАМА ДВЕРИ ХРАНИЛИЩА v6.2.4 «vault-frame» ──
+-- Проём круглый (Labs.Money.vault.holeR) — плановая прямоугольная рама
+-- (3 детали) на такой геометрии не собирается. Рама = золотой обод из
+-- сегментов, посаженных ВСТЫК (перекрытие длины закрывает шов) и
+-- сваренных в одну сборку (WeldConstraint) — одна слитная деталь.
+MapConfig.VaultDoor = {
+	HoleR = 3.8,  -- радиус проёма, studs (зеркало Labs.Money.vault.holeR)
+	HoleY = 5.12, -- центр проёма по Y (зеркало vault.holeY)
+	Frame = {
+		Solid = true,       -- ОДНА рама: сегменты встык + сварка
+		Segments = 11,      -- дуга без нижнего сегмента (там порог проёма)
+		SeamOverlap = 0.15, -- перекрытие соседних сегментов, studs (ширина дуги 30°)
+		GapEpsilon = 0.02,  -- допуск на шов, studs (≤0.1)
+	},
+}
+
+-- ── КРАСОТА ИНТЕРЬЕРА v6.2.4 «interior-beauty» ──
+-- Снап пропов по сетке выполняет генератор данных (tools/igra_factories.py,
+-- snap_interior) — серверная геометрия и python-аудит видят одно и то же.
+-- Плинтус и свет собирает PlotBuilder.buildInterior.
+MapConfig.Beauty = {
+	Enabled = true,
+	SnapStep = 0.25, -- сетка привязки позиций пропов, studs
+	Trim = {
+		Enabled = true,
+		Height = 0.8,        -- высота плинтуса, studs (вдоль стен, ниже панелей)
+		Thickness = 0.3,     -- толщина, studs
+		ColorShade = 0.7,    -- цвет = стены × ColorShade (темнее стен)
+		MaxPartsPerShop = 6, -- деталей плинтуса на цех (строим 5)
+	},
+	Lights = {
+		Enabled = true,
+		Range = 14,          -- радиус PointLight, studs
+		Brightness = 1,
+		Shadows = false,     -- мягкий свет без теней
+		MaxPerShop = 6,      -- точек света на цех (строим 4 — по одной на лампу)
+	},
+}
+
 MapConfig.Plots = {
 	Count          = 10,
 	StartAngle     = -90,
@@ -261,102 +318,102 @@ MapConfig.Plots = {
 		},
 		aisle = { x0 = -4.5, x1 = 4.5, y0 = 1.32, y1 = 6.4, z0 = -16.12, z1 = 14 },
 		props = {
-		{ name = "VaultSwitchStand", group = "vault", kind = "block", pos = Vector3.new(20.8, 2.22, -5.6), size = Vector3.new(0.8, 1.8, 0.8), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "VaultSwitchBox", group = "vault", kind = "block", pos = Vector3.new(20.8, 3.62, -5.6), size = Vector3.new(0.7, 1, 1.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "VaultSwitchButton", group = "vault", kind = "ball", pos = Vector3.new(20.8, 3.62, -6.6), size = Vector3.new(0.5, 0.5, 0.5), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.15 },
-		{ name = "VaultSwitchPlate", group = "vault", kind = "block", pos = Vector3.new(20.4, 4.5, -5.6), size = Vector3.new(0.16, 0.7, 2.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ДВЕРЬ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "VaultStatusPlate", group = "vault", kind = "block", pos = Vector3.new(21.95, 10.8, 0), size = Vector3.new(0.2, 1.6, 4.4), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ХРАНИЛИЩЕ\nЗАЩИЩЕНО", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "VaultStatusLamp", group = "vault", kind = "ball", pos = Vector3.new(21.7, 12.4, 0), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.18 },
+		{ name = "VaultSwitchStand", group = "vault", kind = "block", pos = Vector3.new(20.75, 2.22, -5.5), size = Vector3.new(0.8, 1.8, 0.8), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "VaultSwitchBox", group = "vault", kind = "block", pos = Vector3.new(20.75, 3.62, -5.5), size = Vector3.new(0.7, 1, 1.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "VaultSwitchButton", group = "vault", kind = "ball", pos = Vector3.new(20.75, 3.62, -6.5), size = Vector3.new(0.5, 0.5, 0.5), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.15 },
+		{ name = "VaultSwitchPlate", group = "vault", kind = "block", pos = Vector3.new(20.5, 4.5, -5.5), size = Vector3.new(0.16, 0.7, 2.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ДВЕРЬ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "VaultStatusPlate", group = "vault", kind = "block", pos = Vector3.new(22, 10.8, 0), size = Vector3.new(0.2, 1.6, 4.4), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ХРАНИЛИЩЕ\nЗАЩИЩЕНО", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "VaultStatusLamp", group = "vault", kind = "ball", pos = Vector3.new(21.75, 12.4, 0), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.18 },
 		{ name = "CoreMount", group = "core", kind = "cyl", pos = Vector3.new(0, 15.1, 7), size = Vector3.new(5.2, 5.2, 0.5), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
 		{ name = "CoreMountRing", group = "core", kind = "cyl", pos = Vector3.new(0, 14.75, 7), size = Vector3.new(4.2, 4.2, 0.2), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "CoreHanger_1", group = "core", kind = "beam", pos = Vector3.new(1.4722, 14.7, 7.85), to = Vector3.new(0.7794, 11.8, 7.45), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CoreHanger_2", group = "core", kind = "beam", pos = Vector3.new(-1.4722, 14.7, 7.85), to = Vector3.new(-0.7794, 11.8, 7.45), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CoreHanger_3", group = "core", kind = "beam", pos = Vector3.new(0, 14.7, 5.3), to = Vector3.new(0, 11.8, 6.1), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CoreHanger_1", group = "core", kind = "beam", pos = Vector3.new(1.5, 14.7, 7.75), to = Vector3.new(0.75, 11.8, 7.5), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CoreHanger_2", group = "core", kind = "beam", pos = Vector3.new(-1.5, 14.7, 7.75), to = Vector3.new(-0.75, 11.8, 7.5), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CoreHanger_3", group = "core", kind = "beam", pos = Vector3.new(0, 14.7, 5.25), to = Vector3.new(0, 11.8, 6), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
 		{ name = "CoreGlass", group = "core", kind = "ball", pos = Vector3.new(0, 9.8, 7), size = Vector3.new(4.8, 4.8, 4.8), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.55 },
 		{ name = "CoreOrb", group = "core", kind = "ball", pos = Vector3.new(0, 9.8, 7), size = Vector3.new(1.9, 1.9, 1.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.12, motion = { kind = "wave", amp = 0.35, period = 3, phase = 0.1, vec = Vector3.new(0, 1, 0) } },
-		{ name = "CorePupil", group = "core", kind = "ball", pos = Vector3.new(0, 9.8, 6.6), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic },
-		{ name = "CoreRingA_01", group = "core", kind = "beam", pos = Vector3.new(3.1, 9.8, 7), to = Vector3.new(0, 12.632, 8.2609), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingA_02", group = "core", kind = "beam", pos = Vector3.new(0, 12.632, 8.2609), to = Vector3.new(-3.1, 9.8, 7), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingA_03", group = "core", kind = "beam", pos = Vector3.new(-3.1, 9.8, 7), to = Vector3.new(0, 6.968, 5.7391), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingA_04", group = "core", kind = "beam", pos = Vector3.new(0, 6.968, 5.7391), to = Vector3.new(3.1, 9.8, 7), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingB_01", group = "core", kind = "beam", pos = Vector3.new(3.1412, 10.9694, 6.4296), to = Vector3.new(-1.3011, 12.6233, 5.623), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingB_02", group = "core", kind = "beam", pos = Vector3.new(-1.3011, 12.6233, 5.623), to = Vector3.new(-3.1412, 8.6306, 7.5704), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingB_03", group = "core", kind = "beam", pos = Vector3.new(-3.1412, 8.6306, 7.5704), to = Vector3.new(1.3011, 6.9767, 8.377), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
-		{ name = "CoreRingB_04", group = "core", kind = "beam", pos = Vector3.new(1.3011, 6.9767, 8.377), to = Vector3.new(3.1412, 10.9694, 6.4296), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CorePupil", group = "core", kind = "ball", pos = Vector3.new(0, 9.8, 6.5), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic },
+		{ name = "CoreRingA_01", group = "core", kind = "beam", pos = Vector3.new(3, 9.8, 7), to = Vector3.new(0, 12.632, 8.25), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingA_02", group = "core", kind = "beam", pos = Vector3.new(0, 12.632, 8.25), to = Vector3.new(-3, 9.8, 7), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingA_03", group = "core", kind = "beam", pos = Vector3.new(-3, 9.8, 7), to = Vector3.new(0, 6.968, 5.75), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingA_04", group = "core", kind = "beam", pos = Vector3.new(0, 6.968, 5.75), to = Vector3.new(3, 9.8, 7), size = Vector3.new(0.14, 0.14, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, motion = { kind = "spin", amp = 0.42, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingB_01", group = "core", kind = "beam", pos = Vector3.new(3.25, 10.9694, 6.5), to = Vector3.new(-1.25, 12.6233, 5.5), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingB_02", group = "core", kind = "beam", pos = Vector3.new(-1.25, 12.6233, 5.5), to = Vector3.new(-3.25, 8.6306, 7.5), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingB_03", group = "core", kind = "beam", pos = Vector3.new(-3.25, 8.6306, 7.5), to = Vector3.new(1.25, 6.9767, 8.5), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
+		{ name = "CoreRingB_04", group = "core", kind = "beam", pos = Vector3.new(1.25, 6.9767, 8.5), to = Vector3.new(3.25, 10.9694, 6.5), size = Vector3.new(0.12, 0.12, 0), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, motion = { kind = "spin", amp = -0.31, period = 4, phase = 0, pivot = Vector3.new(0, 9.8, 7), axis = Vector3.new(0, 1, 0) } },
 		{ name = "CoreBeam", group = "core", kind = "cyl", pos = Vector3.new(0, 4.375, 7), size = Vector3.new(1.7, 1.7, 6.05), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, transparency = 0.82, allowDoor = true },
 		{ name = "CoreMedallion", group = "core", kind = "cyl", pos = Vector3.new(0, 1.37, 7), size = Vector3.new(3.6, 3.6, 0.1), axis = "Y", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Neon, transparency = 0.5, allowDoor = true },
-		{ name = "ConveyorBase", group = "line", kind = "block", pos = Vector3.new(-18.6, 2.17, 0), size = Vector3.new(3.2, 0.7, 24), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "ConveyorBelt", group = "line", kind = "block", pos = Vector3.new(-18.6, 2.61, 0), size = Vector3.new(2.9, 0.18, 24), color = Color3.fromHex("#232B3C"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "ConveyorLeg_1", group = "line", kind = "block", pos = Vector3.new(-18.6, 1.57, -8), size = Vector3.new(2.6, 0.5, 0.6), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ConveyorLeg_2", group = "line", kind = "block", pos = Vector3.new(-18.6, 1.57, 0), size = Vector3.new(2.6, 0.5, 0.6), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ConveyorRoller_01", group = "line", kind = "cyl", pos = Vector3.new(-18.6, 2.95, -9), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
-		{ name = "ConveyorRoller_02", group = "line", kind = "cyl", pos = Vector3.new(-18.6, 2.95, -6), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
-		{ name = "ConveyorRoller_03", group = "line", kind = "cyl", pos = Vector3.new(-18.6, 2.95, -3), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
-		{ name = "ConveyorRoller_04", group = "line", kind = "cyl", pos = Vector3.new(-18.6, 2.95, 0), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
-		{ name = "ConveyorRoller_05", group = "line", kind = "cyl", pos = Vector3.new(-18.6, 2.95, 3), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
-		{ name = "CashPack_1", group = "line", kind = "block", pos = Vector3.new(-18.6, 3.51, 11.5), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 9, phase = 0, vec = Vector3.new(0, 0, -1) } },
-		{ name = "CashPack_2", group = "line", kind = "block", pos = Vector3.new(-18.6, 3.51, 3.5), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 9, phase = 0.3478, vec = Vector3.new(0, 0, -1) } },
-		{ name = "CashPack_3", group = "line", kind = "block", pos = Vector3.new(-18.6, 3.51, -4.5), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 9, phase = 0.6957, vec = Vector3.new(0, 0, -1) } },
-		{ name = "BullionIngot_1", group = "line", kind = "block", pos = Vector3.new(-18.6, 3.38, 7.5), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 9, phase = 0.1739, vec = Vector3.new(0, 0, -1) } },
-		{ name = "BullionIngot_2", group = "line", kind = "block", pos = Vector3.new(-18.6, 3.38, -0.5), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 9, phase = 0.5217, vec = Vector3.new(0, 0, -1) } },
-		{ name = "BullionIngot_3", group = "line", kind = "block", pos = Vector3.new(-18.6, 3.38, -8.5), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 9, phase = 0.8696, vec = Vector3.new(0, 0, -1) } },
-		{ name = "PressColumn_L", group = "press", kind = "block", pos = Vector3.new(-19.85, 4.6, 13.2), size = Vector3.new(0.7, 6.6, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "PressColumn_R", group = "press", kind = "block", pos = Vector3.new(-17.35, 4.6, 13.2), size = Vector3.new(0.7, 6.6, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "PressHead", group = "press", kind = "block", pos = Vector3.new(-18.6, 8.2, 13.2), size = Vector3.new(3.4, 0.9, 2), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "press", amp = 3.4, period = 3.4, phase = 0, vec = Vector3.new(0, -1, 0) } },
-		{ name = "PressDie", group = "press", kind = "block", pos = Vector3.new(-18.6, 3.4, 13.2), size = Vector3.new(2.6, 1.6, 1.6), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, motion = { kind = "wave", amp = 0.09, period = 3.4, phase = 0, vec = Vector3.new(0, 1, 0) } },
-		{ name = "PressAnvil", group = "press", kind = "block", pos = Vector3.new(-18.6, 2.4, 13.2), size = Vector3.new(3, 0.5, 1.8), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PressLamp", group = "press", kind = "ball", pos = Vector3.new(-18.6, 9.1, 13.2), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, pulse = 0.35, motion = { kind = "blink", amp = 0.25, period = 3.4, phase = 0 } },
-		{ name = "PressPlate", group = "press", kind = "block", pos = Vector3.new(-18.6, 9.9, 13.05), size = Vector3.new(2.4, 0.8, 0.16), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ЧЕКАНКА", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
-		{ name = "CounterBody", group = "counter", kind = "block", pos = Vector3.new(-18.4, 2.6, -13.6), size = Vector3.new(3.2, 2.6, 2.8), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "CounterScreen", group = "counter", kind = "block", pos = Vector3.new(-16.7, 3.9, -13.6), size = Vector3.new(0.16, 1.5, 2.2), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "1 250\nМОНЕТ", textColor = Color3.fromHex("#FFC642"), textFace = "Right" },
-		{ name = "CounterFunnel", group = "counter", kind = "cyl", pos = Vector3.new(-18.4, 4.3, -13.6), size = Vector3.new(2.4, 2.4, 1), axis = "Y", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CounterVent", group = "counter", kind = "cyl", pos = Vector3.new(-18.4, 4.95, -13.6), size = Vector3.new(1.2, 1.2, 0.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeRiser", group = "pipe", kind = "cyl", pos = Vector3.new(-18.4, 9.7, -13.6), size = Vector3.new(0.8, 0.8, 8.8), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeElbowA", group = "pipe", kind = "cyl", pos = Vector3.new(-18.4, 13.2, -13.6), size = Vector3.new(0.8, 0.8, 1.4), axis = "Z", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeRun", group = "pipe", kind = "cyl", pos = Vector3.new(-18.4, 13.2, 0.9), size = Vector3.new(0.8, 0.8, 29), axis = "Z", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeElbowB", group = "pipe", kind = "cyl", pos = Vector3.new(-9.2, 13.2, 14.9), size = Vector3.new(0.8, 0.8, 1.4), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeCross", group = "pipe", kind = "cyl", pos = Vector3.new(-9.2, 13.2, 14.9), size = Vector3.new(0.8, 0.8, 19.2), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeDown", group = "pipe", kind = "cyl", pos = Vector3.new(0, 13.05, 14.9), size = Vector3.new(0.8, 0.8, 2.1), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeFunnel", group = "pipe", kind = "cyl", pos = Vector3.new(0, 11.5, 14.9), size = Vector3.new(2, 2, 1), axis = "Y", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
-		{ name = "PipeHanger_m8p7", group = "pipe", kind = "beam", pos = Vector3.new(-18.4, 15.3, -8.7), to = Vector3.new(-18.4, 13.6, -8.7), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
-		{ name = "PipeHanger_8p7", group = "pipe", kind = "beam", pos = Vector3.new(-18.4, 15.3, 8.7), to = Vector3.new(-18.4, 13.6, 8.7), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
+		{ name = "ConveyorBase", group = "line", kind = "block", pos = Vector3.new(-18.5, 2.17, 0), size = Vector3.new(3.2, 0.7, 24), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "ConveyorBelt", group = "line", kind = "block", pos = Vector3.new(-18.5, 2.61, 0), size = Vector3.new(2.9, 0.18, 24), color = Color3.fromHex("#232B3C"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "ConveyorLeg_1", group = "line", kind = "block", pos = Vector3.new(-18.5, 1.57, -8), size = Vector3.new(2.6, 0.5, 0.6), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ConveyorLeg_2", group = "line", kind = "block", pos = Vector3.new(-18.5, 1.57, 0), size = Vector3.new(2.6, 0.5, 0.6), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ConveyorRoller_01", group = "line", kind = "cyl", pos = Vector3.new(-18.5, 2.95, -9), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
+		{ name = "ConveyorRoller_02", group = "line", kind = "cyl", pos = Vector3.new(-18.5, 2.95, -6), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
+		{ name = "ConveyorRoller_03", group = "line", kind = "cyl", pos = Vector3.new(-18.5, 2.95, -3), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
+		{ name = "ConveyorRoller_04", group = "line", kind = "cyl", pos = Vector3.new(-18.5, 2.95, 0), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
+		{ name = "ConveyorRoller_05", group = "line", kind = "cyl", pos = Vector3.new(-18.5, 2.95, 3), size = Vector3.new(0.5, 0.5, 3), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, motion = { kind = "spin", amp = 3.6, period = 4, phase = 0, axis = Vector3.new(1, 0, 0) } },
+		{ name = "CashPack_1", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.51, 11.5), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0, vec = Vector3.new(0, 0, -1) } },
+		{ name = "CashPack_2", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.51, 3.75), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.3333, vec = Vector3.new(0, 0, -1) } },
+		{ name = "CashPack_3", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.51, -3.75), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.6667, vec = Vector3.new(0, 0, -1) } },
+		{ name = "BullionIngot_1", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, 5.75), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.25, vec = Vector3.new(0, 0, -1) } },
+		{ name = "BullionIngot_2", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, -2), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.5833, vec = Vector3.new(0, 0, -1) } },
+		{ name = "BullionIngot_3", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, -9.5), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.9167, vec = Vector3.new(0, 0, -1) } },
+		{ name = "PressColumn_L", group = "press", kind = "block", pos = Vector3.new(-19.75, 4.6, 13.25), size = Vector3.new(0.7, 6.6, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "PressColumn_R", group = "press", kind = "block", pos = Vector3.new(-17.25, 4.6, 13.25), size = Vector3.new(0.7, 6.6, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "PressHead", group = "press", kind = "block", pos = Vector3.new(-18.5, 8.2, 13.25), size = Vector3.new(3.4, 0.9, 2), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "press", amp = 3.4, period = 3.4, phase = 0, vec = Vector3.new(0, -1, 0) } },
+		{ name = "PressDie", group = "press", kind = "block", pos = Vector3.new(-18.5, 3.4, 13.25), size = Vector3.new(2.6, 1.6, 1.6), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, motion = { kind = "wave", amp = 0.09, period = 3.4, phase = 0, vec = Vector3.new(0, 1, 0) } },
+		{ name = "PressAnvil", group = "press", kind = "block", pos = Vector3.new(-18.5, 2.4, 13.25), size = Vector3.new(3, 0.5, 1.8), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PressLamp", group = "press", kind = "ball", pos = Vector3.new(-18.5, 9.1, 13.25), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, pulse = 0.35, motion = { kind = "blink", amp = 0.25, period = 3.4, phase = 0 } },
+		{ name = "PressPlate", group = "press", kind = "block", pos = Vector3.new(-18.5, 9.9, 13), size = Vector3.new(2.4, 0.8, 0.16), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ЧЕКАНКА", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
+		{ name = "CounterBody", group = "counter", kind = "block", pos = Vector3.new(-18.5, 2.6, -13.5), size = Vector3.new(3.2, 2.6, 2.8), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "CounterScreen", group = "counter", kind = "block", pos = Vector3.new(-16.75, 3.9, -13.5), size = Vector3.new(0.16, 1.5, 2.2), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "1 250\nМОНЕТ", textColor = Color3.fromHex("#FFC642"), textFace = "Right" },
+		{ name = "CounterFunnel", group = "counter", kind = "cyl", pos = Vector3.new(-18.5, 4.3, -13.5), size = Vector3.new(2.4, 2.4, 1), axis = "Y", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CounterVent", group = "counter", kind = "cyl", pos = Vector3.new(-18.5, 4.95, -13.5), size = Vector3.new(1.2, 1.2, 0.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeRiser", group = "pipe", kind = "cyl", pos = Vector3.new(-18.5, 9.7, -13.5), size = Vector3.new(0.8, 0.8, 8.8), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeElbowA", group = "pipe", kind = "cyl", pos = Vector3.new(-18.5, 13.2, -13.5), size = Vector3.new(0.8, 0.8, 1.4), axis = "Z", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeRun", group = "pipe", kind = "cyl", pos = Vector3.new(-18.5, 13.2, 1), size = Vector3.new(0.8, 0.8, 29), axis = "Z", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeElbowB", group = "pipe", kind = "cyl", pos = Vector3.new(-9.25, 13.2, 15), size = Vector3.new(0.8, 0.8, 1.4), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeCross", group = "pipe", kind = "cyl", pos = Vector3.new(-9.25, 13.2, 15), size = Vector3.new(0.8, 0.8, 19.2), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeDown", group = "pipe", kind = "cyl", pos = Vector3.new(0, 13.05, 15), size = Vector3.new(0.8, 0.8, 2.1), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeFunnel", group = "pipe", kind = "cyl", pos = Vector3.new(0, 11.5, 15), size = Vector3.new(2, 2, 1), axis = "Y", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
+		{ name = "PipeHanger_m8p7", group = "pipe", kind = "beam", pos = Vector3.new(-18.5, 15.3, -8.75), to = Vector3.new(-18.5, 13.6, -8.75), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
+		{ name = "PipeHanger_8p7", group = "pipe", kind = "beam", pos = Vector3.new(-18.5, 15.3, 8.75), to = Vector3.new(-18.5, 13.6, 8.75), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal },
 		{ name = "GaugeCase", group = "gauge", kind = "cyl", pos = Vector3.new(21.5, 8, 11), size = Vector3.new(4.6, 4.6, 0.6), axis = "X", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "GaugeFace", group = "gauge", kind = "cyl", pos = Vector3.new(21.15, 8, 11), size = Vector3.new(3.9, 3.9, 0.14), axis = "X", color = Color3.fromHex("#0E1420"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "GaugeNeedle", group = "gauge", kind = "beam", pos = Vector3.new(21, 8, 11), to = Vector3.new(21, 9.6, 10.2), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 32, period = 7, phase = 0.12, pivot = Vector3.new(21, 8, 11), axis = Vector3.new(1, 0, 0) } },
-		{ name = "GaugeHub", group = "gauge", kind = "cyl", pos = Vector3.new(20.95, 8, 11), size = Vector3.new(0.6, 0.6, 0.2), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal },
-		{ name = "GaugeTick_1", group = "gauge", kind = "ball", pos = Vector3.new(21, 9.4722, 10.15), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GaugeTick_2", group = "gauge", kind = "ball", pos = Vector3.new(21, 8, 9.3), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GaugePlate", group = "gauge", kind = "block", pos = Vector3.new(21.2, 11.2, 11), size = Vector3.new(0.2, 1, 3), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "0 · 5 · MAX", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "BoostBody", group = "boost", kind = "block", pos = Vector3.new(19.6, 2.4, -8), size = Vector3.new(2.4, 2.2, 2.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "BoostScreen", group = "boost", kind = "block", pos = Vector3.new(18.3, 3.4, -8), size = Vector3.new(0.14, 1.4, 1.8), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "+5%  +10%\n+20%", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "BoostMast", group = "boost", kind = "cyl", pos = Vector3.new(19.6, 4.4, -8), size = Vector3.new(0.3, 0.3, 2.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "BoostBeacon", group = "boost", kind = "ball", pos = Vector3.new(19.6, 5.7, -8), size = Vector3.new(0.6, 0.6, 0.6), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.25, motion = { kind = "blink", amp = 0.35, period = 1.8, phase = 0 } },
-		{ name = "BoostButton_1", group = "boost", kind = "ball", pos = Vector3.new(18.35, 2.1, -8.6), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "BoostButton_2", group = "boost", kind = "ball", pos = Vector3.new(18.35, 2.1, -8), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "GuardPedestal", group = "guard", kind = "block", pos = Vector3.new(20.9, 1.82, 5.4), size = Vector3.new(1.4, 1, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "GuardPost", group = "guard", kind = "cyl", pos = Vector3.new(20.9, 4.05, 5.4), size = Vector3.new(0.5, 0.5, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "GuardLamp", group = "guard", kind = "ball", pos = Vector3.new(20.9, 6.3, 5.4), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.2, motion = { kind = "blink", amp = 0.45, period = 2.6, phase = 0 } },
+		{ name = "GaugeFace", group = "gauge", kind = "cyl", pos = Vector3.new(21.25, 8, 11), size = Vector3.new(3.9, 3.9, 0.14), axis = "X", color = Color3.fromHex("#0E1420"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "GaugeNeedle", group = "gauge", kind = "beam", pos = Vector3.new(21, 8, 11), to = Vector3.new(21, 9.6, 10.25), size = Vector3.new(0.16, 0.16, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 32, period = 7, phase = 0.12, pivot = Vector3.new(21, 8, 11), axis = Vector3.new(1, 0, 0) } },
+		{ name = "GaugeHub", group = "gauge", kind = "cyl", pos = Vector3.new(21, 8, 11), size = Vector3.new(0.6, 0.6, 0.2), axis = "X", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal },
+		{ name = "GaugeTick_1", group = "gauge", kind = "ball", pos = Vector3.new(21, 9.4722, 10.25), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "GaugeTick_2", group = "gauge", kind = "ball", pos = Vector3.new(21, 8, 9.25), size = Vector3.new(0.22, 0.22, 0.22), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "GaugePlate", group = "gauge", kind = "block", pos = Vector3.new(21.25, 11.2, 11), size = Vector3.new(0.2, 1, 3), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "0 · 5 · MAX", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "BoostBody", group = "boost", kind = "block", pos = Vector3.new(19.5, 2.4, -8), size = Vector3.new(2.4, 2.2, 2.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "BoostScreen", group = "boost", kind = "block", pos = Vector3.new(18.25, 3.4, -8), size = Vector3.new(0.14, 1.4, 1.8), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "+5%  +10%\n+20%", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "BoostMast", group = "boost", kind = "cyl", pos = Vector3.new(19.5, 4.4, -8), size = Vector3.new(0.3, 0.3, 2.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "BoostBeacon", group = "boost", kind = "ball", pos = Vector3.new(19.5, 5.7, -8), size = Vector3.new(0.6, 0.6, 0.6), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, pulse = 0.25, motion = { kind = "blink", amp = 0.35, period = 1.8, phase = 0 } },
+		{ name = "BoostButton_1", group = "boost", kind = "ball", pos = Vector3.new(18.25, 2.1, -8.5), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "BoostButton_2", group = "boost", kind = "ball", pos = Vector3.new(18.25, 2.1, -8), size = Vector3.new(0.3, 0.3, 0.3), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "GuardPedestal", group = "guard", kind = "block", pos = Vector3.new(21, 1.82, 5.5), size = Vector3.new(1.4, 1, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "GuardPost", group = "guard", kind = "cyl", pos = Vector3.new(21, 4.05, 5.5), size = Vector3.new(0.5, 0.5, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "GuardLamp", group = "guard", kind = "ball", pos = Vector3.new(21, 6.3, 5.5), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#5BE39B"), material = Enum.Material.Neon, pulse = 0.2, motion = { kind = "blink", amp = 0.45, period = 2.6, phase = 0 } },
 		{ name = "GuardLever", group = "guard", kind = "block", pos = Vector3.new(20.9, 5, 4.4), size = Vector3.new(0.35, 0.35, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "GuardPlate", group = "guard", kind = "block", pos = Vector3.new(20.5, 4.6, 5.4), size = Vector3.new(0.16, 0.6, 1.6), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ПОСТ ОХРАНЫ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "TrophyPedestal_1", group = "trophy", kind = "block", pos = Vector3.new(15, 2, -14.6), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "TrophyCup_1", group = "trophy", kind = "cyl", pos = Vector3.new(15, 3.2, -14.6), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
-		{ name = "TrophyGlow_1", group = "trophy", kind = "cyl", pos = Vector3.new(15, 1.36, -14.6), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
-		{ name = "TrophyPedestal_2", group = "trophy", kind = "block", pos = Vector3.new(17.8, 2, -14.6), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "TrophyCup_2", group = "trophy", kind = "cyl", pos = Vector3.new(17.8, 3.2, -14.6), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
-		{ name = "TrophyGlow_2", group = "trophy", kind = "cyl", pos = Vector3.new(17.8, 1.36, -14.6), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
-		{ name = "TrophyPedestal_3", group = "trophy", kind = "block", pos = Vector3.new(20.6, 2, -14.6), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "TrophyCup_3", group = "trophy", kind = "cyl", pos = Vector3.new(20.6, 3.2, -14.6), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
-		{ name = "TrophyGlow_3", group = "trophy", kind = "cyl", pos = Vector3.new(20.6, 1.36, -14.6), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
-		{ name = "RankBoard", group = "board", kind = "block", pos = Vector3.new(-13.5, 9.5, 15.85), size = Vector3.new(7.4, 4.6, 0.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "РЕЙТИНГ ФАБРИК\n1. —\n2. —\n3. —", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
-		{ name = "RunwayLine_L", group = "floor", kind = "block", pos = Vector3.new(-3.6, 1.35, 0), size = Vector3.new(0.22, 0.06, 28), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
-		{ name = "RunwayLine_R", group = "floor", kind = "block", pos = Vector3.new(3.6, 1.35, 0), size = Vector3.new(0.22, 0.06, 28), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
+		{ name = "GuardPlate", group = "guard", kind = "block", pos = Vector3.new(20.5, 4.6, 5.5), size = Vector3.new(0.16, 0.6, 1.6), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ПОСТ ОХРАНЫ", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "TrophyPedestal_1", group = "trophy", kind = "block", pos = Vector3.new(15, 2, -14.5), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "TrophyCup_1", group = "trophy", kind = "cyl", pos = Vector3.new(15, 3.2, -14.5), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
+		{ name = "TrophyGlow_1", group = "trophy", kind = "cyl", pos = Vector3.new(15, 1.36, -14.5), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#B87333"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
+		{ name = "TrophyPedestal_2", group = "trophy", kind = "block", pos = Vector3.new(17.75, 2, -14.5), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "TrophyCup_2", group = "trophy", kind = "cyl", pos = Vector3.new(17.75, 3.2, -14.5), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
+		{ name = "TrophyGlow_2", group = "trophy", kind = "cyl", pos = Vector3.new(17.75, 1.36, -14.5), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#C8D0DA"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
+		{ name = "TrophyPedestal_3", group = "trophy", kind = "block", pos = Vector3.new(20.5, 2, -14.5), size = Vector3.new(2.4, 1.4, 2.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "TrophyCup_3", group = "trophy", kind = "cyl", pos = Vector3.new(20.5, 3.2, -14.5), size = Vector3.new(1.1, 1.1, 0.9), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, pulse = 0.1 },
+		{ name = "TrophyGlow_3", group = "trophy", kind = "cyl", pos = Vector3.new(20.5, 1.36, -14.5), size = Vector3.new(2.8, 2.8, 0.08), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, transparency = 0.55, allowDoor = true },
+		{ name = "RankBoard", group = "board", kind = "block", pos = Vector3.new(-13.5, 9.5, 15.75), size = Vector3.new(7.4, 4.6, 0.2), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "РЕЙТИНГ ФАБРИК\n1. —\n2. —\n3. —", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
+		{ name = "RunwayLine_L", group = "floor", kind = "block", pos = Vector3.new(-3.5, 1.35, 0), size = Vector3.new(0.22, 0.06, 28), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
+		{ name = "RunwayLine_R", group = "floor", kind = "block", pos = Vector3.new(3.5, 1.35, 0), size = Vector3.new(0.22, 0.06, 28), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayDash_1", group = "floor", kind = "block", pos = Vector3.new(0, 1.35, -13), size = Vector3.new(0.22, 0.06, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayDash_2", group = "floor", kind = "block", pos = Vector3.new(0, 1.35, -9), size = Vector3.new(0.22, 0.06, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayDash_3", group = "floor", kind = "block", pos = Vector3.new(0, 1.35, -5), size = Vector3.new(0.22, 0.06, 1.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, allowDoor = true },
-		{ name = "CableTrayW", group = "cable", kind = "block", pos = Vector3.new(-21.4, 14.8, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CableTrayE", group = "cable", kind = "block", pos = Vector3.new(21.4, 14.8, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CableTrayGlowW", group = "cable", kind = "block", pos = Vector3.new(-21.4, 14.55, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "CableTrayGlowE", group = "cable", kind = "block", pos = Vector3.new(21.4, 14.55, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "CableTrayW", group = "cable", kind = "block", pos = Vector3.new(-21.5, 14.8, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CableTrayE", group = "cable", kind = "block", pos = Vector3.new(21.5, 14.8, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CableTrayGlowW", group = "cable", kind = "block", pos = Vector3.new(-21.5, 14.55, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "CableTrayGlowE", group = "cable", kind = "block", pos = Vector3.new(21.5, 14.55, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
 		{ name = "MoneyPendant_1_Rod", group = "pendant", kind = "cyl", pos = Vector3.new(-10.5, 14.62, -10.5), size = Vector3.new(0.18, 0.18, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "MoneyPendant_1_Shade", group = "pendant", kind = "cyl", pos = Vector3.new(-10.5, 12.52, -10.5), size = Vector3.new(3, 3, 0.8), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "MoneyPendant_1_Glow", group = "pendant", kind = "cyl", pos = Vector3.new(-10.5, 12, -10.5), size = Vector3.new(2.3, 2.3, 0.14), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, mount = "ceiling" },
@@ -369,49 +426,49 @@ MapConfig.Plots = {
 		{ name = "MoneyPendant_4_Rod", group = "pendant", kind = "cyl", pos = Vector3.new(10.5, 14.62, 3.5), size = Vector3.new(0.18, 0.18, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "MoneyPendant_4_Shade", group = "pendant", kind = "cyl", pos = Vector3.new(10.5, 12.52, 3.5), size = Vector3.new(3, 3, 0.8), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "MoneyPendant_4_Glow", group = "pendant", kind = "cyl", pos = Vector3.new(10.5, 12, 3.5), size = Vector3.new(2.3, 2.3, 0.14), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon, mount = "ceiling" },
-		{ name = "MoneyTellerFront", group = "teller", kind = "block", pos = Vector3.new(15.6, 2.32, 0), size = Vector3.new(0.4, 2, 7), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "MoneyTellerFront", group = "teller", kind = "block", pos = Vector3.new(15.5, 2.32, 0), size = Vector3.new(0.4, 2, 7), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "MoneyTellerTop", group = "teller", kind = "block", pos = Vector3.new(17, 3.44, 0), size = Vector3.new(3.2, 0.24, 7.4), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Marble, collide = true, shadow = true },
 		{ name = "MoneyTellerSide_L", group = "teller", kind = "block", pos = Vector3.new(17, 2.32, -3.5), size = Vector3.new(3.2, 2, 0.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
 		{ name = "MoneyTellerSide_R", group = "teller", kind = "block", pos = Vector3.new(17, 2.32, 3.5), size = Vector3.new(3.2, 2, 0.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyTellerGlow", group = "teller", kind = "block", pos = Vector3.new(15.35, 3.22, 0), size = Vector3.new(0.12, 0.16, 6.6), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
-		{ name = "MoneyTellerMonitor", group = "teller", kind = "block", pos = Vector3.new(18.2, 4.62, -1.4), size = Vector3.new(0.16, 1.5, 2), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "БАЛАНС\n12 480", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
-		{ name = "MoneyTellerMonitorStand", group = "teller", kind = "block", pos = Vector3.new(18.2, 3.77, -1.4), size = Vector3.new(0.5, 0.5, 0.9), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyTellerBell", group = "teller", kind = "cyl", pos = Vector3.new(16.4, 3.94, 1.6), size = Vector3.new(0.6, 0.6, 0.4), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyTellerCoins", group = "teller", kind = "cyl", pos = Vector3.new(16.4, 3.81, 2.6), size = Vector3.new(1.1, 1.1, 0.5), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyTellerGlow", group = "teller", kind = "block", pos = Vector3.new(15.25, 3.22, 0), size = Vector3.new(0.12, 0.16, 6.6), color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "MoneyTellerMonitor", group = "teller", kind = "block", pos = Vector3.new(18.25, 4.62, -1.5), size = Vector3.new(0.16, 1.5, 2), color = Color3.fromHex("#0C1A22"), material = Enum.Material.SmoothPlastic, shadow = true, text = "БАЛАНС\n12 480", textColor = Color3.fromHex("#FFC642"), textFace = "Left" },
+		{ name = "MoneyTellerMonitorStand", group = "teller", kind = "block", pos = Vector3.new(18.25, 3.77, -1.5), size = Vector3.new(0.5, 0.5, 0.9), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyTellerBell", group = "teller", kind = "cyl", pos = Vector3.new(16.5, 3.94, 1.5), size = Vector3.new(0.6, 0.6, 0.4), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyTellerCoins", group = "teller", kind = "cyl", pos = Vector3.new(16.5, 3.81, 2.5), size = Vector3.new(1.1, 1.1, 0.5), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
 		{ name = "MoneySofaBase", group = "lounge", kind = "block", pos = Vector3.new(-6, 1.67, 6), size = Vector3.new(2.6, 0.7, 5.4), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, collide = true, shadow = true },
 		{ name = "MoneySofaSeat", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.17, 6), size = Vector3.new(2.2, 0.3, 4.8), color = Color3.fromHex("#161D2C"), material = Enum.Material.Fabric, shadow = true },
-		{ name = "MoneySofaBack", group = "lounge", kind = "block", pos = Vector3.new(-7.05, 2.67, 6), size = Vector3.new(0.5, 2.4, 5.4), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Fabric, shadow = true },
-		{ name = "MoneySofaArm_L", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.42, 3.45), size = Vector3.new(2.6, 1.6, 0.5), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "MoneySofaArm_R", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.42, 8.55), size = Vector3.new(2.6, 1.6, 0.5), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "MoneyCushion_1", group = "lounge", kind = "block", pos = Vector3.new(-6.2, 2.52, 4.6), size = Vector3.new(1.6, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Fabric, shadow = true },
-		{ name = "MoneyTableTop", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.14, 11.2), size = Vector3.new(2.2, 0.16, 1.8), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Marble, shadow = true },
-		{ name = "MoneyTableLeg", group = "lounge", kind = "block", pos = Vector3.new(-6, 1.7, 11.2), size = Vector3.new(0.6, 0.76, 0.6), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyTableLamp", group = "lounge", kind = "cyl", pos = Vector3.new(-6, 2.42, 11.2), size = Vector3.new(0.7, 0.7, 0.3), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
+		{ name = "MoneySofaBack", group = "lounge", kind = "block", pos = Vector3.new(-7, 2.67, 6), size = Vector3.new(0.5, 2.4, 5.4), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Fabric, shadow = true },
+		{ name = "MoneySofaArm_L", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.42, 3.5), size = Vector3.new(2.6, 1.6, 0.5), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "MoneySofaArm_R", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.42, 8.5), size = Vector3.new(2.6, 1.6, 0.5), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "MoneyCushion_1", group = "lounge", kind = "block", pos = Vector3.new(-6.25, 2.52, 4.5), size = Vector3.new(1.6, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Fabric, shadow = true },
+		{ name = "MoneyTableTop", group = "lounge", kind = "block", pos = Vector3.new(-6, 2.14, 11.25), size = Vector3.new(2.2, 0.16, 1.8), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Marble, shadow = true },
+		{ name = "MoneyTableLeg", group = "lounge", kind = "block", pos = Vector3.new(-6, 1.7, 11.25), size = Vector3.new(0.6, 0.76, 0.6), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyTableLamp", group = "lounge", kind = "cyl", pos = Vector3.new(-6, 2.42, 11.25), size = Vector3.new(0.7, 0.7, 0.3), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Neon },
 		{ name = "MoneyPalm_A_Pot", group = "plant", kind = "cyl", pos = Vector3.new(15, 2.12, 8), size = Vector3.new(1.8, 1.8, 1.6), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "MoneyPalm_A_Trunk", group = "plant", kind = "cyl", pos = Vector3.new(15, 3.52, 8), size = Vector3.new(0.4, 0.4, 1.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Wood, shadow = true },
-		{ name = "MoneyPalm_A_Leaf_A", group = "plant", kind = "beam", pos = Vector3.new(15, 4.02, 8), to = Vector3.new(13.5, 5.32, 7.1), size = Vector3.new(0.5, 0.16, 0), color = Color3.fromHex("#3E7A3A"), material = Enum.Material.Grass },
+		{ name = "MoneyPalm_A_Leaf_A", group = "plant", kind = "beam", pos = Vector3.new(15, 4.02, 8), to = Vector3.new(13.5, 5.32, 7), size = Vector3.new(0.5, 0.16, 0), color = Color3.fromHex("#3E7A3A"), material = Enum.Material.Grass },
 		{ name = "MoneyPalm_B_Pot", group = "plant", kind = "cyl", pos = Vector3.new(-15, 2.12, 8), size = Vector3.new(1.8, 1.8, 1.6), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "MoneyPalm_B_Trunk", group = "plant", kind = "cyl", pos = Vector3.new(-15, 3.52, 8), size = Vector3.new(0.4, 0.4, 1.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Wood, shadow = true },
-		{ name = "MoneyPalm_B_Leaf_A", group = "plant", kind = "beam", pos = Vector3.new(-15, 4.02, 8), to = Vector3.new(-16.5, 5.32, 7.1), size = Vector3.new(0.5, 0.16, 0), color = Color3.fromHex("#3E7A3A"), material = Enum.Material.Grass },
-		{ name = "MoneyBullionBack", group = "bullion", kind = "block", pos = Vector3.new(6, 6.6, 15.98), size = Vector3.new(6.4, 4.6, 0.24), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "MoneyBullionShelf_1", group = "bullion", kind = "block", pos = Vector3.new(6, 5, 15.6), size = Vector3.new(6, 0.18, 1), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyBullionBar_1_1", group = "bullion", kind = "block", pos = Vector3.new(4.5, 5.45, 15.6), size = Vector3.new(1.3, 0.55, 0.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 2, period = 6, phase = 0, vec = Vector3.new(1, 0, 0) } },
-		{ name = "MoneyBullionBar_1_2", group = "bullion", kind = "block", pos = Vector3.new(7, 5.45, 15.6), size = Vector3.new(1.3, 0.55, 0.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 2, period = 6, phase = 0.25, vec = Vector3.new(1, 0, 0) } },
-		{ name = "MoneyFxBoard", group = "fx", kind = "block", pos = Vector3.new(13.5, 10.4, 15.98), size = Vector3.new(6.6, 4, 0.24), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "КУРС ВАЛЮТ\n₿ 120 000\n₽ 90 000\n¥ 45 000", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
-		{ name = "MoneyFxFrame", group = "fx", kind = "block", pos = Vector3.new(13.5, 10.4, 15.84), size = Vector3.new(7.2, 4.6, 0.16), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyPalm_B_Leaf_A", group = "plant", kind = "beam", pos = Vector3.new(-15, 4.02, 8), to = Vector3.new(-16.5, 5.32, 7), size = Vector3.new(0.5, 0.16, 0), color = Color3.fromHex("#3E7A3A"), material = Enum.Material.Grass },
+		{ name = "MoneyBullionBack", group = "bullion", kind = "block", pos = Vector3.new(6, 6.6, 16), size = Vector3.new(6.4, 4.6, 0.24), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "MoneyBullionShelf_1", group = "bullion", kind = "block", pos = Vector3.new(6, 5, 15.5), size = Vector3.new(6, 0.18, 1), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyBullionBar_1_1", group = "bullion", kind = "block", pos = Vector3.new(4.5, 5.45, 15.5), size = Vector3.new(1.3, 0.55, 0.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 2, period = 6, phase = 0, vec = Vector3.new(1, 0, 0) } },
+		{ name = "MoneyBullionBar_1_2", group = "bullion", kind = "block", pos = Vector3.new(7, 5.45, 15.5), size = Vector3.new(1.3, 0.55, 0.8), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 2, period = 6, phase = 0.25, vec = Vector3.new(1, 0, 0) } },
+		{ name = "MoneyFxBoard", group = "fx", kind = "block", pos = Vector3.new(13.5, 10.4, 16), size = Vector3.new(6.6, 4, 0.24), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "КУРС ВАЛЮТ\n₿ 120 000\n₽ 90 000\n¥ 45 000", textColor = Color3.fromHex("#FFC642"), textFace = "Front" },
+		{ name = "MoneyFxFrame", group = "fx", kind = "block", pos = Vector3.new(13.5, 10.4, 15.75), size = Vector3.new(7.2, 4.6, 0.16), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
 		{ name = "MoneyHangingSign", group = "sign", kind = "block", pos = Vector3.new(0, 11.6, 0), size = Vector3.new(7, 1.4, 0.3), color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "БАНК", textColor = Color3.fromHex("#FFC642"), textFace = "Front", mount = "ceiling" },
-		{ name = "MoneyHangingRod_1", group = "sign", kind = "cyl", pos = Vector3.new(-2.6, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
-		{ name = "MoneyHangingRod_2", group = "sign", kind = "cyl", pos = Vector3.new(2.6, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
-		{ name = "MoneySafeBody", group = "safe", kind = "block", pos = Vector3.new(18.4, 2.92, 15), size = Vector3.new(2.8, 3.2, 2.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "MoneySafeDoor", group = "safe", kind = "block", pos = Vector3.new(18.4, 2.82, 13.82), size = Vector3.new(2.4, 2.8, 0.2), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneySafeDial", group = "safe", kind = "cyl", pos = Vector3.new(17.6, 3.02, 13.68), size = Vector3.new(0.8, 0.8, 0.24), axis = "Z", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneySafeHandle", group = "safe", kind = "beam", pos = Vector3.new(19.3, 2.22, 13.7), to = Vector3.new(19.3, 3.42, 13.7), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyHangingRod_1", group = "sign", kind = "cyl", pos = Vector3.new(-2.5, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
+		{ name = "MoneyHangingRod_2", group = "sign", kind = "cyl", pos = Vector3.new(2.5, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
+		{ name = "MoneySafeBody", group = "safe", kind = "block", pos = Vector3.new(18.5, 2.92, 15), size = Vector3.new(2.8, 3.2, 2.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "MoneySafeDoor", group = "safe", kind = "block", pos = Vector3.new(18.5, 2.82, 13.75), size = Vector3.new(2.4, 2.8, 0.2), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneySafeDial", group = "safe", kind = "cyl", pos = Vector3.new(17.5, 3.02, 13.75), size = Vector3.new(0.8, 0.8, 0.24), axis = "Z", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneySafeHandle", group = "safe", kind = "beam", pos = Vector3.new(19.25, 2.22, 13.75), to = Vector3.new(19.25, 3.42, 13.75), size = Vector3.new(0.18, 0.18, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
 		{ name = "MoneyCrate", group = "crate", kind = "block", pos = Vector3.new(16, 2.12, -10.5), size = Vector3.new(2.6, 1.6, 2.2), color = Color3.fromHex("#20293C"), material = Enum.Material.Wood, collide = true, shadow = true },
-		{ name = "MoneyCrateBundle_1", group = "crate", kind = "block", pos = Vector3.new(15.2, 3.22, -10.5), size = Vector3.new(0.7, 0.6, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "MoneyOperatorChair_Base", group = "chair", kind = "cyl", pos = Vector3.new(-15.6, 1.4, -13.6), size = Vector3.new(1.4, 1.4, 0.16), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyOperatorChair_Post", group = "chair", kind = "cyl", pos = Vector3.new(-15.6, 1.79, -13.6), size = Vector3.new(0.3, 0.3, 0.94), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MoneyOperatorChair_Seat", group = "chair", kind = "block", pos = Vector3.new(-15.6, 2.37, -13.6), size = Vector3.new(1.4, 0.22, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "MoneyOperatorChair_Back", group = "chair", kind = "block", pos = Vector3.new(-15.6, 3.07, -14.3), size = Vector3.new(1.4, 1.4, 0.2), color = Color3.fromHex("#C08A1E"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "MoneyCrateBundle_1", group = "crate", kind = "block", pos = Vector3.new(15.25, 3.22, -10.5), size = Vector3.new(0.7, 0.6, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "MoneyOperatorChair_Base", group = "chair", kind = "cyl", pos = Vector3.new(-15.5, 1.4, -13.5), size = Vector3.new(1.4, 1.4, 0.16), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyOperatorChair_Post", group = "chair", kind = "cyl", pos = Vector3.new(-15.5, 1.79, -13.5), size = Vector3.new(0.3, 0.3, 0.94), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MoneyOperatorChair_Seat", group = "chair", kind = "block", pos = Vector3.new(-15.5, 2.37, -13.5), size = Vector3.new(1.4, 0.22, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "MoneyOperatorChair_Back", group = "chair", kind = "block", pos = Vector3.new(-15.5, 3.07, -14.25), size = Vector3.new(1.4, 1.4, 0.2), color = Color3.fromHex("#C08A1E"), material = Enum.Material.SmoothPlastic, shadow = true },
 		},
 		-- Аннекс-хранилище за правой стеной цеха. Створка круглая,
 		-- openAngle — ЗНАКОВЫЙ угол: «+» = уходит в аннекс (+X),
@@ -463,12 +520,12 @@ MapConfig.Plots = {
 		{ name = "VaultWheelSpoke_2", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.87, 0), to = Vector3.new(22.58, 7.72, 0), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
 		{ name = "VaultWheelSpoke_3", group = "door", kind = "beam", pos = Vector3.new(22.58, 5.12, -0.75), to = Vector3.new(22.58, 5.12, -2.6), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
 		{ name = "VaultWheelSpoke_4", group = "door", kind = "beam", pos = Vector3.new(22.58, 4.37, 0), to = Vector3.new(22.58, 2.52, 0), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultHingePost", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 5.25, -4.55), size = Vector3.new(0.55, 0.55, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "VaultHingeCap", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 9.22, -4.55), size = Vector3.new(0.6, 0.6, 0.4), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
-		{ name = "VaultGaugeFrame", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 7.35), size = Vector3.new(6.4, 6.4, 0.18), axis = "Z", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
-		{ name = "VaultGaugeDial", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 7.2), size = Vector3.new(5.5, 5.5, 0.14), axis = "Z", color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "VaultGaugeTick_1", group = "gauge", kind = "block", pos = Vector3.new(40, 10, 7.13), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
-		{ name = "VaultGaugeTick_2", group = "gauge", kind = "block", pos = Vector3.new(37.8, 6.05, 7.13), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
+		{ name = "VaultHingePost", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 5.25, -4.5), size = Vector3.new(0.55, 0.55, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "VaultHingeCap", group = "frame", kind = "cyl", pos = Vector3.new(23.25, 9.22, -4.5), size = Vector3.new(0.6, 0.6, 0.4), axis = "Y", color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true },
+		{ name = "VaultGaugeFrame", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 7.25), size = Vector3.new(6.4, 6.4, 0.18), axis = "Z", color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true },
+		{ name = "VaultGaugeDial", group = "gauge", kind = "cyl", pos = Vector3.new(40, 7.4, 7.25), size = Vector3.new(5.5, 5.5, 0.14), axis = "Z", color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "VaultGaugeTick_1", group = "gauge", kind = "block", pos = Vector3.new(40, 10, 7.25), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
+		{ name = "VaultGaugeTick_2", group = "gauge", kind = "block", pos = Vector3.new(37.75, 6.05, 7.25), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
 		{ name = "VaultGaugeNeedle", group = "gaugeNeedle", kind = "beam", pos = Vector3.new(40, 7.4, 7.03), to = Vector3.new(40, 9.8, 7.03), size = Vector3.new(0.2, 0.2, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, dynamic = true },
 		{ name = "VaultGaugeHub", group = "gaugeNeedle", kind = "cyl", pos = Vector3.new(40, 7.4, 6.98), size = Vector3.new(0.6, 0.6, 0.22), axis = "Z", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, dynamic = true },
 		{ name = "VaultGoldLayer_1", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 1.67, 0), size = Vector3.new(6.6, 0.7, 5.28), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 0 },
@@ -477,34 +534,34 @@ MapConfig.Plots = {
 		{ name = "VaultGoldLayer_4", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.77, 0), size = Vector3.new(4.2, 0.7, 3.36), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 2000 },
 		{ name = "VaultGoldLayer_5", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 4.47, 0), size = Vector3.new(3.4, 0.7, 2.72), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
 		{ name = "VaultGoldLayer_6", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 5.17, 0), size = Vector3.new(2.6, 0.7, 2.08), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartTub_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 2.27, -5.7), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 8000 },
-		{ name = "VaultCartLoad_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 3.12, -5.7), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_1", group = "fillCart1", kind = "cyl", pos = Vector3.new(32.9, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_2", group = "fillCart1", kind = "cyl", pos = Vector3.new(35.1, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartTub_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 2.27, 6.3), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 30000 },
-		{ name = "VaultCartLoad_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 3.12, 6.3), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_1", group = "fillCart2", kind = "cyl", pos = Vector3.new(32.9, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_2", group = "fillCart2", kind = "cyl", pos = Vector3.new(35.1, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartTub_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.6, 2.27, 0), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 100000 },
-		{ name = "VaultCartLoad_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.6, 3.12, 0), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_1", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, -0.8), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_2", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.7, 1.62, -0.8), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultBag_1", group = "fillBag1", kind = "ball", pos = Vector3.new(43, 2.07, -6.1), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 2000 },
-		{ name = "VaultBag_2", group = "fillBag2", kind = "ball", pos = Vector3.new(43, 2.07, -3.7), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 8000 },
-		{ name = "VaultBag_3", group = "fillBag3", kind = "ball", pos = Vector3.new(37, 2.07, 6.3), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 30000 },
-		{ name = "VaultBag_4", group = "fillBag4", kind = "ball", pos = Vector3.new(39.6, 2.07, 6.3), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 100000 },
-		{ name = "VaultPack_1", group = "fillPack1", kind = "block", pos = Vector3.new(36.6, 1.545, -6.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100 },
-		{ name = "VaultPack_2", group = "fillPack2", kind = "block", pos = Vector3.new(39.8, 1.545, -6.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 500 },
-		{ name = "VaultPack_3", group = "fillPack3", kind = "block", pos = Vector3.new(33.6, 1.545, -2.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 2000 },
-		{ name = "VaultPack_4", group = "fillPack4", kind = "block", pos = Vector3.new(33.6, 1.545, 1.1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 8000 },
-		{ name = "VaultPack_5", group = "fillPack5", kind = "block", pos = Vector3.new(44.6, 1.545, 2.9), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 30000 },
-		{ name = "VaultPack_6", group = "fillPack6", kind = "block", pos = Vector3.new(41.6, 1.545, 6.3), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100000 },
-		{ name = "VaultTower_1_1", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 1.57, 3.1), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
-		{ name = "VaultTower_1_2", group = "fillTower1", kind = "block", pos = Vector3.new(33.8, 2.07, 3.1), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
+		{ name = "VaultCartTub_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 2.27, -5.75), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 8000 },
+		{ name = "VaultCartLoad_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 3.12, -5.75), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartWheel_1_1", group = "fillCart1", kind = "cyl", pos = Vector3.new(33, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartWheel_1_2", group = "fillCart1", kind = "cyl", pos = Vector3.new(35, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
+		{ name = "VaultCartTub_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 2.27, 6.25), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 30000 },
+		{ name = "VaultCartLoad_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 3.12, 6.25), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartWheel_2_1", group = "fillCart2", kind = "cyl", pos = Vector3.new(33, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartWheel_2_2", group = "fillCart2", kind = "cyl", pos = Vector3.new(35, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
+		{ name = "VaultCartTub_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.5, 2.27, 0), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 100000 },
+		{ name = "VaultCartLoad_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.5, 3.12, 0), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultCartWheel_3_1", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, -0.75), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultCartWheel_3_2", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.75, 1.62, -0.75), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
+		{ name = "VaultBag_1", group = "fillBag1", kind = "ball", pos = Vector3.new(43, 2.07, -6), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 2000 },
+		{ name = "VaultBag_2", group = "fillBag2", kind = "ball", pos = Vector3.new(43, 2.07, -3.75), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 8000 },
+		{ name = "VaultBag_3", group = "fillBag3", kind = "ball", pos = Vector3.new(37, 2.07, 6.25), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 30000 },
+		{ name = "VaultBag_4", group = "fillBag4", kind = "ball", pos = Vector3.new(39.5, 2.07, 6.25), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 100000 },
+		{ name = "VaultPack_1", group = "fillPack1", kind = "block", pos = Vector3.new(36.5, 1.545, -6), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100 },
+		{ name = "VaultPack_2", group = "fillPack2", kind = "block", pos = Vector3.new(39.75, 1.545, -6), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 500 },
+		{ name = "VaultPack_3", group = "fillPack3", kind = "block", pos = Vector3.new(33.5, 1.545, -2), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 2000 },
+		{ name = "VaultPack_4", group = "fillPack4", kind = "block", pos = Vector3.new(33.5, 1.545, 1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 8000 },
+		{ name = "VaultPack_5", group = "fillPack5", kind = "block", pos = Vector3.new(44.5, 1.545, 3), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 30000 },
+		{ name = "VaultPack_6", group = "fillPack6", kind = "block", pos = Vector3.new(41.5, 1.545, 6.25), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100000 },
+		{ name = "VaultTower_1_1", group = "fillTower1", kind = "block", pos = Vector3.new(33.75, 1.57, 3), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
+		{ name = "VaultTower_1_2", group = "fillTower1", kind = "block", pos = Vector3.new(33.75, 2.07, 3), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
 		{ name = "VaultTower_2_1", group = "fillTower2", kind = "block", pos = Vector3.new(38, 1.57, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
 		{ name = "VaultTower_2_2", group = "fillTower2", kind = "block", pos = Vector3.new(38, 2.07, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
-		{ name = "VaultTower_3_1", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 1.57, 4.9), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
-		{ name = "VaultTower_3_2", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.07, 4.9), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
+		{ name = "VaultTower_3_1", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 1.57, 5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
+		{ name = "VaultTower_3_2", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.07, 5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
 		},
 	},
 
@@ -541,55 +598,55 @@ MapConfig.Plots = {
 		{ name = "ResearchFlaskNeck", group = "flask", kind = "cyl", pos = Vector3.new(0, 8.6, 11), size = Vector3.new(2.4, 2.4, 1.4), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.4 },
 		{ name = "ResearchFlaskCollar", group = "flask", kind = "cyl", pos = Vector3.new(0, 9.5, 11), size = Vector3.new(3.2, 3.2, 0.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchFlaskCap", group = "flask", kind = "cyl", pos = Vector3.new(0, 10, 11), size = Vector3.new(2, 2, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBand_1_1", group = "flask", kind = "cyl", pos = Vector3.new(2.5869, 3, 12.0715), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_1_2", group = "flask", kind = "cyl", pos = Vector3.new(-0.2197, 3, 13.7914), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_1_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.7226, 3, 11.6536), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_1_4", group = "flask", kind = "cyl", pos = Vector3.new(-1.463, 3, 8.6126), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_1_5", group = "flask", kind = "cyl", pos = Vector3.new(1.8185, 3, 8.8709), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBandGlow_1_1", group = "flask", kind = "cyl", pos = Vector3.new(2.92, 2.78, 11), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_1_2", group = "flask", kind = "cyl", pos = Vector3.new(0.9023, 2.78, 13.7771), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_1_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.3623, 2.78, 12.7163), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_1_4", group = "flask", kind = "cyl", pos = Vector3.new(-2.3623, 2.78, 9.2837), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_1_5", group = "flask", kind = "cyl", pos = Vector3.new(0.9023, 2.78, 8.2229), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBand_2_1", group = "flask", kind = "cyl", pos = Vector3.new(2.6977, 6.2, 12.1174), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_2_2", group = "flask", kind = "cyl", pos = Vector3.new(-0.2291, 6.2, 13.911), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_2_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.8393, 6.2, 11.6817), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_2_4", group = "flask", kind = "cyl", pos = Vector3.new(-1.5257, 6.2, 8.5103), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBand_2_5", group = "flask", kind = "cyl", pos = Vector3.new(1.8964, 6.2, 8.7796), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskBandGlow_2_1", group = "flask", kind = "cyl", pos = Vector3.new(3.04, 5.98, 11), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_2_2", group = "flask", kind = "cyl", pos = Vector3.new(0.9394, 5.98, 13.8912), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_2_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.4594, 5.98, 12.7869), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_2_4", group = "flask", kind = "cyl", pos = Vector3.new(-2.4594, 5.98, 9.2131), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskBandGlow_2_5", group = "flask", kind = "cyl", pos = Vector3.new(0.9394, 5.98, 8.1088), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskRail_1", group = "flask", kind = "cyl", pos = Vector3.new(2.5456, 5.35, 13.3335), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskRail_2", group = "flask", kind = "cyl", pos = Vector3.new(-2.5456, 5.35, 13.3335), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskRail_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.5456, 5.35, 8.6665), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskRail_4", group = "flask", kind = "cyl", pos = Vector3.new(2.5456, 5.35, 8.6665), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchFlaskArc_L", group = "flask", kind = "cyl", pos = Vector3.new(-4.6, 5.42, 11), size = Vector3.new(0.44, 0.44, 8.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0, pivot = Vector3.new(-4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchFlaskArcGlow_L", group = "flask", kind = "cyl", pos = Vector3.new(-4.6, 5.42, 10.76), size = Vector3.new(0.2, 0.2, 7.4), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0, pivot = Vector3.new(-4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchFlaskArc_R", group = "flask", kind = "cyl", pos = Vector3.new(4.6, 5.42, 11), size = Vector3.new(0.44, 0.44, 8.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0.5, pivot = Vector3.new(4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchFlaskArcGlow_R", group = "flask", kind = "cyl", pos = Vector3.new(4.6, 5.42, 10.76), size = Vector3.new(0.2, 0.2, 7.4), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0.5, pivot = Vector3.new(4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchScreen", group = "screen", kind = "block", pos = Vector3.new(-13.5, 10.2, 15.85), size = Vector3.new(10, 4.8, 0.2), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "RESEARCH LAB\nЗНАНИЙ  0\nПРОГРЕСС  0%", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
+		{ name = "ResearchFlaskBand_1_1", group = "flask", kind = "cyl", pos = Vector3.new(2.5, 3, 12), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_1_2", group = "flask", kind = "cyl", pos = Vector3.new(-0.25, 3, 13.75), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_1_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.75, 3, 11.75), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_1_4", group = "flask", kind = "cyl", pos = Vector3.new(-1.5, 3, 8.5), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_1_5", group = "flask", kind = "cyl", pos = Vector3.new(1.75, 3, 8.75), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBandGlow_1_1", group = "flask", kind = "cyl", pos = Vector3.new(3, 2.78, 11), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_1_2", group = "flask", kind = "cyl", pos = Vector3.new(1, 2.78, 13.75), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_1_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.25, 2.78, 12.75), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_1_4", group = "flask", kind = "cyl", pos = Vector3.new(-2.25, 2.78, 9.25), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_1_5", group = "flask", kind = "cyl", pos = Vector3.new(1, 2.78, 8.25), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBand_2_1", group = "flask", kind = "cyl", pos = Vector3.new(2.75, 6.2, 12), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_2_2", group = "flask", kind = "cyl", pos = Vector3.new(-0.25, 6.2, 14), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_2_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.75, 6.2, 11.75), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_2_4", group = "flask", kind = "cyl", pos = Vector3.new(-1.5, 6.2, 8.5), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBand_2_5", group = "flask", kind = "cyl", pos = Vector3.new(2, 6.2, 8.75), size = Vector3.new(0.44, 0.44, 0.3), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskBandGlow_2_1", group = "flask", kind = "cyl", pos = Vector3.new(3, 5.98, 11), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_2_2", group = "flask", kind = "cyl", pos = Vector3.new(1, 5.98, 14), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_2_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.5, 5.98, 12.75), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_2_4", group = "flask", kind = "cyl", pos = Vector3.new(-2.5, 5.98, 9.25), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskBandGlow_2_5", group = "flask", kind = "cyl", pos = Vector3.new(1, 5.98, 8), size = Vector3.new(0.26, 0.26, 0.12), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchFlaskRail_1", group = "flask", kind = "cyl", pos = Vector3.new(2.5, 5.35, 13.25), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskRail_2", group = "flask", kind = "cyl", pos = Vector3.new(-2.5, 5.35, 13.25), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskRail_3", group = "flask", kind = "cyl", pos = Vector3.new(-2.5, 5.35, 8.75), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskRail_4", group = "flask", kind = "cyl", pos = Vector3.new(2.5, 5.35, 8.75), size = Vector3.new(0.34, 0.34, 7.9), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFlaskArc_L", group = "flask", kind = "cyl", pos = Vector3.new(-4.5, 5.42, 11), size = Vector3.new(0.44, 0.44, 8.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0, pivot = Vector3.new(-4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchFlaskArcGlow_L", group = "flask", kind = "cyl", pos = Vector3.new(-4.5, 5.42, 10.75), size = Vector3.new(0.2, 0.2, 7.4), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0, pivot = Vector3.new(-4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchFlaskArc_R", group = "flask", kind = "cyl", pos = Vector3.new(4.5, 5.42, 11), size = Vector3.new(0.44, 0.44, 8.2), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0.5, pivot = Vector3.new(4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchFlaskArcGlow_R", group = "flask", kind = "cyl", pos = Vector3.new(4.5, 5.42, 10.75), size = Vector3.new(0.2, 0.2, 7.4), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 2.6, period = 6.2, phase = 0.5, pivot = Vector3.new(4.6, 1.32, 11), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchScreen", group = "screen", kind = "block", pos = Vector3.new(-13.5, 10.2, 15.75), size = Vector3.new(10, 4.8, 0.2), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "RESEARCH LAB\nЗНАНИЙ  0\nПРОГРЕСС  0%", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
 		{ name = "ResearchProgress", group = "screen", kind = "block", pos = Vector3.new(-13.5, 8.2, 15.6), size = Vector3.new(8.4, 0.4, 0.12), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, dynamic = true, fill = "X" },
-		{ name = "LabWallSign", group = "screen", kind = "block", pos = Vector3.new(0, 14.1, 15.85), size = Vector3.new(21, 2.2, 0.2), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ИССЛЕДОВАТЕЛЬСКАЯ ЛАБОРАТОРИЯ", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
-		{ name = "BenchTop", group = "bench", kind = "block", pos = Vector3.new(-19.4, 2.5, -2), size = Vector3.new(4.4, 0.3, 8), color = Color3.fromHex("#D8E4EE"), material = Enum.Material.Marble, collide = true, shadow = true },
-		{ name = "BenchBase", group = "bench", kind = "block", pos = Vector3.new(-19.4, 1.85, -2), size = Vector3.new(4, 1, 7.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "BenchGlow", group = "bench", kind = "block", pos = Vector3.new(-17.1, 2.5, -2), size = Vector3.new(0.14, 0.3, 8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "MicroscopeFoot", group = "bench", kind = "block", pos = Vector3.new(-19.4, 2.8, -4), size = Vector3.new(1.6, 0.3, 1.4), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MicroscopeStand", group = "bench", kind = "cyl", pos = Vector3.new(-19.4, 3.9, -4), size = Vector3.new(0.22, 0.22, 2), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MicroscopeHead", group = "bench", kind = "cyl", pos = Vector3.new(-19.4, 4.9, -4), size = Vector3.new(0.7, 0.7, 1.5), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "MicroscopeLens", group = "bench", kind = "ball", pos = Vector3.new(-19.4, 4.5, -4), size = Vector3.new(0.5, 0.5, 0.5), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, pulse = 0.15 },
-		{ name = "TestTube_1", group = "bench", kind = "cyl", pos = Vector3.new(-19.9, 3.35, 0.6), size = Vector3.new(0.42, 0.42, 1.4), axis = "Y", color = Color3.fromHex("#7DE8FF"), material = Enum.Material.Glass, transparency = 0.25 },
-		{ name = "TestTube_2", group = "bench", kind = "cyl", pos = Vector3.new(-19.1, 3.35, 0.6), size = Vector3.new(0.42, 0.42, 1.4), axis = "Y", color = Color3.fromHex("#A97DF0"), material = Enum.Material.Glass, transparency = 0.25 },
-		{ name = "ApiPanel_1", group = "api", kind = "block", pos = Vector3.new(21.6, 5.2, -5), size = Vector3.new(0.3, 2.6, 3.6), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "ApiButton_1_1", group = "api", kind = "ball", pos = Vector3.new(21.35, 4.4, -6), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ApiButton_1_2", group = "api", kind = "ball", pos = Vector3.new(21.35, 4.4, -5), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#7DE8FF"), material = Enum.Material.Neon },
-		{ name = "ApiSlider_1", group = "api", kind = "block", pos = Vector3.new(21.4, 6.2, -5), size = Vector3.new(0.16, 0.22, 2.4), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "LabWallSign", group = "screen", kind = "block", pos = Vector3.new(0, 14.1, 15.75), size = Vector3.new(21, 2.2, 0.2), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ИССЛЕДОВАТЕЛЬСКАЯ ЛАБОРАТОРИЯ", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
+		{ name = "BenchTop", group = "bench", kind = "block", pos = Vector3.new(-19.5, 2.5, -2), size = Vector3.new(4.4, 0.3, 8), color = Color3.fromHex("#D8E4EE"), material = Enum.Material.Marble, collide = true, shadow = true },
+		{ name = "BenchBase", group = "bench", kind = "block", pos = Vector3.new(-19.5, 1.85, -2), size = Vector3.new(4, 1, 7.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "BenchGlow", group = "bench", kind = "block", pos = Vector3.new(-17, 2.5, -2), size = Vector3.new(0.14, 0.3, 8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "MicroscopeFoot", group = "bench", kind = "block", pos = Vector3.new(-19.5, 2.8, -4), size = Vector3.new(1.6, 0.3, 1.4), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MicroscopeStand", group = "bench", kind = "cyl", pos = Vector3.new(-19.5, 3.9, -4), size = Vector3.new(0.22, 0.22, 2), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MicroscopeHead", group = "bench", kind = "cyl", pos = Vector3.new(-19.5, 4.9, -4), size = Vector3.new(0.7, 0.7, 1.5), axis = "X", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "MicroscopeLens", group = "bench", kind = "ball", pos = Vector3.new(-19.5, 4.5, -4), size = Vector3.new(0.5, 0.5, 0.5), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, pulse = 0.15 },
+		{ name = "TestTube_1", group = "bench", kind = "cyl", pos = Vector3.new(-20, 3.35, 0.5), size = Vector3.new(0.42, 0.42, 1.4), axis = "Y", color = Color3.fromHex("#7DE8FF"), material = Enum.Material.Glass, transparency = 0.25 },
+		{ name = "TestTube_2", group = "bench", kind = "cyl", pos = Vector3.new(-19, 3.35, 0.5), size = Vector3.new(0.42, 0.42, 1.4), axis = "Y", color = Color3.fromHex("#A97DF0"), material = Enum.Material.Glass, transparency = 0.25 },
+		{ name = "ApiPanel_1", group = "api", kind = "block", pos = Vector3.new(21.5, 5.2, -5), size = Vector3.new(0.3, 2.6, 3.6), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "ApiButton_1_1", group = "api", kind = "ball", pos = Vector3.new(21.25, 4.4, -6), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ApiButton_1_2", group = "api", kind = "ball", pos = Vector3.new(21.25, 4.4, -5), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#7DE8FF"), material = Enum.Material.Neon },
+		{ name = "ApiSlider_1", group = "api", kind = "block", pos = Vector3.new(21.5, 6.2, -5), size = Vector3.new(0.16, 0.22, 2.4), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
 		{ name = "ApiLabel_1", group = "api", kind = "block", pos = Vector3.new(21.5, 7.4, -5), size = Vector3.new(0.16, 0.9, 2.4), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ФОРМУЛА", textColor = Color3.fromHex("#35C9F2"), textFace = "Left" },
-		{ name = "ApiPanel_2", group = "api", kind = "block", pos = Vector3.new(21.6, 5.2, 5), size = Vector3.new(0.3, 2.6, 3.6), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "ApiButton_2_1", group = "api", kind = "ball", pos = Vector3.new(21.35, 4.4, 4), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ApiButton_2_2", group = "api", kind = "ball", pos = Vector3.new(21.35, 4.4, 5), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#7DE8FF"), material = Enum.Material.Neon },
-		{ name = "ApiSlider_2", group = "api", kind = "block", pos = Vector3.new(21.4, 6.2, 5), size = Vector3.new(0.16, 0.22, 2.4), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ApiPanel_2", group = "api", kind = "block", pos = Vector3.new(21.5, 5.2, 5), size = Vector3.new(0.3, 2.6, 3.6), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "ApiButton_2_1", group = "api", kind = "ball", pos = Vector3.new(21.25, 4.4, 4), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ApiButton_2_2", group = "api", kind = "ball", pos = Vector3.new(21.25, 4.4, 5), size = Vector3.new(0.36, 0.36, 0.36), color = Color3.fromHex("#7DE8FF"), material = Enum.Material.Neon },
+		{ name = "ApiSlider_2", group = "api", kind = "block", pos = Vector3.new(21.5, 6.2, 5), size = Vector3.new(0.16, 0.22, 2.4), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
 		{ name = "ApiLabel_2", group = "api", kind = "block", pos = Vector3.new(21.5, 7.4, 5), size = Vector3.new(0.16, 0.9, 2.4), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "СИМУЛЯЦИЯ", textColor = Color3.fromHex("#35C9F2"), textFace = "Left" },
 		{ name = "PathStrip", group = "floor", kind = "block", pos = Vector3.new(0, 1.34, -5), size = Vector3.new(6.4, 0.04, 20), color = Color3.fromHex("#1E2C40"), material = Enum.Material.SmoothPlastic, allowDoor = true },
 		{ name = "PathEdge_L", group = "floor", kind = "block", pos = Vector3.new(-3.5, 1.36, -5), size = Vector3.new(0.2, 0.06, 20), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, allowDoor = true },
@@ -597,16 +654,16 @@ MapConfig.Plots = {
 		{ name = "PathDash_1", group = "floor", kind = "block", pos = Vector3.new(0, 1.37, -13), size = Vector3.new(0.2, 0.06, 1.8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "PathDash_2", group = "floor", kind = "block", pos = Vector3.new(0, 1.37, -9), size = Vector3.new(0.2, 0.06, 1.8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "PathDash_3", group = "floor", kind = "block", pos = Vector3.new(0, 1.37, -5), size = Vector3.new(0.2, 0.06, 1.8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, allowDoor = true },
-		{ name = "CableTrayW", group = "cable", kind = "block", pos = Vector3.new(-21.4, 13.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CableTrayE", group = "cable", kind = "block", pos = Vector3.new(21.4, 13.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CableTrayGlowW", group = "cable", kind = "block", pos = Vector3.new(-21.4, 13.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "CableTrayGlowE", group = "cable", kind = "block", pos = Vector3.new(21.4, 13.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "StationDesk_1", group = "station", kind = "block", pos = Vector3.new(-10.5, 3.6, -11.6), size = Vector3.new(2.6, 0.3, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "StationScreen_1", group = "station", kind = "block", pos = Vector3.new(-10.5, 4.7, -11.6), size = Vector3.new(2.4, 1.7, 0.12), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "УРОВЕНЬ 1", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
-		{ name = "StationBeam_1", group = "station", kind = "cyl", pos = Vector3.new(-10.5, 3.05, -11.6), size = Vector3.new(0.5, 0.5, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, transparency = 0.75 },
-		{ name = "StationDesk_2", group = "station", kind = "block", pos = Vector3.new(-10.5, 3.6, -5.8), size = Vector3.new(2.6, 0.3, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "StationScreen_2", group = "station", kind = "block", pos = Vector3.new(-10.5, 4.7, -5.8), size = Vector3.new(2.4, 1.7, 0.12), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "УРОВЕНЬ 2", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
-		{ name = "StationBeam_2", group = "station", kind = "cyl", pos = Vector3.new(-10.5, 3.05, -5.8), size = Vector3.new(0.5, 0.5, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, transparency = 0.75 },
+		{ name = "CableTrayW", group = "cable", kind = "block", pos = Vector3.new(-21.5, 13.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CableTrayE", group = "cable", kind = "block", pos = Vector3.new(21.5, 13.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CableTrayGlowW", group = "cable", kind = "block", pos = Vector3.new(-21.5, 13.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "CableTrayGlowE", group = "cable", kind = "block", pos = Vector3.new(21.5, 13.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "StationDesk_1", group = "station", kind = "block", pos = Vector3.new(-10.5, 3.6, -11.5), size = Vector3.new(2.6, 0.3, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "StationScreen_1", group = "station", kind = "block", pos = Vector3.new(-10.5, 4.7, -11.5), size = Vector3.new(2.4, 1.7, 0.12), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "УРОВЕНЬ 1", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
+		{ name = "StationBeam_1", group = "station", kind = "cyl", pos = Vector3.new(-10.5, 3.05, -11.5), size = Vector3.new(0.5, 0.5, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, transparency = 0.75 },
+		{ name = "StationDesk_2", group = "station", kind = "block", pos = Vector3.new(-10.5, 3.6, -5.75), size = Vector3.new(2.6, 0.3, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "StationScreen_2", group = "station", kind = "block", pos = Vector3.new(-10.5, 4.7, -5.75), size = Vector3.new(2.4, 1.7, 0.12), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "УРОВЕНЬ 2", textColor = Color3.fromHex("#35C9F2"), textFace = "Front" },
+		{ name = "StationBeam_2", group = "station", kind = "cyl", pos = Vector3.new(-10.5, 3.05, -5.75), size = Vector3.new(0.5, 0.5, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, transparency = 0.75 },
 		{ name = "ResearchPendant_1_Rod", group = "pendant", kind = "cyl", pos = Vector3.new(-10.5, 13.62, -10.5), size = Vector3.new(0.18, 0.18, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "ResearchPendant_1_Shade", group = "pendant", kind = "cyl", pos = Vector3.new(-10.5, 11.52, -10.5), size = Vector3.new(3, 3, 0.8), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "ResearchPendant_1_Glow", group = "pendant", kind = "cyl", pos = Vector3.new(-10.5, 11, -10.5), size = Vector3.new(2.3, 2.3, 0.14), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, mount = "ceiling" },
@@ -619,41 +676,41 @@ MapConfig.Plots = {
 		{ name = "ResearchPendant_4_Rod", group = "pendant", kind = "cyl", pos = Vector3.new(10.5, 13.62, 3.5), size = Vector3.new(0.18, 0.18, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "ResearchPendant_4_Shade", group = "pendant", kind = "cyl", pos = Vector3.new(10.5, 11.52, 3.5), size = Vector3.new(3, 3, 0.8), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "ResearchPendant_4_Glow", group = "pendant", kind = "cyl", pos = Vector3.new(10.5, 11, 3.5), size = Vector3.new(2.3, 2.3, 0.14), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, mount = "ceiling" },
-		{ name = "ResearchShelfPost_1", group = "shelf", kind = "beam", pos = Vector3.new(-21.9, 1.32, 4), to = Vector3.new(-21.9, 9, 4), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchShelfPost_2", group = "shelf", kind = "beam", pos = Vector3.new(-21.9, 1.32, 13), to = Vector3.new(-21.9, 9, 13), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchShelfPost_1", group = "shelf", kind = "beam", pos = Vector3.new(-21.75, 1.32, 4), to = Vector3.new(-21.75, 9, 4), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchShelfPost_2", group = "shelf", kind = "beam", pos = Vector3.new(-21.75, 1.32, 13), to = Vector3.new(-21.75, 9, 13), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchShelfBoard_1", group = "shelf", kind = "block", pos = Vector3.new(-21, 3.6, 8.5), size = Vector3.new(1.6, 0.16, 9), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchShelfBoard_2", group = "shelf", kind = "block", pos = Vector3.new(-21, 5.6, 8.5), size = Vector3.new(1.6, 0.16, 9), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchShelfJar_1", group = "shelf", kind = "cyl", pos = Vector3.new(-20.9, 4.15, 5.5), size = Vector3.new(0.5, 0.5, 1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
-		{ name = "ResearchShelfJarCap_1", group = "shelf", kind = "cyl", pos = Vector3.new(-20.9, 4.72, 5.5), size = Vector3.new(0.34, 0.34, 0.14), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchShelfJar_2", group = "shelf", kind = "cyl", pos = Vector3.new(-20.9, 4.15, 8.5), size = Vector3.new(0.5, 0.5, 1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
-		{ name = "ResearchShelfJarCap_2", group = "shelf", kind = "cyl", pos = Vector3.new(-20.9, 4.72, 8.5), size = Vector3.new(0.34, 0.34, 0.14), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchShelfJar_1", group = "shelf", kind = "cyl", pos = Vector3.new(-21, 4.15, 5.5), size = Vector3.new(0.5, 0.5, 1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
+		{ name = "ResearchShelfJarCap_1", group = "shelf", kind = "cyl", pos = Vector3.new(-21, 4.72, 5.5), size = Vector3.new(0.34, 0.34, 0.14), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchShelfJar_2", group = "shelf", kind = "cyl", pos = Vector3.new(-21, 4.15, 8.5), size = Vector3.new(0.5, 0.5, 1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
+		{ name = "ResearchShelfJarCap_2", group = "shelf", kind = "cyl", pos = Vector3.new(-21, 4.72, 8.5), size = Vector3.new(0.34, 0.34, 0.14), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
 		{ name = "ResearchHoodBody", group = "hood", kind = "block", pos = Vector3.new(-21, 3.42, -10), size = Vector3.new(2, 4.2, 4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "ResearchHoodSash", group = "hood", kind = "block", pos = Vector3.new(-19.9, 4.22, -10), size = Vector3.new(0.14, 1.6, 3.4), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.35 },
-		{ name = "ResearchHoodLamp", group = "hood", kind = "block", pos = Vector3.new(-19.88, 5.22, -10), size = Vector3.new(0.1, 0.12, 3.2), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "blink", amp = 0.4, period = 2.2, phase = 0 } },
-		{ name = "ResearchHoodDuct", group = "hood", kind = "cyl", pos = Vector3.new(-20.4, 10.41, -10), size = Vector3.new(1.2, 1.2, 9.82), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchHoodFlask_1", group = "hood", kind = "cyl", pos = Vector3.new(-20.6, 1.87, -10.9), size = Vector3.new(0.6, 0.6, 1.1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
-		{ name = "ResearchCentrifugeCabinet", group = "centrifuge", kind = "block", pos = Vector3.new(17.6, 2.22, -10), size = Vector3.new(2.6, 1.8, 2.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "ResearchCentrifugeDrum", group = "centrifuge", kind = "cyl", pos = Vector3.new(17.6, 3.42, -10), size = Vector3.new(2.2, 2.2, 0.7), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchCentrifugeLid", group = "centrifuge", kind = "cyl", pos = Vector3.new(17.6, 3.94, -10), size = Vector3.new(2.4, 2.4, 0.3), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.4 },
+		{ name = "ResearchHoodSash", group = "hood", kind = "block", pos = Vector3.new(-20, 4.22, -10), size = Vector3.new(0.14, 1.6, 3.4), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.35 },
+		{ name = "ResearchHoodLamp", group = "hood", kind = "block", pos = Vector3.new(-20, 5.22, -10), size = Vector3.new(0.1, 0.12, 3.2), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "blink", amp = 0.4, period = 2.2, phase = 0 } },
+		{ name = "ResearchHoodDuct", group = "hood", kind = "cyl", pos = Vector3.new(-20.5, 10.41, -10), size = Vector3.new(1.2, 1.2, 9.82), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchHoodFlask_1", group = "hood", kind = "cyl", pos = Vector3.new(-20.5, 1.87, -11), size = Vector3.new(0.6, 0.6, 1.1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
+		{ name = "ResearchCentrifugeCabinet", group = "centrifuge", kind = "block", pos = Vector3.new(17.5, 2.22, -10), size = Vector3.new(2.6, 1.8, 2.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "ResearchCentrifugeDrum", group = "centrifuge", kind = "cyl", pos = Vector3.new(17.5, 3.42, -10), size = Vector3.new(2.2, 2.2, 0.7), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchCentrifugeLid", group = "centrifuge", kind = "cyl", pos = Vector3.new(17.5, 3.94, -10), size = Vector3.new(2.4, 2.4, 0.3), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.4 },
 		{ name = "ResearchCentrifugePanel", group = "centrifuge", kind = "block", pos = Vector3.new(16.25, 2.52, -10), size = Vector3.new(0.14, 1.2, 2), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ЦЕНТРИФУГА\n1200 об/мин", textColor = Color3.fromHex("#35C9F2"), textFace = "Left" },
-		{ name = "ResearchCentrifugeGlow", group = "centrifuge", kind = "block", pos = Vector3.new(16.3, 3.27, -10), size = Vector3.new(0.1, 0.12, 1.8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchCentrifugeTube_1", group = "centrifuge", kind = "cyl", pos = Vector3.new(18.201, 3.94, -9.399), size = Vector3.new(0.34, 0.34, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "orbit", amp = 1, period = 2.6, phase = 0, pivot = Vector3.new(17.6, 3.94, -10), axis = Vector3.new(0, 1, 0) } },
-		{ name = "ResearchCentrifugeTube_2", group = "centrifuge", kind = "cyl", pos = Vector3.new(16.779, 3.94, -9.78), size = Vector3.new(0.34, 0.34, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "orbit", amp = 1, period = 2.6, phase = 0.3333, pivot = Vector3.new(17.6, 3.94, -10), axis = Vector3.new(0, 1, 0) } },
-		{ name = "ResearchCentrifugeTube_3", group = "centrifuge", kind = "cyl", pos = Vector3.new(17.82, 3.94, -10.821), size = Vector3.new(0.34, 0.34, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "orbit", amp = 1, period = 2.6, phase = 0.6667, pivot = Vector3.new(17.6, 3.94, -10), axis = Vector3.new(0, 1, 0) } },
+		{ name = "ResearchCentrifugeGlow", group = "centrifuge", kind = "block", pos = Vector3.new(16.25, 3.27, -10), size = Vector3.new(0.1, 0.12, 1.8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
+		{ name = "ResearchCentrifugeTube_1", group = "centrifuge", kind = "cyl", pos = Vector3.new(18.25, 3.94, -9.5), size = Vector3.new(0.34, 0.34, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "orbit", amp = 1, period = 2.6, phase = 0, pivot = Vector3.new(17.6, 3.94, -10), axis = Vector3.new(0, 1, 0) } },
+		{ name = "ResearchCentrifugeTube_2", group = "centrifuge", kind = "cyl", pos = Vector3.new(16.75, 3.94, -9.75), size = Vector3.new(0.34, 0.34, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "orbit", amp = 1, period = 2.6, phase = 0.3333, pivot = Vector3.new(17.6, 3.94, -10), axis = Vector3.new(0, 1, 0) } },
+		{ name = "ResearchCentrifugeTube_3", group = "centrifuge", kind = "cyl", pos = Vector3.new(17.75, 3.94, -10.75), size = Vector3.new(0.34, 0.34, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, motion = { kind = "orbit", amp = 1, period = 2.6, phase = 0.6667, pivot = Vector3.new(17.6, 3.94, -10), axis = Vector3.new(0, 1, 0) } },
 		{ name = "ResearchArmBase", group = "arm", kind = "cyl", pos = Vector3.new(16.5, 1.92, 6), size = Vector3.new(2.2, 2.2, 1.2), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "ResearchArmColumn", group = "arm", kind = "cyl", pos = Vector3.new(16.5, 3.12, 6), size = Vector3.new(0.8, 0.8, 1.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchArmUpper", group = "arm", kind = "beam", pos = Vector3.new(16.5, 3.9, 6), to = Vector3.new(18, 5.8, 5), size = Vector3.new(0.55, 0.55, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchArmFore", group = "arm", kind = "beam", pos = Vector3.new(18, 5.8, 5), to = Vector3.new(16.6, 6.9, 3.9), size = Vector3.new(0.45, 0.45, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchArmGripper", group = "arm", kind = "block", pos = Vector3.new(16.4, 7, 3.7), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "ResearchArmGlow", group = "arm", kind = "ball", pos = Vector3.new(16.4, 7, 3.7), size = Vector3.new(0.4, 0.4, 0.4), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, pulse = 0.2, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchArmFore", group = "arm", kind = "beam", pos = Vector3.new(18, 5.8, 5), to = Vector3.new(16.5, 6.9, 4), size = Vector3.new(0.45, 0.45, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchArmGripper", group = "arm", kind = "block", pos = Vector3.new(16.5, 7, 3.75), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "ResearchArmGlow", group = "arm", kind = "ball", pos = Vector3.new(16.5, 7, 3.75), size = Vector3.new(0.4, 0.4, 0.4), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, pulse = 0.2, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0, pivot = Vector3.new(16.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
 		{ name = "ResearchTableTop", group = "table", kind = "block", pos = Vector3.new(17, 2.62, 12), size = Vector3.new(3, 0.2, 4.4), color = Color3.fromHex("#D8E4EE"), material = Enum.Material.Marble, collide = true, shadow = true },
-		{ name = "ResearchTableLeg_1", group = "table", kind = "block", pos = Vector3.new(17, 1.97, 10.2), size = Vector3.new(2.6, 1.3, 0.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchTableLeg_1", group = "table", kind = "block", pos = Vector3.new(17, 1.97, 10.25), size = Vector3.new(2.6, 1.3, 0.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchTableDevice", group = "table", kind = "block", pos = Vector3.new(17, 3.22, 12), size = Vector3.new(1.8, 1, 1.8), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchTableScreen", group = "table", kind = "block", pos = Vector3.new(16, 3.62, 12), size = Vector3.new(0.14, 1.3, 1.6), color = Color3.fromHex("#0A1420"), material = Enum.Material.SmoothPlastic, shadow = true, text = "АНАЛИЗ\nСПЕКТР", textColor = Color3.fromHex("#35C9F2"), textFace = "Left" },
-		{ name = "ResearchFormulaBoard", group = "formula", kind = "block", pos = Vector3.new(6.5, 7.4, 15.98), size = Vector3.new(7, 4.4, 0.24), color = Color3.fromHex("#E8F4FB"), material = Enum.Material.SmoothPlastic, shadow = true, text = "E = mc²\nΔG = ΔH − TΔS\n[H₂O] = 1", textColor = Color3.fromHex("#123A52"), textFace = "Front" },
-		{ name = "ResearchIncubatorBody", group = "incubator", kind = "block", pos = Vector3.new(17, 3.22, 15.3), size = Vector3.new(3, 3.8, 1.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "ResearchIncubatorGlass", group = "incubator", kind = "block", pos = Vector3.new(17, 3.22, 14.45), size = Vector3.new(2.6, 3.2, 0.12), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.35 },
-		{ name = "ResearchIncubatorShelf", group = "incubator", kind = "block", pos = Vector3.new(17, 2.42, 15.3), size = Vector3.new(2.6, 0.12, 1.4), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchFormulaBoard", group = "formula", kind = "block", pos = Vector3.new(6.5, 7.4, 16), size = Vector3.new(7, 4.4, 0.24), color = Color3.fromHex("#E8F4FB"), material = Enum.Material.SmoothPlastic, shadow = true, text = "E = mc²\nΔG = ΔH − TΔS\n[H₂O] = 1", textColor = Color3.fromHex("#123A52"), textFace = "Front" },
+		{ name = "ResearchIncubatorBody", group = "incubator", kind = "block", pos = Vector3.new(17, 3.22, 15.25), size = Vector3.new(3, 3.8, 1.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "ResearchIncubatorGlass", group = "incubator", kind = "block", pos = Vector3.new(17, 3.22, 14.5), size = Vector3.new(2.6, 3.2, 0.12), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.35 },
+		{ name = "ResearchIncubatorShelf", group = "incubator", kind = "block", pos = Vector3.new(17, 2.42, 15.25), size = Vector3.new(2.6, 0.12, 1.4), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchIncubatorEgg_1", group = "incubator", kind = "ball", pos = Vector3.new(16.5, 2.92, 15), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, pulse = 0.15, motion = { kind = "blink", amp = 0.3, period = 1.6, phase = 0 } },
 		{ name = "ResearchStoolSeat_1", group = "stool", kind = "cyl", pos = Vector3.new(-16, 2.32, -4), size = Vector3.new(1.2, 1.2, 0.2), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.SmoothPlastic, shadow = true },
 		{ name = "ResearchStoolLeg_1", group = "stool", kind = "cyl", pos = Vector3.new(-16, 1.82, -4), size = Vector3.new(0.26, 0.26, 1), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
@@ -663,12 +720,12 @@ MapConfig.Plots = {
 		{ name = "ResearchSamplePedestal_2", group = "sample", kind = "cyl", pos = Vector3.new(6, 1.92, -13), size = Vector3.new(1.8, 1.8, 1.2), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "ResearchSampleJar_2", group = "sample", kind = "cyl", pos = Vector3.new(6, 3.32, -13), size = Vector3.new(1.2, 1.2, 1.6), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.3 },
 		{ name = "ResearchSampleGlow_2", group = "sample", kind = "ball", pos = Vector3.new(6, 3.32, -13), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon, pulse = 0.18, motion = { kind = "blink", amp = 0.25, period = 2.4, phase = 0.5 } },
-		{ name = "ResearchPipe_Main", group = "pipes", kind = "beam", pos = Vector3.new(21.85, 9.5, -15.5), to = Vector3.new(21.85, 9.5, -7), size = Vector3.new(0.5, 0.5, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchPipe_Second", group = "pipes", kind = "beam", pos = Vector3.new(21.85, 8.2, -15.5), to = Vector3.new(21.85, 8.2, -7), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#1C7FA8"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "ResearchPipe_Clamp_1", group = "pipes", kind = "block", pos = Vector3.new(21.85, 8.85, -14.0833), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchPipe_Clamp_2", group = "pipes", kind = "block", pos = Vector3.new(21.85, 8.85, -11.25), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchPipe_Clamp_3", group = "pipes", kind = "block", pos = Vector3.new(21.85, 8.85, -8.4167), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ResearchSteamCentrifuge", group = "steam", kind = "ball", pos = Vector3.new(17.6, 4.62, -10), size = Vector3.new(0.9, 0.9, 0.9), color = Color3.fromHex("#DFF3FF"), material = Enum.Material.SmoothPlastic, transparency = 0.45, motion = { kind = "steam", amp = 2.4, period = 3.4, phase = 0, vec = Vector3.new(0, 1, 0) } },
+		{ name = "ResearchPipe_Main", group = "pipes", kind = "beam", pos = Vector3.new(21.75, 9.5, -15.5), to = Vector3.new(21.75, 9.5, -7), size = Vector3.new(0.5, 0.5, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchPipe_Second", group = "pipes", kind = "beam", pos = Vector3.new(21.75, 8.2, -15.5), to = Vector3.new(21.75, 8.2, -7), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#1C7FA8"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "ResearchPipe_Clamp_1", group = "pipes", kind = "block", pos = Vector3.new(21.75, 8.85, -14), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchPipe_Clamp_2", group = "pipes", kind = "block", pos = Vector3.new(21.75, 8.85, -11.25), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchPipe_Clamp_3", group = "pipes", kind = "block", pos = Vector3.new(21.75, 8.85, -8.5), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ResearchSteamCentrifuge", group = "steam", kind = "ball", pos = Vector3.new(17.5, 4.62, -10), size = Vector3.new(0.9, 0.9, 0.9), color = Color3.fromHex("#DFF3FF"), material = Enum.Material.SmoothPlastic, transparency = 0.45, motion = { kind = "steam", amp = 2.4, period = 3.4, phase = 0, vec = Vector3.new(0, 1, 0) } },
 		{ name = "ResearchSteamHood", group = "steam", kind = "ball", pos = Vector3.new(-21.5, 6.07, -10), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#DFF3FF"), material = Enum.Material.SmoothPlastic, transparency = 0.45, motion = { kind = "steam", amp = 2, period = 4.2, phase = 0.5, vec = Vector3.new(0, 1, 0) } },
 		},
 	},
@@ -703,41 +760,41 @@ MapConfig.Plots = {
 		{ name = "UpgradeFlaskBody", group = "flask", kind = "cyl", pos = Vector3.new(0, 5.15, 11), size = Vector3.new(7.4, 7.4, 5.6), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.42 },
 		{ name = "UpgradeFlaskDome", group = "flask", kind = "ball", pos = Vector3.new(0, 7.95, 11), size = Vector3.new(7.4, 7.4, 7.4), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.42 },
 		{ name = "UpgradeFlaskOrb", group = "flask", kind = "ball", pos = Vector3.new(0, 11.25, 11), size = Vector3.new(1.9, 1.9, 1.9), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "wave", amp = 0.45, period = 3.4, phase = 0.2, vec = Vector3.new(0, 1, 0) } },
-		{ name = "UpgradeFlaskBand_1", group = "flask", kind = "cyl", pos = Vector3.new(3.5292, 7.8, 12.4619), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeFlaskBand_2", group = "flask", kind = "cyl", pos = Vector3.new(-0.2997, 7.8, 14.8082), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeFlaskBand_3", group = "flask", kind = "cyl", pos = Vector3.new(-3.7145, 7.8, 11.8918), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeFlaskBand_4", group = "flask", kind = "cyl", pos = Vector3.new(-1.9959, 7.8, 7.7429), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeFlaskBand_5", group = "flask", kind = "cyl", pos = Vector3.new(2.4809, 7.8, 8.0952), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeFlaskBandGlow_1", group = "flask", kind = "cyl", pos = Vector3.new(3.94, 7.58, 11), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "UpgradeFlaskBandGlow_2", group = "flask", kind = "cyl", pos = Vector3.new(1.2175, 7.58, 14.7472), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "UpgradeFlaskBandGlow_3", group = "flask", kind = "cyl", pos = Vector3.new(-3.1875, 7.58, 13.3159), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "UpgradeFlaskBandGlow_4", group = "flask", kind = "cyl", pos = Vector3.new(-3.1875, 7.58, 8.6841), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "UpgradeFlaskBandGlow_5", group = "flask", kind = "cyl", pos = Vector3.new(1.2175, 7.58, 7.2528), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "UpgradeFlaskTick_1", group = "flask", kind = "block", pos = Vector3.new(3.95, 3.825, 11), size = Vector3.new(0.55, 0.14, 0.55), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.Neon },
+		{ name = "UpgradeFlaskBand_1", group = "flask", kind = "cyl", pos = Vector3.new(3.5, 7.8, 12.5), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeFlaskBand_2", group = "flask", kind = "cyl", pos = Vector3.new(-0.25, 7.8, 14.75), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeFlaskBand_3", group = "flask", kind = "cyl", pos = Vector3.new(-3.75, 7.8, 12), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeFlaskBand_4", group = "flask", kind = "cyl", pos = Vector3.new(-2, 7.8, 7.75), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeFlaskBand_5", group = "flask", kind = "cyl", pos = Vector3.new(2.5, 7.8, 8), size = Vector3.new(0.5, 0.5, 0.34), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeFlaskBandGlow_1", group = "flask", kind = "cyl", pos = Vector3.new(4, 7.58, 11), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "UpgradeFlaskBandGlow_2", group = "flask", kind = "cyl", pos = Vector3.new(1.25, 7.58, 14.75), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "UpgradeFlaskBandGlow_3", group = "flask", kind = "cyl", pos = Vector3.new(-3.25, 7.58, 13.25), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "UpgradeFlaskBandGlow_4", group = "flask", kind = "cyl", pos = Vector3.new(-3.25, 7.58, 8.75), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "UpgradeFlaskBandGlow_5", group = "flask", kind = "cyl", pos = Vector3.new(1.25, 7.58, 7.25), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "UpgradeFlaskTick_1", group = "flask", kind = "block", pos = Vector3.new(4, 3.825, 11), size = Vector3.new(0.55, 0.14, 0.55), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.Neon },
 		{ name = "UpgradeFlaskLiquid", group = "flask", kind = "cyl", pos = Vector3.new(0, 5.15, 11), size = Vector3.new(6.2, 6.2, 5.3), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, transparency = 0.15, dynamic = true, fill = "Y" },
 		{ name = "UpgradeFlaskMeniscus", group = "flask", kind = "cyl", pos = Vector3.new(0, 5.15, 11), size = Vector3.new(6.6, 6.6, 0.16), axis = "Y", color = Color3.fromHex("#E3CBFF"), material = Enum.Material.Neon, dynamic = true },
-		{ name = "BioScreen", group = "screen", kind = "block", pos = Vector3.new(12, 9.6, 15.85), size = Vector3.new(8.4, 4.4, 0.2), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ЭВОЛЮЦИЯ\nРЕДКОСТЬ\n0%", textColor = Color3.fromHex("#A855F7"), textFace = "Front" },
-		{ name = "BioWallSign", group = "screen", kind = "block", pos = Vector3.new(-12, 12.6, 15.85), size = Vector3.new(15, 2.2, 0.2), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "БИОЛАБОРАТОРИЯ", textColor = Color3.fromHex("#A855F7"), textFace = "Front" },
-		{ name = "BoilerBody", group = "boiler", kind = "cyl", pos = Vector3.new(-18.6, 3.52, -8), size = Vector3.new(4, 4, 4.4), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "BoilerCap", group = "boiler", kind = "cyl", pos = Vector3.new(-18.6, 6, -8), size = Vector3.new(3.4, 3.4, 0.5), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "BoilerStack", group = "boiler", kind = "cyl", pos = Vector3.new(-18.6, 7.45, -8), size = Vector3.new(0.9, 0.9, 2.4), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "BoilerGauge", group = "boiler", kind = "cyl", pos = Vector3.new(-16.4, 4.2, -8), size = Vector3.new(1.3, 1.3, 0.2), axis = "X", color = Color3.fromHex("#E3E8E9"), material = Enum.Material.Metal, shadow = true },
-		{ name = "BoilerHose", group = "boiler", kind = "beam", pos = Vector3.new(-17.6, 2.4, -9.4), to = Vector3.new(-16.2, 4.6, -9.4), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic },
-		{ name = "BoilerVent", group = "boiler", kind = "cyl", pos = Vector3.new(-18.6, 1.52, -8), size = Vector3.new(4.6, 4.6, 0.4), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ConsoleBody", group = "console", kind = "block", pos = Vector3.new(18.6, 2.45, -2), size = Vector3.new(3, 2.2, 5), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "ConsoleTop", group = "console", kind = "block", pos = Vector3.new(18.6, 3.6, -2), size = Vector3.new(3.2, 0.3, 5.2), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "ConsoleScreen", group = "console", kind = "block", pos = Vector3.new(16.9, 4.9, -2), size = Vector3.new(0.16, 1.8, 3.4), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "СКАНИРОВАНИЕ\nДНК  100%", textColor = Color3.fromHex("#A855F7"), textFace = "Left" },
-		{ name = "ConsoleStrip", group = "console", kind = "block", pos = Vector3.new(16.95, 3.75, -2), size = Vector3.new(0.14, 0.2, 4.4), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "ConsoleButton_1", group = "console", kind = "ball", pos = Vector3.new(16.9, 3.9, -3.4), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "blink", amp = 0.3, period = 1.4, phase = 0 } },
+		{ name = "BioScreen", group = "screen", kind = "block", pos = Vector3.new(12, 9.6, 15.75), size = Vector3.new(8.4, 4.4, 0.2), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ЭВОЛЮЦИЯ\nРЕДКОСТЬ\n0%", textColor = Color3.fromHex("#A855F7"), textFace = "Front" },
+		{ name = "BioWallSign", group = "screen", kind = "block", pos = Vector3.new(-12, 12.6, 15.75), size = Vector3.new(15, 2.2, 0.2), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "БИОЛАБОРАТОРИЯ", textColor = Color3.fromHex("#A855F7"), textFace = "Front" },
+		{ name = "BoilerBody", group = "boiler", kind = "cyl", pos = Vector3.new(-18.5, 3.52, -8), size = Vector3.new(4, 4, 4.4), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "BoilerCap", group = "boiler", kind = "cyl", pos = Vector3.new(-18.5, 6, -8), size = Vector3.new(3.4, 3.4, 0.5), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "BoilerStack", group = "boiler", kind = "cyl", pos = Vector3.new(-18.5, 7.45, -8), size = Vector3.new(0.9, 0.9, 2.4), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "BoilerGauge", group = "boiler", kind = "cyl", pos = Vector3.new(-16.5, 4.2, -8), size = Vector3.new(1.3, 1.3, 0.2), axis = "X", color = Color3.fromHex("#E3E8E9"), material = Enum.Material.Metal, shadow = true },
+		{ name = "BoilerHose", group = "boiler", kind = "beam", pos = Vector3.new(-17.5, 2.4, -9.5), to = Vector3.new(-16.25, 4.6, -9.5), size = Vector3.new(0.3, 0.3, 0), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic },
+		{ name = "BoilerVent", group = "boiler", kind = "cyl", pos = Vector3.new(-18.5, 1.52, -8), size = Vector3.new(4.6, 4.6, 0.4), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ConsoleBody", group = "console", kind = "block", pos = Vector3.new(18.5, 2.45, -2), size = Vector3.new(3, 2.2, 5), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
+		{ name = "ConsoleTop", group = "console", kind = "block", pos = Vector3.new(18.5, 3.6, -2), size = Vector3.new(3.2, 0.3, 5.2), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "ConsoleScreen", group = "console", kind = "block", pos = Vector3.new(17, 4.9, -2), size = Vector3.new(0.16, 1.8, 3.4), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "СКАНИРОВАНИЕ\nДНК  100%", textColor = Color3.fromHex("#A855F7"), textFace = "Left" },
+		{ name = "ConsoleStrip", group = "console", kind = "block", pos = Vector3.new(17, 3.75, -2), size = Vector3.new(0.14, 0.2, 4.4), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "ConsoleButton_1", group = "console", kind = "ball", pos = Vector3.new(17, 3.9, -3.5), size = Vector3.new(0.34, 0.34, 0.34), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "blink", amp = 0.3, period = 1.4, phase = 0 } },
 		{ name = "RunwayLine_L", group = "floor", kind = "block", pos = Vector3.new(-4, 1.35, -4), size = Vector3.new(0.22, 0.06, 18), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayLine_R", group = "floor", kind = "block", pos = Vector3.new(4, 1.35, -4), size = Vector3.new(0.22, 0.06, 18), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayDash_1", group = "floor", kind = "block", pos = Vector3.new(0, 1.35, -12), size = Vector3.new(0.22, 0.06, 1.8), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayDash_2", group = "floor", kind = "block", pos = Vector3.new(0, 1.35, -8), size = Vector3.new(0.22, 0.06, 1.8), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
 		{ name = "RunwayDash_3", group = "floor", kind = "block", pos = Vector3.new(0, 1.35, -4), size = Vector3.new(0.22, 0.06, 1.8), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
-		{ name = "CableTrayW", group = "cable", kind = "block", pos = Vector3.new(-20.4, 14.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CableTrayE", group = "cable", kind = "block", pos = Vector3.new(20.4, 14.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
-		{ name = "CableTrayGlowW", group = "cable", kind = "block", pos = Vector3.new(-20.4, 14.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
-		{ name = "CableTrayGlowE", group = "cable", kind = "block", pos = Vector3.new(20.4, 14.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "CableTrayW", group = "cable", kind = "block", pos = Vector3.new(-20.5, 14.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CableTrayE", group = "cable", kind = "block", pos = Vector3.new(20.5, 14.6, 0), size = Vector3.new(0.5, 0.4, 30), color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "CableTrayGlowW", group = "cable", kind = "block", pos = Vector3.new(-20.5, 14.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "CableTrayGlowE", group = "cable", kind = "block", pos = Vector3.new(20.5, 14.35, 0), size = Vector3.new(0.3, 0.12, 29), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
 		{ name = "UpgradePendant_1_Rod", group = "pendant", kind = "cyl", pos = Vector3.new(-10, 14.62, -10.5), size = Vector3.new(0.18, 0.18, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "UpgradePendant_1_Shade", group = "pendant", kind = "cyl", pos = Vector3.new(-10, 12.52, -10.5), size = Vector3.new(3, 3, 0.8), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "UpgradePendant_1_Glow", group = "pendant", kind = "cyl", pos = Vector3.new(-10, 12, -10.5), size = Vector3.new(2.3, 2.3, 0.14), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, mount = "ceiling" },
@@ -750,56 +807,56 @@ MapConfig.Plots = {
 		{ name = "UpgradePendant_4_Rod", group = "pendant", kind = "cyl", pos = Vector3.new(10, 14.62, 3.5), size = Vector3.new(0.18, 0.18, 3.4), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "UpgradePendant_4_Shade", group = "pendant", kind = "cyl", pos = Vector3.new(10, 12.52, 3.5), size = Vector3.new(3, 3, 0.8), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "UpgradePendant_4_Glow", group = "pendant", kind = "cyl", pos = Vector3.new(10, 12, 3.5), size = Vector3.new(2.3, 2.3, 0.14), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, mount = "ceiling" },
-		{ name = "UpgradeHelixA_1", group = "helix", kind = "ball", pos = Vector3.new(-11.6, 2.6, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0 } },
-		{ name = "UpgradeHelixB_1", group = "helix", kind = "ball", pos = Vector3.new(-20.4, 2.6, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeHelixRung_1", group = "helix", kind = "beam", pos = Vector3.new(-11.6, 2.6, 15.6), to = Vector3.new(-20.4, 2.8, 15.6), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.SmoothPlastic, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeHelixA_2", group = "helix", kind = "ball", pos = Vector3.new(-12.9345, 4.4, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0.75 } },
-		{ name = "UpgradeHelixB_2", group = "helix", kind = "ball", pos = Vector3.new(-19.0655, 4.4, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeHelixRung_2", group = "helix", kind = "beam", pos = Vector3.new(-12.9345, 4.4, 15.6), to = Vector3.new(-19.0655, 4.6, 15.6), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.SmoothPlastic, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeHelixA_3", group = "helix", kind = "ball", pos = Vector3.new(-16.1285, 6.2, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0.5 } },
-		{ name = "UpgradeHelixB_3", group = "helix", kind = "ball", pos = Vector3.new(-15.8715, 6.2, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeHelixRung_3", group = "helix", kind = "beam", pos = Vector3.new(-16.1285, 6.2, 15.6), to = Vector3.new(-15.8715, 6.4, 15.6), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.SmoothPlastic, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeHelixA_4", group = "helix", kind = "ball", pos = Vector3.new(-19.2445, 8, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0.25 } },
-		{ name = "UpgradeHelixB_4", group = "helix", kind = "ball", pos = Vector3.new(-12.7555, 8, 15.6), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixA_1", group = "helix", kind = "ball", pos = Vector3.new(-11.5, 2.6, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0 } },
+		{ name = "UpgradeHelixB_1", group = "helix", kind = "ball", pos = Vector3.new(-20.5, 2.6, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixRung_1", group = "helix", kind = "beam", pos = Vector3.new(-11.5, 2.6, 15.5), to = Vector3.new(-20.5, 2.8, 15.5), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.SmoothPlastic, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixA_2", group = "helix", kind = "ball", pos = Vector3.new(-13, 4.4, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0.75 } },
+		{ name = "UpgradeHelixB_2", group = "helix", kind = "ball", pos = Vector3.new(-19, 4.4, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixRung_2", group = "helix", kind = "beam", pos = Vector3.new(-13, 4.4, 15.5), to = Vector3.new(-19, 4.6, 15.5), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.SmoothPlastic, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixA_3", group = "helix", kind = "ball", pos = Vector3.new(-16.25, 6.2, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0.5 } },
+		{ name = "UpgradeHelixB_3", group = "helix", kind = "ball", pos = Vector3.new(-15.75, 6.2, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixRung_3", group = "helix", kind = "beam", pos = Vector3.new(-16.25, 6.2, 15.5), to = Vector3.new(-15.75, 6.4, 15.5), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.SmoothPlastic, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeHelixA_4", group = "helix", kind = "ball", pos = Vector3.new(-19.25, 8, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1), blinkDuty = 0.4, blinkPeriod = 2, blinkPhase = 0.25 } },
+		{ name = "UpgradeHelixB_4", group = "helix", kind = "ball", pos = Vector3.new(-12.75, 8, 15.5), size = Vector3.new(1, 1, 1), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true, motion = { kind = "sway", amp = 4, period = 6.8, phase = 0, pivot = Vector3.new(-16, 5.3, 15.6), axis = Vector3.new(0, 0, 1) } },
 		{ name = "UpgradeSeparatorBody", group = "separator", kind = "cyl", pos = Vector3.new(-17, 3.22, 6), size = Vector3.new(4.2, 4.2, 3.8), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "UpgradeSeparatorRing", group = "separator", kind = "cyl", pos = Vector3.new(-17, 4.94, 6), size = Vector3.new(4.4, 4.4, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, motion = { kind = "blink", amp = 0.45, period = 2, phase = 0 } },
 		{ name = "UpgradeSeparatorCap", group = "separator", kind = "cyl", pos = Vector3.new(-17, 5.32, 6), size = Vector3.new(3.6, 3.6, 0.6), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
 		{ name = "UpgradeSeparatorStack", group = "separator", kind = "cyl", pos = Vector3.new(-17, 8, 6), size = Vector3.new(1.2, 1.2, 5.8), axis = "Y", color = Color3.fromHex("#161D2C"), material = Enum.Material.Metal, shadow = true },
 		{ name = "UpgradeSeparatorVent", group = "separator", kind = "cyl", pos = Vector3.new(-17, 11.4, 6), size = Vector3.new(2.2, 2.2, 1.2), axis = "Y", color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeSeparatorPanel", group = "separator", kind = "block", pos = Vector3.new(-14.85, 2.82, 6), size = Vector3.new(0.14, 1.6, 2.6), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "СЕПАРАЦИЯ\nДНК 87%", textColor = Color3.fromHex("#A855F7"), textFace = "Right" },
+		{ name = "UpgradeSeparatorPanel", group = "separator", kind = "block", pos = Vector3.new(-14.75, 2.82, 6), size = Vector3.new(0.14, 1.6, 2.6), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "СЕПАРАЦИЯ\nДНК 87%", textColor = Color3.fromHex("#A855F7"), textFace = "Right" },
 		{ name = "UpgradeArmBase", group = "arm", kind = "cyl", pos = Vector3.new(15.5, 1.92, 6), size = Vector3.new(2.2, 2.2, 1.2), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "UpgradeArmColumn", group = "arm", kind = "cyl", pos = Vector3.new(15.5, 3.12, 6), size = Vector3.new(0.8, 0.8, 1.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeArmUpper", group = "arm", kind = "beam", pos = Vector3.new(15.5, 3.9, 6), to = Vector3.new(13.9, 5.8, 5), size = Vector3.new(0.55, 0.55, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeArmFore", group = "arm", kind = "beam", pos = Vector3.new(13.9, 5.8, 5), to = Vector3.new(15.3, 6.9, 3.9), size = Vector3.new(0.45, 0.45, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeArmGripper", group = "arm", kind = "block", pos = Vector3.new(15.5, 7, 3.7), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeArmGlow", group = "arm", kind = "ball", pos = Vector3.new(15.5, 7, 3.7), size = Vector3.new(0.4, 0.4, 0.4), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, pulse = 0.2, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
-		{ name = "UpgradeRackPost_1", group = "rack", kind = "beam", pos = Vector3.new(20.7, 1.32, 8), to = Vector3.new(20.7, 6, 8), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeRackPost_2", group = "rack", kind = "beam", pos = Vector3.new(20.7, 1.32, 12), to = Vector3.new(20.7, 6, 12), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeRackBoard_1", group = "rack", kind = "block", pos = Vector3.new(19.9, 3.4, 10), size = Vector3.new(1.6, 0.16, 4.4), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeRackTube_1", group = "rack", kind = "cyl", pos = Vector3.new(19.6, 3.9, 9), size = Vector3.new(0.5, 0.5, 1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
-		{ name = "UpgradeRackTubeCap_1", group = "rack", kind = "cyl", pos = Vector3.new(19.6, 4.47, 9), size = Vector3.new(0.34, 0.34, 0.14), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
+		{ name = "UpgradeArmUpper", group = "arm", kind = "beam", pos = Vector3.new(15.5, 3.9, 6), to = Vector3.new(14, 5.8, 5), size = Vector3.new(0.55, 0.55, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeArmFore", group = "arm", kind = "beam", pos = Vector3.new(14, 5.8, 5), to = Vector3.new(15.25, 6.9, 4), size = Vector3.new(0.45, 0.45, 0), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeArmGripper", group = "arm", kind = "block", pos = Vector3.new(15.5, 7, 3.75), size = Vector3.new(0.7, 0.7, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeArmGlow", group = "arm", kind = "ball", pos = Vector3.new(15.5, 7, 3.75), size = Vector3.new(0.4, 0.4, 0.4), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, pulse = 0.2, motion = { kind = "sway", amp = 11, period = 4.6, phase = 0.5, pivot = Vector3.new(15.5, 1.92, 6), axis = Vector3.new(0, 0, 1) } },
+		{ name = "UpgradeRackPost_1", group = "rack", kind = "beam", pos = Vector3.new(20.75, 1.32, 8), to = Vector3.new(20.75, 6, 8), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeRackPost_2", group = "rack", kind = "beam", pos = Vector3.new(20.75, 1.32, 12), to = Vector3.new(20.75, 6, 12), size = Vector3.new(0.4, 0.4, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeRackBoard_1", group = "rack", kind = "block", pos = Vector3.new(20, 3.4, 10), size = Vector3.new(1.6, 0.16, 4.4), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeRackTube_1", group = "rack", kind = "cyl", pos = Vector3.new(19.5, 3.9, 9), size = Vector3.new(0.5, 0.5, 1), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.25 },
+		{ name = "UpgradeRackTubeCap_1", group = "rack", kind = "cyl", pos = Vector3.new(19.5, 4.47, 9), size = Vector3.new(0.34, 0.34, 0.14), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
 		{ name = "UpgradeCryoBody", group = "cryo", kind = "block", pos = Vector3.new(-17, 3.32, 12), size = Vector3.new(3.4, 4, 1.6), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
-		{ name = "UpgradeCryoGlass", group = "cryo", kind = "block", pos = Vector3.new(-17, 3.32, 11.15), size = Vector3.new(3, 3.4, 0.12), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.35 },
+		{ name = "UpgradeCryoGlass", group = "cryo", kind = "block", pos = Vector3.new(-17, 3.32, 11.25), size = Vector3.new(3, 3.4, 0.12), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.35 },
 		{ name = "UpgradeCryoCore", group = "cryo", kind = "cyl", pos = Vector3.new(-17, 2.92, 12), size = Vector3.new(1.6, 1.6, 2.6), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, pulse = 0.12 },
 		{ name = "UpgradeCryoCap", group = "cryo", kind = "cyl", pos = Vector3.new(-17, 4.52, 12), size = Vector3.new(2, 2, 0.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
 		{ name = "UpgradeDeskTop", group = "desk", kind = "block", pos = Vector3.new(17, 2.62, -8), size = Vector3.new(3, 0.2, 4), color = Color3.fromHex("#D8E4EE"), material = Enum.Material.Marble, collide = true, shadow = true },
-		{ name = "UpgradeDeskLeg_1", group = "desk", kind = "block", pos = Vector3.new(17, 1.97, -9.8), size = Vector3.new(2.6, 1.3, 0.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeDeskLeg_1", group = "desk", kind = "block", pos = Vector3.new(17, 1.97, -9.75), size = Vector3.new(2.6, 1.3, 0.4), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, shadow = true },
 		{ name = "UpgradeDeskScreen", group = "desk", kind = "block", pos = Vector3.new(16, 3.62, -8), size = Vector3.new(0.14, 1.3, 1.8), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ГЕНОМ\n98%", textColor = Color3.fromHex("#A855F7"), textFace = "Left" },
-		{ name = "UpgradeOperatorChair_Base", group = "chair", kind = "cyl", pos = Vector3.new(13.8, 1.4, -8), size = Vector3.new(1.4, 1.4, 0.16), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeOperatorChair_Post", group = "chair", kind = "cyl", pos = Vector3.new(13.8, 1.79, -8), size = Vector3.new(0.3, 0.3, 0.94), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeOperatorChair_Seat", group = "chair", kind = "block", pos = Vector3.new(13.8, 2.37, -8), size = Vector3.new(1.4, 0.22, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "UpgradeOperatorChair_Back", group = "chair", kind = "block", pos = Vector3.new(13.8, 3.07, -7.3), size = Vector3.new(1.4, 1.4, 0.2), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "UpgradeOperatorChair_Base", group = "chair", kind = "cyl", pos = Vector3.new(13.75, 1.4, -8), size = Vector3.new(1.4, 1.4, 0.16), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeOperatorChair_Post", group = "chair", kind = "cyl", pos = Vector3.new(13.75, 1.79, -8), size = Vector3.new(0.3, 0.3, 0.94), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeOperatorChair_Seat", group = "chair", kind = "block", pos = Vector3.new(13.75, 2.37, -8), size = Vector3.new(1.4, 0.22, 1.4), color = Color3.fromHex("#20293C"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "UpgradeOperatorChair_Back", group = "chair", kind = "block", pos = Vector3.new(13.75, 3.07, -7.25), size = Vector3.new(1.4, 1.4, 0.2), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true },
 		{ name = "UpgradeHangingSign", group = "sign", kind = "block", pos = Vector3.new(0, 11.6, 0), size = Vector3.new(7.4, 1.4, 0.3), color = Color3.fromHex("#120A1F"), material = Enum.Material.SmoothPlastic, shadow = true, text = "ЭВОЛЮЦИЯ", textColor = Color3.fromHex("#A855F7"), textFace = "Front", mount = "ceiling" },
-		{ name = "UpgradeHangingRod_1", group = "sign", kind = "cyl", pos = Vector3.new(-2.8, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
-		{ name = "UpgradeHangingRod_2", group = "sign", kind = "cyl", pos = Vector3.new(2.8, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
+		{ name = "UpgradeHangingRod_1", group = "sign", kind = "cyl", pos = Vector3.new(-2.75, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
+		{ name = "UpgradeHangingRod_2", group = "sign", kind = "cyl", pos = Vector3.new(2.75, 14.24, 0), size = Vector3.new(0.16, 0.16, 3.88), axis = "Y", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, mount = "ceiling" },
 		{ name = "UpgradeCrate_1", group = "crates", kind = "block", pos = Vector3.new(-19.5, 2.02, -14), size = Vector3.new(2.4, 1.4, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Wood, collide = true, shadow = true },
 		{ name = "UpgradeCrate_2", group = "crates", kind = "block", pos = Vector3.new(19.5, 2.02, -14), size = Vector3.new(2.4, 1.4, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Wood, collide = true, shadow = true },
-		{ name = "UpgradePipe_Main", group = "pipes", kind = "beam", pos = Vector3.new(-20.85, 9, 10), to = Vector3.new(-20.85, 9, 15), size = Vector3.new(0.5, 0.5, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradePipe_Second", group = "pipes", kind = "beam", pos = Vector3.new(-20.85, 7.7, 10), to = Vector3.new(-20.85, 7.7, 15), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true },
-		{ name = "UpgradePipe_Clamp_1", group = "pipes", kind = "block", pos = Vector3.new(-20.85, 8.35, 10.8333), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradePipe_Clamp_2", group = "pipes", kind = "block", pos = Vector3.new(-20.85, 8.35, 12.5), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradePipe_Clamp_3", group = "pipes", kind = "block", pos = Vector3.new(-20.85, 8.35, 14.1667), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
-		{ name = "UpgradeSteamBoiler", group = "steam", kind = "ball", pos = Vector3.new(-18.6, 9.2, -8), size = Vector3.new(0.95, 0.95, 0.95), color = Color3.fromHex("#EAD9FF"), material = Enum.Material.SmoothPlastic, transparency = 0.45, motion = { kind = "steam", amp = 2.6, period = 3.8, phase = 0, vec = Vector3.new(0, 1, 0) } },
+		{ name = "UpgradePipe_Main", group = "pipes", kind = "beam", pos = Vector3.new(-20.75, 9, 10), to = Vector3.new(-20.75, 9, 15), size = Vector3.new(0.5, 0.5, 0), color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradePipe_Second", group = "pipes", kind = "beam", pos = Vector3.new(-20.75, 7.7, 10), to = Vector3.new(-20.75, 7.7, 15), size = Vector3.new(0.34, 0.34, 0), color = Color3.fromHex("#6B34B8"), material = Enum.Material.SmoothPlastic, shadow = true },
+		{ name = "UpgradePipe_Clamp_1", group = "pipes", kind = "block", pos = Vector3.new(-20.75, 8.35, 10.75), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradePipe_Clamp_2", group = "pipes", kind = "block", pos = Vector3.new(-20.75, 8.35, 12.5), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradePipe_Clamp_3", group = "pipes", kind = "block", pos = Vector3.new(-20.75, 8.35, 14.25), size = Vector3.new(0.5, 2, 0.5), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true },
+		{ name = "UpgradeSteamBoiler", group = "steam", kind = "ball", pos = Vector3.new(-18.5, 9.2, -8), size = Vector3.new(0.95, 0.95, 0.95), color = Color3.fromHex("#EAD9FF"), material = Enum.Material.SmoothPlastic, transparency = 0.45, motion = { kind = "steam", amp = 2.6, period = 3.8, phase = 0, vec = Vector3.new(0, 1, 0) } },
 		{ name = "UpgradeSteamCryo", group = "steam", kind = "ball", pos = Vector3.new(-17, 5.8, 12), size = Vector3.new(0.85, 0.85, 0.85), color = Color3.fromHex("#E4F4FF"), material = Enum.Material.SmoothPlastic, transparency = 0.42, motion = { kind = "steam", amp = 2.2, period = 4.6, phase = 0.4, vec = Vector3.new(0, 1, 0) } },
 		{ name = "UpgradeSteamSeparator", group = "steam", kind = "ball", pos = Vector3.new(-17, 12.5, 6), size = Vector3.new(0.8, 0.8, 0.8), color = Color3.fromHex("#EAD9FF"), material = Enum.Material.SmoothPlastic, transparency = 0.45, motion = { kind = "steam", amp = 1.8, period = 3.2, phase = 0.7, vec = Vector3.new(0, 1, 0) } },
 		},
@@ -859,7 +916,7 @@ MapConfig.Slots = {
 --  сервер держит только данные и ростер в ReplicatedStorage.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v6.2.3-ceiling-decor",
+	Version = "v6.2.4-interior-beauty",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -941,11 +998,13 @@ MapConfig.LOD = {
 }
 
 MapConfig.Budgets = {
-	ServerParts      = 9650,   -- цель v6.1: 30 фабрик с тематическими интерьерами Igra
+	ServerParts      = 9800,   -- цель v6.1: 30 фабрик с тематическими интерьерами Igra
+					  -- v6.2.4: +150 (плинтус 5 × 30 цехов) → факт 9787
 	HardLimit        = 9900,   -- жёсткий предел с запасом для 3D-декора и эффектов
 	PerPlot          = 900,
 	DecorPerPlotMax  = 6,
-	MaxPointLights   = 0,      -- в фабриках только Neon-панели, PointLight не создаются
+	MaxPointLights   = 180,    -- v6.2.4: мягкий свет потолочных ламп (LampLight),
+					  -- 4 лампы × 30 цехов; BasePart-бюджеты не трогает
 	MaxEmitters      = 8,
 	MaxHighlights    = 2,
 	YieldEveryNParts = 150,
@@ -1706,6 +1765,123 @@ function MapConfig.validate(): boolean
 			table.insert(problems, "CeilingDecor.CeilingMountEpsilon: число в (0; 0.5]")
 		end
 	end
+
+	-- ── 8d. v6.2.4: конвейер, рама хранилища, красота ──
+	-- Все три блока — зеркала данных/строителей: сверяем диапазоны и
+	-- согласованность с Labs.Money (штамп/лента/проём).
+	local Cv = MapConfig.Conveyor
+	pairs += 1
+	if type(Cv) ~= "table" then
+		table.insert(problems, "Conveyor: блок отсутствует (MapConfig.Conveyor)")
+	else
+		pairs += 1
+		if type(Cv.Press) ~= "table" or not (Cv.Press.Period > (Cv.Press.DownFrac + Cv.Press.HoldFrac) * Cv.Press.Period) then
+			table.insert(problems, "Conveyor.Press: нужна таблица с DownFrac + HoldFrac < 1")
+		end
+		pairs += 1
+		if not (Cv.Press.Stroke > 0 and Cv.Press.Stroke <= 5) then
+			table.insert(problems, "Conveyor.Press.Stroke: должен быть в (0..5] studs")
+		end
+		pairs += 1
+		if not (Cv.Belt.Length > 0 and Cv.Belt.Speed > 0) then
+			table.insert(problems, "Conveyor.Belt: Length и Speed должны быть > 0")
+		end
+		pairs += 1
+		if not (Cv.Ingot.MaxOnBelt >= 1 and Cv.Ingot.MaxOnBelt <= 12) then
+			table.insert(problems, "Conveyor.Ingot.MaxOnBelt: диапазон 1..12")
+		end
+		pairs += 1
+		if Cv.MaxPartsPerShop * 3 > MapConfig.Budgets.PerPlot then
+			table.insert(problems, "Conveyor: бюджет на цех × 3 цеха превышает Budgets.PerPlot")
+		end
+		-- зеркало данных: штамп PressHead и слиток BullionIngot_1
+		local press, ingot
+		for _, pr in MapConfig.Plots.Labs.Money.props do
+			if pr.name == "PressHead" then press = pr end
+			if pr.name == "BullionIngot_1" then ingot = pr end
+		end
+		pairs += 1
+		if not (press and press.motion and math.abs(press.motion.period - Cv.Press.Period) < 1e-4) then
+			table.insert(problems, "Conveyor.Press.Period не совпадает с MotionPeriod PressHead в данных")
+		end
+		pairs += 1
+		if not (press and press.motion and math.abs(press.motion.amp - Cv.Press.Stroke) < 1e-4) then
+			table.insert(problems, "Conveyor.Press.Stroke не совпадает с MotionAmp PressHead в данных")
+		end
+		pairs += 1
+		if not (ingot and ingot.motion and math.abs(ingot.motion.period - 3 * Cv.Press.Period) < 1e-3) then
+			table.insert(problems, "Conveyor: период ленты должен быть ровно 3 × периоду штампа (данные BullionIngot_1)")
+		end
+		pairs += 1
+		if not (ingot and ingot.motion and math.abs(ingot.motion.amp - Cv.Belt.Length) < 1e-3) then
+			table.insert(problems, "Conveyor.Belt.Length не совпадает с MotionAmp travel в данных")
+		end
+		pairs += 1
+		if not (math.abs(Cv.Belt.Speed * 3 * Cv.Press.Period - Cv.Belt.Length) < 0.01) then
+			table.insert(problems, "Conveyor.Belt.Speed не равна Length / (3 × Period)")
+		end
+	end
+
+	local VD = MapConfig.VaultDoor
+	pairs += 1
+	if type(VD) ~= "table" then
+		table.insert(problems, "VaultDoor: блок отсутствует (MapConfig.VaultDoor)")
+	else
+		pairs += 1
+		if not (VD.HoleR > 0 and VD.HoleY > 0) then
+			table.insert(problems, "VaultDoor: HoleR и HoleY должны быть > 0")
+		end
+		pairs += 1
+		if VD.Frame.Solid ~= true then
+			table.insert(problems, "VaultDoor.Frame.Solid: рама должна быть цельной (Solid = true)")
+		end
+		pairs += 1
+		if not (VD.Frame.Segments >= 8 and VD.Frame.Segments <= 16) then
+			table.insert(problems, "VaultDoor.Frame.Segments: диапазон 8..16")
+		end
+		pairs += 1
+		if not (VD.Frame.SeamOverlap > 0 and VD.Frame.SeamOverlap <= 0.5) then
+			table.insert(problems, "VaultDoor.Frame.SeamOverlap: диапазон (0..0.5] studs")
+		end
+		pairs += 1
+		if not (VD.Frame.GapEpsilon > 0 and VD.Frame.GapEpsilon <= 0.1) then
+			table.insert(problems, "VaultDoor.Frame.GapEpsilon: диапазон (0..0.1] studs")
+		end
+		pairs += 1
+		local vault = MapConfig.Plots.Labs.Money.vault
+		if not (vault and math.abs(vault.holeR - VD.HoleR) < 1e-4
+			and math.abs(vault.holeY - VD.HoleY) < 1e-4) then
+			table.insert(problems, "VaultDoor: HoleR/HoleY не совпадают с Labs.Money.vault")
+		end
+	end
+
+	local Bt = MapConfig.Beauty
+	pairs += 1
+	if type(Bt) ~= "table" then
+		table.insert(problems, "Beauty: блок отсутствует (MapConfig.Beauty)")
+	else
+		pairs += 1
+		if not (Bt.SnapStep > 0 and Bt.SnapStep <= 1) then
+			table.insert(problems, "Beauty.SnapStep: диапазон (0..1] studs")
+		end
+		pairs += 1
+		if not (Bt.Trim.Height > 0 and Bt.Trim.Height <= 2 and Bt.Trim.ColorShade > 0 and Bt.Trim.ColorShade < 1) then
+			table.insert(problems, "Beauty.Trim: Height в (0..2], ColorShade в (0..1)")
+		end
+		pairs += 1
+		if not (Bt.Trim.MaxPartsPerShop >= 1 and Bt.Trim.MaxPartsPerShop <= MapConfig.Budgets.DecorPerPlotMax) then
+			table.insert(problems, "Beauty.Trim.MaxPartsPerShop: 1..Budgets.DecorPerPlotMax")
+		end
+		pairs += 1
+		if not (Bt.Lights.MaxPerShop >= 0 and Bt.Lights.MaxPerShop <= 8 and Bt.Lights.Range > 0) then
+			table.insert(problems, "Beauty.Lights: MaxPerShop 0..8, Range > 0")
+		end
+		pairs += 1
+		if Bt.Lights.MaxPerShop * 3 * MapConfig.Plots.Count > MapConfig.Budgets.MaxPointLights then
+			table.insert(problems, "Beauty.Lights: лимит MaxPerShop × цеха превышает Budgets.MaxPointLights")
+		end
+	end
+	-- Конец валидации v6.2.4 (конвейер, рама, красота).
 
 	-- ── 8b. питомцы v6.2: конфигурация сущностей
 	local PET = MapConfig.Pets
