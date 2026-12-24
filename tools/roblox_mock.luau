@@ -241,7 +241,15 @@ end
 
 -- Точка (или вектор) в мировых координатах кадра.
 function CFrameMT:VectorToWorldSpace(v)
-	return toWorld(self, v)
+	-- Реальный Roblox: поворот БЕЗ смещения кадра (вектор — не точка).
+	-- Раньше здесь был toWorld (точка) — это маскировало ошибку записи
+	-- MotionPivot через VectorToWorldSpace (v6.2.3, см. PlotBuilder).
+	return rotate(self, v)
+end
+
+-- Точка в мировых координатах: поворот + смещение кадра (как в Roblox).
+function CFrameMT:PointToWorldSpace(p)
+	return toWorld(self, p)
 end
 
 -- Точка (или вектор) в локальных координатах кадра.

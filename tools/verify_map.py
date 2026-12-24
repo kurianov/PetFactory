@@ -850,7 +850,7 @@ for _, d in ipairs(animPlot:GetDescendants()) do
 		motionParts += 1
 	end
 end
-check("анимированных деталей в цехах много", motionParts > 80, motionParts)
+check("анимированных деталей в цехах много", motionParts > 50, motionParts)
 
 -- 10.2. Камера в цехе «БАНК»: пресс, лента, гироскоп, лампы.
 local cam = workspace.CurrentCamera
@@ -882,8 +882,12 @@ check("пачка едет вдоль МИРОВОГО вектора движе
 	string.format("dot=%.2f", packDot))
 check("кольцо ядра вращается", (coreRing.Position - ringPos0).Magnitude > 0.4,
 	string.format("%.2f", (coreRing.Position - ringPos0).Magnitude))
-check("подвесная лампа качается", pendant ~= nil and (pendant.Position - pendantPos0).Magnitude > 0.05,
+-- v6.2.3: потолочный декор статичен — лампа не двигается за секунду симуляции.
+check("подвесная лампа статична (потолочный декор)", pendant ~= nil and (pendant.Position - pendantPos0).Magnitude < 0.01,
 	pendant and string.format("%.3f", (pendant.Position - pendantPos0).Magnitude))
+check("потолочный декор помечен CeilingMount",
+	pendant ~= nil and pendant:GetAttribute("CeilingMount") == true
+	and pendant:GetAttribute("MountTopY") ~= nil)
 check("лампа пресса мигает по такту удара", pressLamp.LocalTransparencyModifier > 0.5,
 	string.format("%.2f", pressLamp.LocalTransparencyModifier))
 

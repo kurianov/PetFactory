@@ -934,11 +934,18 @@ end
 --- рассказывает, как деталь должна двигаться, поэтому анимация не стоит
 --- серверу ни одного такта и не добавляет деталей в бюджет.
 ---
---- Направление переводится так: VectorToWorldSpace(v) — это точка мира,
---- поэтому направление = VectorToWorldSpace(v) − VectorToWorldSpace(0).
+--- Направление: VectorToWorldSpace(v) − VectorToWorldSpace(0) — в реальном
+--- Roblox VectorToWorldSpace поворачивает БЕЗ смещения кадра, вычитание нуля
+--- делает формулу одинаковой и для офлайн-мока. Точки (pivot) обязаны идти
+--- через PointToWorldSpace: v6.2.3 — раньше pivot терял позицию цеха, и в
+--- игре деталь качалась вокруг точки у мирового начала координат (мок это
+--- маскировал: его VectorToWorldSpace включал смещение, как PointToWorldSpace).
 local function applyMotion(p: BasePart, cf: CFrame, prop)
 	local mo = prop.motion
 	if not mo then return end
+	-- v6.2.3: потолочный декор (CeilingMount) статичен по дизайну —
+	-- даже если запись вдруг получит motion, клиенту его не раздаём.
+	if p:GetAttribute("CeilingMount") == true then return end
 	local origin = cf:VectorToWorldSpace(Vector3.zero)
 	local function world(v)
 		return cf:VectorToWorldSpace(v) - origin
@@ -958,7 +965,7 @@ local function applyMotion(p: BasePart, cf: CFrame, prop)
 	end
 	if mo.pivot then
 		-- pivot — точка в локальных координатах цеха (абсолютная, не смещение)
-		p:SetAttribute("MotionPivot", cf:VectorToWorldSpace(mo.pivot))
+		p:SetAttribute("MotionPivot", cf:PointToWorldSpace(mo.pivot))
 	end
 	if mo.blinkDuty then
 		p:SetAttribute("MotionBlinkDuty", mo.blinkDuty)
@@ -1077,6 +1084,13 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 			currentGroup = prop.group
 			currentAllowDoor = prop.allowDoor == true
 			local p = buildPropPart(m, cf, prop)
+			if prop.mount == "ceiling" then
+				-- v6.2.3: потолочный декор — статика + инвариант монтажа:
+				-- верхняя грань зафиксирована в мировых координатах; аудит
+				-- (секция 2) следит, что она не сдвинулась и анимации нет.
+				p:SetAttribute("CeilingMount", true)
+				p:SetAttribute("MountTopY", (p.CFrame * CFrame.new(0, p.Size.Y / 2, 0)).Y)
+			end
 			applyMotion(p, cf, prop)
 			if prop.dynamic then
 				-- деталь двигает сервер (рычаг замка): её AABB меняется
@@ -1435,6 +1449,24 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 								chkEnv(mname .. " × задняя стена", mb.z1 - innerZ)
 								chkEnv(mname .. " × пол", floorY - mb.y0)
 								chkEnv(mname .. " × потолок", mb.y1 - ceilingY)
+							end
+						end
+						-- v6.2.3: потолочный декор — верхняя грань на заявленной высоте
+						-- (MountTopY) и никакой анимации (MotionKind).
+						if item:GetAttribute("CeilingMount") == true then
+							local CD = config.CeilingDecor
+							local expected = item:GetAttribute("MountTopY")
+							checks += 1
+							if type(expected) == "number" then
+								local actual = (item.CFrame * CFrame.new(0, item.Size.Y / 2, 0)).Y
+								local gap = math.abs(actual - expected)
+								if gap > CD.CeilingMountEpsilon then
+									table.insert(problems, string.format("%s: потолочный монтаж сдвинут на %.3f", name, gap))
+								end
+							end
+							checks += 1
+							if item:GetAttribute("MotionKind") ~= nil then
+								table.insert(problems, name .. ": потолочный декор анимируется (MotionKind задан)")
 							end
 						end
 						if not item:GetAttribute("InteriorAllowDoor") then

@@ -200,6 +200,9 @@ end
 local function applyMotion(p: BasePart, t: number)
 	local kind = p:GetAttribute("MotionKind")
 	if not kind then return end
+	-- v6.2.3: потолочный декор (CeilingMount) статичен по дизайну —
+	-- гарда и на регистрации, и на каждом такте: лампы и вывески не двигаются.
+	if p:GetAttribute("CeilingMount") == true then return end
 	local base = baseOf(p)
 	local amp = p:GetAttribute("MotionAmp") or 1
 	local period = p:GetAttribute("MotionPeriod") or 4

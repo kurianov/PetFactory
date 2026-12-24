@@ -148,6 +148,7 @@ class Prop:
         blinkDuty=None,
         blinkPeriod=None,
         blinkPhase=None,
+        mount=None,
     ):
         self.name = name
         self.group = group
@@ -179,6 +180,8 @@ class Prop:
         # motion: клиентская анимация. Всё задаётся в локальных координатах
         # цеха; в MapConfig попадает уже в мировых осях (PlotBuilder переводит).
         self.motion = dict(motion) if motion else None
+        # mount: "ceiling" — потолочный декор v6.2.3 (статика + инвариант монтажа)
+        self.mount = mount
         # Канал мигания поверх основного движения (необязательный).
         if self.motion is not None:
             if blinkDuty is not None:
@@ -1207,12 +1210,13 @@ def upgrade_props():
 # ════════════════════════════════════════════════════════════════════════════
 
 
-def add_pendant(props, prefix, group, x, z, ceil_y, accent, shade, drop=3.8, motion=None):
+def add_pendant(props, prefix, group, x, z, ceil_y, accent, shade, drop=3.8):
     """Подвесной светильник: штанга от потолочной планки, плафон, неон.
 
-    motion — необязательная анимация светильника. Если она задана, все три
-    детали получают её с общей точкой опоры (потолок): лампа качается как
-    одно целое, штанга не отрывается от потолочной планки.
+    v6.2.3 «ceiling-mounted decor»: потолочный декор статичен — штанга
+    крепится к потолочной планке (rod_top = ceil_y), анимации нет; все три
+    детали помечаются mount="ceiling", чтобы сервер выдал им CeilingMount,
+    а аудит следил за неподвижностью (MountTopY).
     """
     shade_y = ceil_y - drop
     rod_top = ceil_y
@@ -1220,13 +1224,14 @@ def add_pendant(props, prefix, group, x, z, ceil_y, accent, shade, drop=3.8, mot
     props.append(Prop(prefix + "_Rod", group, kind="cyl", axis="Y",
                       pos=(x, (rod_top + rod_bottom) / 2, z),
                       size=(0.18, 0.18, rod_top - rod_bottom),
-                      color=PAL["steelDark"], material="Metal", shadow=True, motion=motion))
+                      color=PAL["steelDark"], material="Metal", shadow=True,
+                      mount="ceiling"))
     props.append(Prop(prefix + "_Shade", group, kind="cyl", axis="Y",
                       pos=(x, shade_y, z), size=(3.0, 3.0, 0.8),
-                      color=shade, material="Metal", shadow=True, motion=motion))
+                      color=shade, material="Metal", shadow=True, mount="ceiling"))
     props.append(Prop(prefix + "_Glow", group, kind="cyl", axis="Y",
                       pos=(x, shade_y - 0.52, z), size=(2.3, 2.3, 0.14),
-                      color=accent, material="Neon", motion=motion))
+                      color=accent, material="Neon", mount="ceiling"))
 
 
 def add_pot_plant(props, prefix, group, x, z, leaf, base_y=None):
@@ -1291,13 +1296,11 @@ def money_dressing():
     STRIP = 16.18         # низ световых полос (z = −7, 0, 7)
 
     # ── подвесные светильники: штанга от потолочной планки ────────────────
-    #    Лампы качаются на общей точке опоры (потолок), а фазы зеркальны:
-    #    светильники по разные стороны оси качаются навстречу друг другу.
+    #    v6.2.3: светильники статичны и прикреплены штангой к потолочной
+    #    планке (mount="ceiling") — анимации sway у потолочного декора нет.
     for i, (x, z) in enumerate(((-10.5, -10.5), (10.5, -10.5), (-10.5, 3.5),
                                 (10.5, 3.5))):
-        add_pendant(p, "MoneyPendant_%d" % (i + 1), "pendant", x, z, CEIL, gold, d3,
-                    motion=motion("sway", axis=(0, 0, 1), pivot=(x, CEIL, z),
-                                  amp=3.2, period=4.6, phase=0.0 if x < 0 else 0.5))
+        add_pendant(p, "MoneyPendant_%d" % (i + 1), "pendant", x, z, CEIL, gold, d3)
 
     # ── кассовая стойка у восточной стены ─────────────────────────────────
     g = "teller"
@@ -1374,16 +1377,17 @@ def money_dressing():
     # ── подвесная вывеска «БАНК» над проходом ─────────────────────────────
     #    Вывеска и её штанги качаются как одно целое вокруг точки подвеса
     #    на потолочной планке.
+    # v6.2.3: вывеска статична (mount="ceiling"), штанги уже держат её
+    # под световой полосой — новые подвесы не нужны.
     g = "sign"
-    sign_motion = motion("sway", axis=(0, 0, 1), pivot=(0, STRIP, 0),
-                         amp=2.6, period=5.4, phase=0.0)
     p.append(Prop("MoneyHangingSign", g, pos=(0, 11.6, 0), size=(7.0, 1.4, 0.3),
                   color="#10141F", material="SmoothPlastic", shadow=True,
-                  text="БАНК", text_color=gold, text_face="Front", motion=sign_motion))
+                  text="БАНК", text_color=gold, text_face="Front", mount="ceiling"))
     for i, sx in enumerate((-2.6, 2.6)):
         p.append(Prop("MoneyHangingRod_%d" % (i + 1), g, kind="cyl", axis="Y",
                       pos=(sx, (12.3 + STRIP) / 2, 0), size=(0.16, 0.16, STRIP - 12.3),
-                      color=PAL["steelDark"], material="Metal", shadow=True, motion=sign_motion))
+                      color=PAL["steelDark"], material="Metal", shadow=True,
+                      mount="ceiling"))
 
     # ── сейф у северной стены ─────────────────────────────────────────────
     g = "safe"
@@ -1428,9 +1432,7 @@ def research_dressing():
     # ── подвесные светильники над проходом ───────────────────────────────
     for i, (x, z) in enumerate(((-10.5, -10.5), (10.5, -10.5), (-10.5, 3.5),
                                 (10.5, 3.5))):
-        add_pendant(p, "ResearchPendant_%d" % (i + 1), "pendant", x, z, CEIL, cyan, d3,
-                    motion=motion("sway", axis=(0, 0, 1), pivot=(x, CEIL, z),
-                                  amp=3.0, period=4.4, phase=0.0 if x < 0 else 0.5))
+        add_pendant(p, "ResearchPendant_%d" % (i + 1), "pendant", x, z, CEIL, cyan, d3)
 
     # ── стеллаж с реактивами вдоль западной стены ─────────────────────────
     g = "shelf"
@@ -1604,9 +1606,7 @@ def upgrade_dressing():
     # ── подвесные светильники над проходом ───────────────────────────────
     for i, (x, z) in enumerate(((-10.0, -10.5), (10.0, -10.5), (-10.0, 3.5),
                                 (10.0, 3.5))):
-        add_pendant(p, "UpgradePendant_%d" % (i + 1), "pendant", x, z, CEIL, violet, d3,
-                    motion=motion("sway", axis=(0, 0, 1), pivot=(x, CEIL, z),
-                                  amp=3.4, period=4.8, phase=0.0 if x < 0 else 0.5))
+        add_pendant(p, "UpgradePendant_%d" % (i + 1), "pendant", x, z, CEIL, violet, d3)
 
     # ── двойная спираль ДНК на задней стене ───────────────────────────────
     g = "helix"
@@ -1713,16 +1713,16 @@ def upgrade_dressing():
     add_chair(p, "UpgradeOperatorChair", "chair", 13.8, -8.0, violet_deep, back_at=0.7)
 
     # ── подвесная вывеска «ЭВОЛЮЦИЯ» над проходом ────────────────────────
+    # v6.2.3: вывеска статична (mount="ceiling"), штанги уже держат её.
     g = "sign"
-    sign_motion = motion("sway", axis=(0, 0, 1), pivot=(0, STRIP, 0),
-                         amp=2.8, period=5.8, phase=0.25)
     p.append(Prop("UpgradeHangingSign", g, pos=(0, 11.6, 0), size=(7.4, 1.4, 0.3),
                   color="#120A1F", material="SmoothPlastic", shadow=True,
-                  text="ЭВОЛЮЦИЯ", text_color=violet, text_face="Front", motion=sign_motion))
+                  text="ЭВОЛЮЦИЯ", text_color=violet, text_face="Front", mount="ceiling"))
     for i, sx in enumerate((-2.8, 2.8)):
         p.append(Prop("UpgradeHangingRod_%d" % (i + 1), g, kind="cyl", axis="Y",
                       pos=(sx, (12.3 + STRIP) / 2, 0), size=(0.16, 0.16, STRIP - 12.3),
-                      color=PAL["steelDark"], material="Metal", shadow=True, motion=sign_motion))
+                      color=PAL["steelDark"], material="Metal", shadow=True,
+                      mount="ceiling"))
 
     # ── ящики с образцами у входа ────────────────────────────────────────
     #    Ящики стоят зеркально у обоих входных углов: западный и восточный.
@@ -2252,6 +2252,8 @@ def luau_prop(pr):
         fields.append("reveal = %s" % num(pr.reveal))
     if pr.fill:
         fields.append('fill = "%s"' % pr.fill)
+    if pr.mount:
+        fields.append('mount = "%s"' % pr.mount)
     if pr.motion:
         mo = pr.motion
         mparts = ['kind = "%s"' % mo["kind"], "amp = %s" % num(mo["amp"]),
