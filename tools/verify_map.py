@@ -892,7 +892,7 @@ check("потолочный декор помечен CeilingMount",
 -- 10.6. v6.2.4: конвейер синхронен со штампом, обод хранилища слитный,
 -- красота (плинтус и мягкий свет) на месте.
 lookInto(moneyLab)
-local ingot1 = partIn(moneyLab, "BullionIngot_1")
+local ingot1 = partIn(moneyLab, "PressIngot_1")
 local pressHead2 = partIn(moneyLab, "PressHead")
 local pP = pressHead2:GetAttribute("MotionPeriod")
 local iP = ingot1:GetAttribute("MotionPeriod")
@@ -917,6 +917,65 @@ check("плинтус и мягкий свет на месте (5 + 4)", trimN =
 	string.format("%d плинтус / %d свет", trimN, lightN))
 check("лампа пресса мигает по такту удара", pressLamp.LocalTransparencyModifier > 0.5,
 	string.format("%.2f", pressLamp.LocalTransparencyModifier))
+
+-- 10.7. v6.2.5: наследие удалено, PressIngot на ленте, стиль интерьера.
+local legacyN = 0
+for _, d in ipairs(moneyLab:GetDescendants()) do
+	if d:IsA("BasePart") and string.find(d.Name, "^BullionIngot") then legacyN += 1 end
+end
+check("наследие старых слитков BullionIngot удалено (0)", legacyN == 0, legacyN)
+local ingotN = 0
+for _, d in ipairs(moneyLab:GetDescendants()) do
+	if d:IsA("BasePart") and string.find(d.Name, "^PressIngot") then ingotN += 1 end
+end
+check("на ленте три синхронных PressIngot", ingotN == 3, ingotN)
+-- Палитра по цехам: роли деталей и цвета ламп.
+local function labColor(lab, role)
+	for _, d in ipairs(lab:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("Role") == role then
+			return d.Color
+		end
+	end
+	return nil
+end
+local function labLight(lab)
+	for _, d in ipairs(lab:GetDescendants()) do
+		if d:IsA("PointLight") and d:GetAttribute("LampLight") == true then
+			return d.Color
+		end
+	end
+	return nil
+end
+check("Money: стены с role Wall и плинтус с role Trim",
+	labColor(moneyLab, "Wall") ~= nil and labColor(moneyLab, "Trim") ~= nil)
+check("Money: свет лампы тёплый (Из InteriorStyle.Money.Light)",
+	labLight(moneyLab) ~= nil and labLight(moneyLab).R > labLight(moneyLab).B,
+	labLight(moneyLab) and string.format("%.2f/%.2f/%.2f",
+		labLight(moneyLab).R, labLight(moneyLab).G, labLight(moneyLab).B))
+check("Research: свет лампы холодный",
+	labLight(researchLab) ~= nil and labLight(researchLab).B > labLight(researchLab).R,
+	labLight(researchLab) and string.format("%.2f/%.2f/%.2f",
+		labLight(researchLab).R, labLight(researchLab).G, labLight(researchLab).B))
+check("Upgrade: свет лампы фиолетовый (B > G)",
+	labLight(upgradeLab) ~= nil and labLight(upgradeLab).B > labLight(upgradeLab).G,
+	labLight(upgradeLab) and string.format("%.2f/%.2f/%.2f",
+		labLight(upgradeLab).R, labLight(upgradeLab).G, labLight(upgradeLab).B))
+local decoM, decoR, decoU = 0, 0, 0
+for _, d in ipairs(moneyLab:GetDescendants()) do
+	if d:IsA("BasePart") and d:GetAttribute("Category") == "Deco" then decoM += 1 end
+end
+for _, d in ipairs(researchLab:GetDescendants()) do
+	if d:IsA("BasePart") and d:GetAttribute("Category") == "Deco" then decoR += 1 end
+end
+for _, d in ipairs(upgradeLab:GetDescendants()) do
+	if d:IsA("BasePart") and d:GetAttribute("Category") == "Deco" then decoU += 1 end
+end
+check("декор-наборы: 3 детали на каждый цех (3/3/3)",
+	decoM == 3 and decoR == 3 and decoU == 3,
+	string.format("%d/%d/%d", decoM, decoR, decoU))
+check("в синем цехе подсвечены экраны (ScreenGlow)",
+	(partIn(researchLab, "ResearchScreen") or partIn(researchLab, "LabWallSign"))
+	and partIn(researchLab, "ResearchScreen").LightEmission == 0.25)
 
 -- 10.3. Цех «ЛАБОРАТОРИЯ»: центрифуга, манипулятор, пар.
 lookInto(researchLab)
@@ -1057,8 +1116,8 @@ if mapRoot then
 		if d:IsA("BasePart") and not underPetModel(d) then serverParts += 1 end
 	end
 end
-check("после клиентского рендера серверный бюджет не вырос (9787)",
-	serverParts == 9787, serverParts)
+check("после клиентского рендера серверный бюджет не вырос (9877)",
+	serverParts == 9877, serverParts)
 
 line()
 print("ИТОГО: " .. (failures == 0 and "все проверки пройдены" or (failures .. " провалов")))
