@@ -1313,13 +1313,14 @@ local function buildDeco(m: Model, cf: CFrame, L, config)
 			Vector3.new(1.4, 0.16, 2.0),
 			darken(style.Trim, 0.5), Enum.Material.Metal, "DecoShelf", false
 		)
-		-- Подсветка экранов: только LightEmission — новых деталей нет.
-		for _, d in m:GetDescendants() do
-			if d:IsA("BasePart") and (d.Name == "ResearchScreen" or d.Name == "ResearchTableScreen") then
-				d.LightEmission = 0.25
-				d:SetAttribute("ScreenGlow", true)
+			-- Подсветка экранов: Neon-материал (v6.2.6: LightEmission на
+			-- Part ломает сборку — свет теперь именно материалом).
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") and (d.Name == "ResearchScreen" or d.Name == "ResearchTableScreen") then
+					d.Material = Enum.Material.Neon
+					d:SetAttribute("ScreenGlow", true)
+				end
 			end
-		end
 	else
 		-- Башня ДНК: неоновые полосы по стенам + плинт-круг на полу.
 		wallStrip(-1, "DecoTrim_L", Enum.Material.Neon)

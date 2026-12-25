@@ -975,7 +975,7 @@ check("декор-наборы: 3 детали на каждый цех (3/3/3)"
 	string.format("%d/%d/%d", decoM, decoR, decoU))
 check("в синем цехе подсвечены экраны (ScreenGlow)",
 	(partIn(researchLab, "ResearchScreen") or partIn(researchLab, "LabWallSign"))
-	and partIn(researchLab, "ResearchScreen").LightEmission == 0.25)
+	and partIn(researchLab, "ResearchScreen").Material == Enum.Material.Neon)
 
 -- 10.3. Цех «ЛАБОРАТОРИЯ»: центрифуга, манипулятор, пар.
 lookInto(researchLab)
