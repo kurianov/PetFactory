@@ -926,6 +926,41 @@ for _, d in ipairs(moneyLab:GetDescendants()) do
 end
 check("обод хранилища слитный (11 сегментов, 10 сварок)", collarN == 11 and weldN == 10,
 	string.format("%d сегментов / %d сварок", collarN, weldN))
+-- v6.2.6: NoSnap — сегменты слитной рамы не должны участвовать в snap.
+local noSnapN = 0
+for _, d in ipairs(moneyLab:GetDescendants()) do
+	if d:IsA("BasePart") and d.Name == "VaultCollar" and d:GetAttribute("NoSnap") == true then
+		noSnapN += 1
+	end
+end
+check("сегменты обода помечены NoSnap (11/11)", noSnapN == 11,
+	string.format("%d/11", noSnapN))
+-- v6.2.6: resolveOverlap — ковёр и прилавок не пересекаются (локальный AABB).
+local rugPart, counterPart = nil, nil
+for _, d in ipairs(moneyLab:GetDescendants()) do
+	if d:IsA("BasePart") and d.Name == "DecoRug" then rugPart = d end
+	if d:IsA("BasePart") and d.Name == "CounterBody" then counterPart = d end
+end
+local rugOk = true
+local rugPen = 0
+if rugPart and counterPart then
+	local ref = moneyLab:FindFirstChild("InteriorReferenceFrame")
+	local fr = ref and ref.Value
+	if fr then
+		local lr = fr:ToObjectSpace(rugPart.CFrame)
+		local lc = fr:ToObjectSpace(counterPart.CFrame)
+		local px = math.min(lr.X + rugPart.Size.X / 2, lc.X + counterPart.Size.X / 2)
+			- math.max(lr.X - rugPart.Size.X / 2, lc.X - counterPart.Size.X / 2)
+		local py = math.min(lr.Y + rugPart.Size.Y / 2, lc.Y + counterPart.Size.Y / 2)
+			- math.max(lr.Y - rugPart.Size.Y / 2, lc.Y - counterPart.Size.Y / 2)
+		local pz = math.min(lr.Z + rugPart.Size.Z / 2, lc.Z + counterPart.Size.Z / 2)
+			- math.max(lr.Z - rugPart.Size.Z / 2, lc.Z - counterPart.Size.Z / 2)
+		rugPen = math.min(px, py, pz)
+		rugOk = rugPen <= 0
+	end
+end
+check("resolveOverlap: ковёр и прилавок не пересекаются", rugOk,
+	string.format("пенетрация %.2f студ.", rugPen))
 check("плинтус и мягкий свет на месте (5 + 4)", trimN == 5 and lightN == 4,
 	string.format("%d плинтус / %d свет", trimN, lightN))
 check("лампа пресса мигает по такту удара", pressLamp.LocalTransparencyModifier > 0.5,

@@ -271,8 +271,12 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 					color = accent, material = Enum.Material.Metal,
 					name = "VaultCollar", shadow = true, parent = m,
 				})
-				seg.CanCollide = false
-				table.insert(collarSegs, { seg = seg, a = a })
+					seg.CanCollide = false
+					-- v6.2.6: NoSnap — сегменты слитной рамы проёма хранилища.
+					-- Studio snap ломал стыки (50 швов); маркер тегнего их
+					-- из снап-результата, weld-сварка без него не получится.
+					seg:SetAttribute("NoSnap", true)
+					table.insert(collarSegs, { seg = seg, a = a })
 			end
 		end
 		-- Сварка соседей по дуге; разрыв у порога (≈60°) не свариваем.
@@ -1271,6 +1275,89 @@ local function buildDeco(m: Model, cf: CFrame, L, config)
 		})
 		-- v6.2.5: роль детали для стиля и аудита.
 		pr:SetAttribute("Role", "Accent")
+		return pr
+	end
+
+	-- v6.2.6: resolveOverlap — разводим «лежачую» деталь (ковёр) вдоль
+	-- оси с минимальным проникновением, чтобы она не пересекала стоячий
+	-- пресс (прилавок). Ось с минимальным проникновением в first-прилёт
+	-- может быть неприменима (Y — ковер лежит на полу, тянуть вниз
+	-- нельзя, поднимать над препятствием нельзя): пробуем оси по
+	-- возрастанию проникновения, по каждой — сначала «в сторону», потом
+	-- «за препятствие», и берём первую, которая укладывается в границы.
+	local function resolveOverlap(mover: BasePart, anchor: BasePart, minGap: number)
+		local function boxOf(p: BasePart)
+			local lcf = cf:ToObjectSpace(p.CFrame)
+			local s = p.Size
+			return {
+				x0 = lcf.X - s.X / 2, x1 = lcf.X + s.X / 2,
+				y0 = lcf.Y - s.Y / 2, y1 = lcf.Y + s.Y / 2,
+				z0 = lcf.Z - s.Z / 2, z1 = lcf.Z + s.Z / 2,
+			}
+		end
+		local mb, ab = boxOf(mover), boxOf(anchor)
+		local pens = {}
+		local penX = math.min(mb.x1, ab.x1) - math.max(mb.x0, ab.x0)
+		local penY = math.min(mb.y1, ab.y1) - math.max(mb.y0, ab.y0)
+		local penZ = math.min(mb.z1, ab.z1) - math.max(mb.z0, ab.z0)
+		if penX > 0 then table.insert(pens, { pen = penX, axis = "X" }) end
+		if penY > 0 then table.insert(pens, { pen = penY, axis = "Y" }) end
+		if penZ > 0 then table.insert(pens, { pen = penZ, axis = "Z" }) end
+		table.sort(pens, function(a, b) return a.pen < b.pen end)
+		local boundX = hx - wallT - gap0
+		local boundZ = hz - wallT - gap0
+		local boundY0, boundY1 = FLOOR_TOP, L.size.Y + 0.6
+		for _, e in pens do
+			local axis = e.axis
+			-- «в сторону»: минимальный сдвиг — проникновение + зазор.
+			-- «за препятствие»: сдвиг от ближней границы детали до дальней
+			-- границы препятствия плюс зазор (ковёр валит за прилавок).
+			local dirs = {}
+			if axis == "X" then
+				local mx = (mb.x0 + mb.x1) / 2
+				local ac = (ab.x0 + ab.x1) / 2
+				local sign = (mx < ac) and -1 or 1
+				table.insert(dirs, { sign = sign, shift = e.pen + minGap })
+				-- «за препятствие»: ковёр проходит насквозь, до дальней
+				-- стороны препятствия на эту сторону + зазор.
+				table.insert(dirs, { sign = -sign, shift = (sign > 0 and mb.x1 - ab.x0 or ab.x1 - mb.x0) + minGap })
+			elseif axis == "Z" then
+				local mz = (mb.z0 + mb.z1) / 2
+				local ac = (ab.z0 + ab.z1) / 2
+				local sign = (mz < ac) and -1 or 1
+				table.insert(dirs, { sign = sign, shift = e.pen + minGap })
+				table.insert(dirs, { sign = -sign, shift = (sign > 0 and mb.z1 - ab.z0 or ab.z1 - mb.z0) + minGap })
+			else
+				-- Y: только «в сторону» (вниз). «За препятствие» = поднять
+				-- ковер над прилавком — для напольного декора неприемлемо.
+				table.insert(dirs, { sign = -1, shift = e.pen + minGap })
+			end
+			for _, d in dirs do
+				local shift = d.shift
+				local nb = {
+					x0 = mb.x0 + (axis == "X" and d.sign * shift or 0),
+					x1 = mb.x1 + (axis == "X" and d.sign * shift or 0),
+					y0 = mb.y0 + (axis == "Y" and d.sign * shift or 0),
+					y1 = mb.y1 + (axis == "Y" and d.sign * shift or 0),
+					z0 = mb.z0 + (axis == "Z" and d.sign * shift or 0),
+					z1 = mb.z1 + (axis == "Z" and d.sign * shift or 0),
+				}
+				-- EPS_BND: ковер лежит точно на полу (y0 == FLOOR_TOP);
+				-- без допуска плавающая точка в CFrame-арифметике может
+				-- дать 1.3199999 < 1.32 и отклонить валидный сдвиг по Z.
+				if nb.x0 >= -boundX - 1e-6 and nb.x1 <= boundX + 1e-6
+					and nb.y0 >= boundY0 - 1e-6 and nb.y1 <= boundY1 + 1e-6
+					and nb.z0 >= -boundZ - 1e-6 and nb.z1 <= boundZ + 1e-6 then
+					local lcf = cf:ToObjectSpace(mover.CFrame)
+					local delta = Vector3.new(
+						axis == "X" and d.sign * shift or 0,
+						axis == "Y" and d.sign * shift or 0,
+						axis == "Z" and d.sign * shift or 0)
+					mover.CFrame = cf * (lcf * CFrame.new(delta))
+					return
+				end
+			end
+		end
 	end
 
 	-- Настенная полоса: прижата к внутренней границе стены (с запасом
@@ -1291,11 +1378,17 @@ local function buildDeco(m: Model, cf: CFrame, L, config)
 		wallStrip(-1, "DecoTrim_L", Enum.Material.Metal)
 		wallStrip(1, "DecoTrim_R", Enum.Material.Metal)
 		-- Ковровая дорожка между стойкой и входом (нет collision — не мешает).
-		deco(
+		-- v6.2.6: resolveOverlap — ковер разводится вбок от прилавка
+		-- ( Y-ось неприменима: ковер лежит на полу ).
+		local decoRug = deco(
 			CFrame.new(-19.5, FLOOR_TOP + 0.025, -15.0),
 			Vector3.new(5, 0.05, 1.8),
 			darken(style.Accent, 0.6), Enum.Material.Fabric, "DecoRug", false
 		)
+		local counterBody = m:FindFirstChild("CounterBody")
+		if decoRug and counterBody then
+			resolveOverlap(decoRug, counterBody, 0.05)
+		end
 		-- Золотая полоса над экраном кассового окна.
 		deco(
 			CFrame.new(-16.5, 4.05, -13.5),
