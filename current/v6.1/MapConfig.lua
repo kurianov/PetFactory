@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.2.4-interior-beauty"
+MapConfig.Version = "6.2.5-legacy-cleanup-interior-style"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -247,6 +247,60 @@ MapConfig.Beauty = {
 	},
 }
 
+-- ── НАСЛЕДИЕ СТАРОГО ИНТЕРЬЕРА v6.2.5 «legacy-cleanup» ──
+-- В синхронном конвейере v6.2.4 слитки конвейера — это PressIngot_*
+-- (данные пропов, клиентский рендер). Раньше в интерьере Bank лежали
+-- старые крупные статичные BullionIngot_* из наследия v5.0: они больше
+-- не строятся, а остатки старой постройки (старая сессия/старая копия
+-- карты) вычищаются пургом: сервер — до аудита (MapBuilder.PurgeLegacyIngots),
+-- клиент — страховка (MapClientFX), аудит — считает остатки.
+MapConfig.LegacyCleanup = {
+	Enabled          = true,
+	IngotNamePattern = "^BullionIngot", -- паттерн наследия (PressIngot не попадает)
+}
+
+-- ── КРАСОТА ИНТЕРЬЕРА v6.2.5 «interior-style» ──
+-- Палитра по цехам: стены, пол, плинтус, акценты и мягкий свет —
+-- каждый цех в своей гамме (Money — жёлтая/латунь, Research — синяя/стекло,
+-- Upgrade — фиолетовая/неон). PlotBuilder проставляет Role-роли деталям
+-- (Wall/Floor/Trim/Accent) и подкрашивает из этих цветов; свет ламп
+-- берёт Light. Ни на какую серверную геометрию, кроме плинтуса и
+-- декор-набора DecoKit, это не влияет.
+MapConfig.InteriorStyle = {
+	Enabled = true,
+	Money = {  -- жёлтый: тепло, латунь, мрамор
+		Wall   = Color3.fromHex("#22273A"),  -- графит с золотым оттенком
+		Floor  = Color3.fromHex("#3A2E22"),  -- тёплый тёмный мрамор
+		Trim   = Color3.fromHex("#C08A1E"),  -- латунь
+		Accent = Color3.fromHex("#FFC642"),  -- золото
+		Light  = Color3.fromHex("#FFE3A8"),  -- тёплый свет
+	},
+	Research = { -- синий: холод, стекло, наука
+		Wall   = Color3.fromHex("#16233A"),  -- индиго
+		Floor  = Color3.fromHex("#22324A"),  -- холодный пол
+		Trim   = Color3.fromHex("#5FA8D8"),  -- холодная стальная лента
+		Accent = Color3.fromHex("#35C9F2"),  -- голубой неон
+		Light  = Color3.fromHex("#CFE8FF"),  -- холодный свет
+	},
+	Upgrade = {  -- фиолетовый: неон, «ДНК»
+		Wall   = Color3.fromHex("#211A38"),  -- аметист
+		Floor  = Color3.fromHex("#2E2447"),  -- фиолетовый пол
+		Trim   = Color3.fromHex("#A855F7"),  -- неоновая лента
+		Accent = Color3.fromHex("#D9A6FF"),  -- яркий акцент
+		Light  = Color3.fromHex("#E3C8FF"),  -- фиолетовый свет
+	},
+		-- DecoKit: декор-наборы красоты (детали на цех, группа "deco").
+		-- 3 детали × 3 цеха × 10 участков = 90 → в рамках HardLimit.
+		DecoKit = {
+			Enabled         = true,
+			MaxPartsPerShop = 3,
+			PaletteOnly     = true, -- цвета — из InteriorStyle/Palette (наследует v6.2.4)
+			-- база сметы до декор-наборов (факт v6.2.4): декор должен
+			-- уложиться в оставшийся запас до HardLimit.
+			BaseServerParts = 9787,
+		},
+}
+
 MapConfig.Plots = {
 	Count          = 10,
 	StartAngle     = -90,
@@ -354,9 +408,9 @@ MapConfig.Plots = {
 		{ name = "CashPack_1", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.51, 11.5), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0, vec = Vector3.new(0, 0, -1) } },
 		{ name = "CashPack_2", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.51, 3.75), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.3333, vec = Vector3.new(0, 0, -1) } },
 		{ name = "CashPack_3", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.51, -3.75), size = Vector3.new(1.3, 0.62, 0.9), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.6667, vec = Vector3.new(0, 0, -1) } },
-		{ name = "BullionIngot_1", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, 5.75), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.25, vec = Vector3.new(0, 0, -1) } },
-		{ name = "BullionIngot_2", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, -2), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.5833, vec = Vector3.new(0, 0, -1) } },
-		{ name = "BullionIngot_3", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, -9.5), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.9167, vec = Vector3.new(0, 0, -1) } },
+		{ name = "PressIngot_1", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, 5.75), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.25, vec = Vector3.new(0, 0, -1) } },
+		{ name = "PressIngot_2", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, -2), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.5833, vec = Vector3.new(0, 0, -1) } },
+		{ name = "PressIngot_3", group = "line", kind = "block", pos = Vector3.new(-18.5, 3.38, -9.5), size = Vector3.new(1.5, 0.36, 0.95), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, motion = { kind = "travel", amp = 23, period = 10.2, phase = 0.9167, vec = Vector3.new(0, 0, -1) } },
 		{ name = "PressColumn_L", group = "press", kind = "block", pos = Vector3.new(-19.75, 4.6, 13.25), size = Vector3.new(0.7, 6.6, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "PressColumn_R", group = "press", kind = "block", pos = Vector3.new(-17.25, 4.6, 13.25), size = Vector3.new(0.7, 6.6, 0.7), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "PressHead", group = "press", kind = "block", pos = Vector3.new(-18.5, 8.2, 13.25), size = Vector3.new(3.4, 0.9, 2), color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal, shadow = true, motion = { kind = "press", amp = 3.4, period = 3.4, phase = 0, vec = Vector3.new(0, -1, 0) } },
@@ -916,7 +970,7 @@ MapConfig.Slots = {
 --  сервер держит только данные и ростер в ReplicatedStorage.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v6.2.4-interior-beauty",
+	Version = "v6.2.5-legacy-cleanup-interior-style",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -998,10 +1052,11 @@ MapConfig.LOD = {
 }
 
 MapConfig.Budgets = {
-	ServerParts      = 9800,   -- цель v6.1: 30 фабрик с тематическими интерьерами Igra
+	ServerParts      = 9880,   -- цель v6.1: 30 фабрик с тематическими интерьерами Igra
 					  -- v6.2.4: +150 (плинтус 5 × 30 цехов) → факт 9787
+					  -- v6.2.5: +90 (декор-наборы 3 × 30 цехов) → факт 9877
 	HardLimit        = 9900,   -- жёсткий предел с запасом для 3D-декора и эффектов
-	PerPlot          = 900,
+	PerPlot          = 920,    -- v6.2.5: +декор-наборы DecoKit (4 × 3 цеха на участок)
 	DecorPerPlotMax  = 6,
 	MaxPointLights   = 180,    -- v6.2.4: мягкий свет потолочных ламп (LampLight),
 					  -- 4 лампы × 30 цехов; BasePart-бюджеты не трогает
@@ -1794,11 +1849,11 @@ function MapConfig.validate(): boolean
 		if Cv.MaxPartsPerShop * 3 > MapConfig.Budgets.PerPlot then
 			table.insert(problems, "Conveyor: бюджет на цех × 3 цеха превышает Budgets.PerPlot")
 		end
-		-- зеркало данных: штамп PressHead и слиток BullionIngot_1
+		-- зеркало данных: штамп PressHead и слиток PressIngot_1
 		local press, ingot
 		for _, pr in MapConfig.Plots.Labs.Money.props do
 			if pr.name == "PressHead" then press = pr end
-			if pr.name == "BullionIngot_1" then ingot = pr end
+			if pr.name == "PressIngot_1" then ingot = pr end
 		end
 		pairs += 1
 		if not (press and press.motion and math.abs(press.motion.period - Cv.Press.Period) < 1e-4) then
@@ -1810,7 +1865,7 @@ function MapConfig.validate(): boolean
 		end
 		pairs += 1
 		if not (ingot and ingot.motion and math.abs(ingot.motion.period - 3 * Cv.Press.Period) < 1e-3) then
-			table.insert(problems, "Conveyor: период ленты должен быть ровно 3 × периоду штампа (данные BullionIngot_1)")
+			table.insert(problems, "Conveyor: период ленты должен быть ровно 3 × периоду штампа (данные PressIngot_1)")
 		end
 		pairs += 1
 		if not (ingot and ingot.motion and math.abs(ingot.motion.amp - Cv.Belt.Length) < 1e-3) then
@@ -1879,6 +1934,85 @@ function MapConfig.validate(): boolean
 		pairs += 1
 		if Bt.Lights.MaxPerShop * 3 * MapConfig.Plots.Count > MapConfig.Budgets.MaxPointLights then
 			table.insert(problems, "Beauty.Lights: лимит MaxPerShop × цеха превышает Budgets.MaxPointLights")
+		end
+	end
+
+	-- ── v6.2.5: наследие старого интерьера ──────────────────────────
+	local Lc = MapConfig.LegacyCleanup
+	pairs += 1
+	if type(Lc) ~= "table" then
+		table.insert(problems, "LegacyCleanup: блок отсутствует (MapConfig.LegacyCleanup)")
+	else
+		pairs += 1
+		if Lc.Enabled ~= true then
+			table.insert(problems, "LegacyCleanup.Enabled: должен быть true")
+		end
+		pairs += 1
+		local patOk, _ = pcall(string.find, "", Lc.IngotNamePattern)
+		if not patOk then
+			table.insert(problems, "LegacyCleanup.IngotNamePattern: невалидный паттерн")
+		end
+		-- в данных пропов не должно остаться наследия: пург на сервере
+		-- вычищает остатки старой постройки, но генератор не должен
+		-- создавать BullionIngot_* с самого начала.
+		pairs += 1
+		local legacyLeft = 0
+		for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
+			local L = MapConfig.Plots.Labs[f]
+			for _, pr in L.props do
+				if type(pr.name) == "string" and string.find(pr.name, Lc.IngotNamePattern) then
+					legacyLeft += 1
+				end
+			end
+		end
+		if legacyLeft > 0 then
+			table.insert(problems, ("LegacyCleanup: в данных осталось наследия ×%d (BullionIngot)"):format(legacyLeft))
+		end
+	end
+
+	-- ── v6.2.5: палитра по цехам и декор-наборы ──────────────────────
+	local IS = MapConfig.InteriorStyle
+	pairs += 1
+	if type(IS) ~= "table" then
+		table.insert(problems, "InteriorStyle: блок отсутствует (MapConfig.InteriorStyle)")
+	else
+		pairs += 1
+		if IS.Enabled ~= true then
+			table.insert(problems, "InteriorStyle.Enabled: должен быть true")
+		end
+		for _, f in ipairs({ "Money", "Research", "Upgrade" }) do
+			local st = IS[f]
+			pairs += 1
+			if type(st) ~= "table" then
+				table.insert(problems, ("InteriorStyle.%s: нет набора цветов"):format(f))
+			else
+				for _, role in ipairs({ "Wall", "Floor", "Trim", "Accent", "Light" }) do
+					pairs += 1
+					if typeof(st[role]) ~= "Color3" then
+						table.insert(problems, ("InteriorStyle.%s.%s: не Color3"):format(f, role))
+					end
+				end
+			end
+		end
+		local Dk = IS.DecoKit
+		pairs += 1
+		if type(Dk) ~= "table" then
+			table.insert(problems, "InteriorStyle.DecoKit: блок отсутствует")
+		else
+			pairs += 1
+			if not (Dk.MaxPartsPerShop >= 1 and Dk.MaxPartsPerShop <= 3) then
+				table.insert(problems, "InteriorStyle.DecoKit.MaxPartsPerShop: 1..3")
+			end
+			pairs += 1
+			if type(Dk.BaseServerParts) ~= "number" or Dk.BaseServerParts < 0 then
+				table.insert(problems, "InteriorStyle.DecoKit.BaseServerParts: должен быть ≥ 0")
+			end
+			pairs += 1
+			-- декор-наборы: MaxPartsPerShop × 3 цеха × участков плюс база
+			-- сметы до декора не должны пробить жёсткий предел.
+			if Dk.MaxPartsPerShop * 3 * MapConfig.Plots.Count + (Dk.BaseServerParts or 0) > MapConfig.Budgets.HardLimit then
+				table.insert(problems, "InteriorStyle.DecoKit: бюджет декор-наборов пробивает HardLimit")
+			end
 		end
 	end
 	-- Конец валидации v6.2.4 (конвейер, рама, красота).

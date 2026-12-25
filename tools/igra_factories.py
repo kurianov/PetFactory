@@ -617,7 +617,9 @@ def money_props():
                                     phase=phase)))
     for i, phase in enumerate((0.25, 0.25 + 1.0 / 3.0, 0.25 + 2.0 / 3.0)):
         z = 11.5 - 23.0 * phase
-        p.append(Prop("BullionIngot_%d" % (i + 1), "line", pos=(-18.6, 3.38, z), size=(1.5, 0.36, 0.95),
+        # v6.2.5: слитки переименованы в PressIngot — наследие старого
+        # интерьера (BullionIngot_*) больше не строится, его вычищает пург.
+        p.append(Prop("PressIngot_%d" % (i + 1), "line", pos=(-18.6, 3.38, z), size=(1.5, 0.36, 0.95),
                       color=gold, material="Metal", shadow=True,
                       motion=motion("travel", vec=(0, 0, -1), amp=23.0, period=10.2,
                                     phase=phase)))
