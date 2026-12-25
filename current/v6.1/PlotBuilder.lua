@@ -132,6 +132,14 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	local d2 = config.color("Shell2")
 	local d3 = config.color("Shell3")
 	local accent = theme.accent
+	-- v6.2.5 InteriorStyle: палитра по цехам (стены, пол, свет).
+	-- Если блока нет — как в v6.2.4 (тёмная оболочка всех цехов).
+	local style = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
+	local wallC, floorC = theme.wall, d1
+	if style then
+		wallC = style.Wall
+		floorC = style.Floor
+	end
 	local wallTop = H + 0.65
 	local wallHeight = wallTop - FLOOR_TOP
 	local roofTop = wallTop + 0.34
@@ -153,6 +161,8 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		shadow = true,
 		parent = m,
 	})
+	-- v6.2.5: роль детали для стиля и аудита.
+	m:FindFirstChild("FloorSubstrate"):SetAttribute("Role", "Floor")
 	local tileGap = 0.10
 	local tileCols, tileRows = 2, 2
 	local tileW = (floorW - tileGap * (tileCols - 1)) / tileCols
@@ -161,25 +171,30 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		for c = 0, tileCols - 1 do
 			local x = -floorW / 2 + tileW / 2 + c * (tileW + tileGap)
 			local z = -floorD / 2 + tileD / 2 + r * (tileD + tileGap)
-			surfacePart(
+			local tile = surfacePart(
 				cf, x, z, Vector3.new(tileW, LEVELS.MinGap, tileD), FLOOR_TOP,
-				if (r + c) % 2 == 0 then d1 else d0, Enum.Material.Metal, "FloorPanel", m, true
+				if (r + c) % 2 == 0 then floorC else darken(floorC, 0.75), Enum.Material.Metal, "FloorPanel", m, true
 			)
+			-- v6.2.5: роль детали для стиля и аудита.
+			tile:SetAttribute("Role", "Floor")
 		end
 	end
 
 	-- Стены: 4 неперекрывающиеся плоскости + перемычка над входом.
 	local function wall(localPos: CFrame, size: Vector3, name: string)
-		return part({
+		local w = part({
 			pos = cf * localPos,
 			size = size,
-			color = theme.wall,
+			color = wallC,
 			material = Enum.Material.SmoothPlastic,
 			name = name,
 			collide = true,
 			shadow = true,
 			parent = m,
 		})
+		-- v6.2.5: роль детали для стиля и аудита.
+		w:SetAttribute("Role", "Wall")
+		return w
 	end
 	local wallCenterY = FLOOR_TOP + wallHeight / 2
 	local vault = L.vault
@@ -1148,11 +1163,13 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 			end
 			-- v6.2.4 Beauty: мягкий свет от потолочных ламп. PointLight —
 			-- не BasePart, бюджет деталей не растёт (Budgets.MaxPointLights).
+			-- v6.2.5: цвет света — из палитры цеха (InteriorStyle.Light).
 			local Bcfg = config.Beauty
 			if Bcfg and Bcfg.Lights.Enabled and prop.mount == "ceiling"
 				and prop.name:sub(-5) == "_Glow" then
 				local light = Instance.new("PointLight")
-				light.Color = prop.color
+				local IS = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
+				light.Color = IS and IS.Light or prop.color
 				light.Range = Bcfg.Lights.Range
 				light.Brightness = Bcfg.Lights.Brightness
 				light.Shadows = Bcfg.Lights.Shadows
@@ -1175,18 +1192,22 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 			local innerX, innerZ = hx - wallT - gap0, hz - wallT - gap0
 			local t, h = B.Trim.Thickness, B.Trim.Height
 			local y = FLOOR_TOP + h / 2
-			local wallC = darken(labTheme(L).wall, 1 - B.Trim.ColorShade)
+			-- v6.2.5: плинтус в палитре цеха (Trim), не просто стены × 0.7.
+			local IS = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
+			local wallC = IS and IS.Trim or darken(labTheme(L).wall, 1 - B.Trim.ColorShade)
 			local n = 0
 			local function trim(x: number, z: number, sx: number, sz: number)
 				if n >= B.Trim.MaxPartsPerShop then return end
 				n += 1
-				part({
+				local pr = part({
 					pos = cf * CFrame.new(x, y, z),
 					size = Vector3.new(sx, h, sz),
 					color = wallC, material = Enum.Material.SmoothPlastic,
 					name = string.format("Trim_%d", n),
 					collide = false, shadow = false, parent = m,
 				})
+				-- v6.2.5: роль детали для стиля и аудита.
+				pr:SetAttribute("Role", "Trim")
 			end
 			trim( innerX - t / 2, 0, t, innerZ * 2)
 			trim(-innerX + t / 2, 0, t, innerZ * 2)
@@ -1200,6 +1221,121 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 	end)
 	MapBuilder.onPartCreated = previousCallback
 	if not ok then error(err) end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ДЕКОР-НАБОРЫ КРАСОТЫ v6.2.5 «interior-style」
+--  Деталей строится ровно DecoKit.MaxPartsPerShop на цех: 2 настенные
+--  полосы + 1 крупный акцент. Всё статично (Anchored), без Collide
+--  (не мешает игроку), цвета — из MapConfig.InteriorStyle[key],
+--  роли — Role="Accent".
+-- ═══════════════════════════════════════════════════════════════
+local function buildDeco(m: Model, cf: CFrame, L, config)
+	local Dk = MapConfig.InteriorStyle and MapConfig.InteriorStyle.DecoKit
+	local style = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
+	if not Dk or not Dk.Enabled or not style then return end
+
+	-- бюджет: уже собранного декора на цех достаточно — пропускаем.
+	local built = 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Category") == "Deco" then built += 1 end
+	end
+	if built >= Dk.MaxPartsPerShop then return end
+
+	local wallT = config.Plots.WallThickness
+	local gap0 = config.SurfaceLevels.MinGap
+	local hx, hz = L.size.X / 2, L.size.Z / 2
+	local innerX, innerZ = hx - wallT, hz - wallT
+	local n = 0
+
+	local previousCallback = MapBuilder.onPartCreated
+	MapBuilder.onPartCreated = function(created)
+		if previousCallback then previousCallback(created) end
+		created:SetAttribute("InteriorPart", true)
+		created:SetAttribute("InteriorGroup", "deco")
+		created:SetAttribute("Category", "Deco")
+	end
+
+	local function deco(localCF: CFrame, size: Vector3, color: Color3, material: Enum.Material, name: string, collide: boolean?)
+		if n >= Dk.MaxPartsPerShop then return end
+		n += 1
+		local pr = part({
+			pos = cf * localCF,
+			size = size,
+			color = color,
+			material = material,
+			name = name,
+			collide = collide == true,
+			shadow = false,
+			parent = m,
+		})
+		-- v6.2.5: роль детали для стиля и аудита.
+		pr:SetAttribute("Role", "Accent")
+	end
+
+	-- Настенная полоса: прижата к внутренней границе стены (с запасом
+	-- MinGap), висит на высоте 6 studs — выше встроенных пропов стены
+	-- (hood, стойки, ДНК-спираль).
+	local stripLen = 2 * (hz - wallT - 0.3)
+	local stripY = 6.0
+	local function wallStrip(sx: number, name: string, material: Enum.Material, lightEmit: number?)
+		deco(
+			CFrame.new(sx * (innerX - gap0 - 0.1), stripY, 0),
+			Vector3.new(0.15, 0.3, stripLen),
+			style.Trim, material, name, false
+		)
+	end
+
+	if L.key == "Money" then
+		-- Банк: латунь по стенам, ковёр перед кассой, золотая полоса над окном.
+		wallStrip(-1, "DecoTrim_L", Enum.Material.Metal)
+		wallStrip(1, "DecoTrim_R", Enum.Material.Metal)
+		-- Ковровая дорожка между стойкой и входом (нет collision — не мешает).
+		deco(
+			CFrame.new(-19.5, FLOOR_TOP + 0.025, -15.0),
+			Vector3.new(5, 0.05, 1.8),
+			darken(style.Accent, 0.6), Enum.Material.Fabric, "DecoRug", false
+		)
+		-- Золотая полоса над экраном кассового окна.
+		deco(
+			CFrame.new(-16.5, 4.05, -13.5),
+			Vector3.new(0.14, 0.18, 2.6),
+			style.Accent, Enum.Material.Metal, "DecoGoldStrip", false
+		)
+	elseif L.key == "Research" then
+		-- Лаборатория: холодные стальные полосы, полка у стены,
+		-- подсветка существующих экранов (0 новых деталей).
+		wallStrip(-1, "DecoTrim_L", Enum.Material.SmoothPlastic)
+		wallStrip(1, "DecoTrim_R", Enum.Material.SmoothPlastic)
+		-- Настенная полка у левой стены (между существующих стеллажей).
+		deco(
+			CFrame.new(-21, 3.8, 15.1),
+			Vector3.new(1.4, 0.16, 2.0),
+			darken(style.Trim, 0.5), Enum.Material.Metal, "DecoShelf", false
+		)
+		-- Подсветка экранов: только LightEmission — новых деталей нет.
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") and (d.Name == "ResearchScreen" or d.Name == "ResearchTableScreen") then
+				d.LightEmission = 0.25
+				d:SetAttribute("ScreenGlow", true)
+			end
+		end
+	else
+		-- Башня ДНК: неоновые полосы по стенам + плинт-круг на полу.
+		wallStrip(-1, "DecoTrim_L", Enum.Material.Neon)
+		wallStrip(1, "DecoTrim_R", Enum.Material.Neon)
+		-- Плинт-круг у башни (на полу, без collision, вне ячеек слотов).
+		deco(
+			CFrame.new(16, FLOOR_TOP + 0.04, -12),
+			Vector3.new(3.6, 0.08, 4),
+			style.Trim, Enum.Material.Neon, "DecoPad", false
+		)
+	end
+
+	MapBuilder.onPartCreated = previousCallback
+	if n > Dk.MaxPartsPerShop then
+		warn(("[DecoKit] %s: декор превышает бюджет %d: %d"):format(L.key, Dk.MaxPartsPerShop, n))
+	end
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1774,6 +1910,60 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						table.insert(problems, string.format("Plot %02d/%s: точек света %d (лимит %d)",
 							plot:GetAttribute("PlotIndex") or 0, key, lightN, B.Lights.MaxPerShop))
 					end
+
+					-- v6.2.5 legacy_ingot: остатки наследия BullionIngot_* —
+					-- пург уже прошёл до аудита (ServerMain), но если что-то
+					-- осталось (забытое место в шаблоне), это нарушение.
+					local Lc = config.LegacyCleanup
+					local legacyN = 0
+					for _, item in factory:GetDescendants() do
+						if (item:IsA("BasePart") or item:IsA("Model"))
+							and type(item.Name) == "string"
+							and string.find(item.Name, Lc.IngotNamePattern) then
+							legacyN += 1
+						end
+					end
+					checks += 1
+					if legacyN > 0 then
+						table.insert(problems, string.format("Plot %02d/%s: осталось старых слитков (BullionIngot) ×%d",
+							plot:GetAttribute("PlotIndex") or 0, key, legacyN))
+					end
+
+					-- v6.2.5 deco_budget: декор-набор не должен превышать
+					-- DecoKit.MaxPartsPerShop на цех.
+					local Dk = config.InteriorStyle and config.InteriorStyle.DecoKit
+					if Dk and Dk.Enabled then
+						local decoN = 0
+						for _, item in factory:GetDescendants() do
+							if item:IsA("BasePart") and item:GetAttribute("Category") == "Deco" then
+								decoN += 1
+							end
+						end
+						checks += 1
+						if decoN > Dk.MaxPartsPerShop then
+							table.insert(problems, string.format("Plot %02d/%s: декор-набор %d деталей (лимит %d)",
+								plot:GetAttribute("PlotIndex") or 0, key, decoN, Dk.MaxPartsPerShop))
+						end
+					end
+
+					-- v6.2.5: в жёлтом цеху ровно один конвейер и один пресс —
+					-- дубли означали бы старую постройку рядом с новой.
+					if key == "Money" then
+						local beltN, pressN = 0, 0
+						for _, item in factory:GetDescendants() do
+							if item:IsA("BasePart") and item.Name == "ConveyorBelt" then beltN += 1 end
+							if item:IsA("BasePart") and item.Name == "PressHead" then pressN += 1 end
+						end
+						checks += 2
+						if beltN ~= 1 then
+							table.insert(problems, string.format("Plot %02d/Money: лента ConveyorBelt ×%d (должна быть ровно одна)",
+								plot:GetAttribute("PlotIndex") or 0, beltN))
+						end
+						if pressN ~= 1 then
+							table.insert(problems, string.format("Plot %02d/Money: штамп PressHead ×%d (должен быть ровно один)",
+								plot:GetAttribute("PlotIndex") or 0, pressN))
+						end
+					end
 				end
 
 				-- 5. Площадки слотов: каждая деталь должна лежать в своей ячейке.
@@ -1878,6 +2068,7 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 
 	buildEntrance(m, labFrame, L, config, accent, plotIndex)
 	buildInterior(m, labFrame, L, config)
+	buildDeco(m, labFrame, L, config)
 	buildVault(m, labFrame, L, config)
 	buildExterior(m, labFrame, L, config)
 

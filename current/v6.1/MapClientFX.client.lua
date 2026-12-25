@@ -702,5 +702,32 @@ workspace.DescendantAdded:Connect(function(inst)
 	end
 end)
 
+-- ═══════════════════════════════════════════════════════════════
+--  9. СТРАХОВКА НАСЛЕДИЯ v6.2.5
+--  Старые статичные слитки BullionIngot_* (наследие v5.0) больше не
+--  строятся сервером, но клиент может получить их из старой копии
+--  карты до зачистки. Удаляем по паттерну из MapConfig.LegacyCleanup.
+-- ═══════════════════════════════════════════════════════════════
+do
+	local L = nil
+	local ok, cfg = pcall(function()
+		return require(game:GetService("ReplicatedStorage").Shared.MapConfig)
+	end)
+	if ok and cfg and cfg.LegacyCleanup and cfg.LegacyCleanup.Enabled then
+		L = cfg.LegacyCleanup.IngotNamePattern
+	end
+	if L then
+		local function killLegacyIngot(inst: Instance)
+			if type(inst.Name) == "string" and string.find(inst.Name, L) then
+				inst:Destroy()
+			end
+		end
+		local mapFolder = workspace:WaitForChild("Map")
+		if mapFolder then
+			for _, d in ipairs(mapFolder:GetDescendants()) do killLegacyIngot(d) end
+		end
+	end
+end
+
 print(string.format("[MapClientFX] v6.2 запущен · low-end: %s · участков в LOD: %d · SlotGlow SurfaceGui: %d · питомцы: %s",
 	tostring(LOW_END), #plots, #slotGlowGuis, PETCFG and "клиентский рендер" or "нет конфига"))

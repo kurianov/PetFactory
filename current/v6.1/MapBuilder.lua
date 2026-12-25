@@ -532,6 +532,31 @@ function MapBuilder.clearOld(generatedRootName: string)
 	if old then old:Destroy() end
 end
 
+-- ═══════════════════════════════════════════════════════════════
+--  НАСЛЕДИЕ СТАРОГО ИНТЕРЬЕРА v6.2.5
+--  Старые крупные статичные слитки BullionIngot_* (наследие v5.0)
+--  больше не строятся: конвейерные слитки — это PressIngot_* из данных.
+--  Этот пург вычищает остатки старой постройки на карте до аудита.
+-- ═══════════════════════════════════════════════════════════════
+function MapBuilder.PurgeLegacyIngots(root: Instance): number
+	local MapConfig = require(game:GetService("ReplicatedStorage").Shared.MapConfig)
+	local L = MapConfig.LegacyCleanup
+	if not L or not L.Enabled then return 0 end
+	local n = 0
+	for _, d in ipairs(root:GetDescendants()) do
+		if (d:IsA("BasePart") or d:IsA("Model"))
+			and type(d.Name) == "string"
+			and string.find(d.Name, L.IngotNamePattern) then
+			d:Destroy()
+			n += 1
+		end
+	end
+	if n > 0 then
+		warn(("[Cleanup] удалено старых слитков: %d"):format(n))
+	end
+	return n
+end
+
 function MapBuilder.report(target: number?, hardLimit: number?, perPlotLimit: number?)
 	local parts = 0
 	local root = workspace:FindFirstChild("Map") or workspace

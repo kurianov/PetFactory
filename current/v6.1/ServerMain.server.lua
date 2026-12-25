@@ -614,6 +614,9 @@ end
 --  8. ДЕСЯТЬ УЧАСТКОВ И СИСТЕМА ВЛАДЕНИЯ
 -- ═══════════════════════════════════════════════════════════════
 local plots = PlotBuilder.buildAll(MapConfig, folders.Plots)
+-- v6.2.5: зачистка наследия старого интерьера (BullionIngot_*) до аудита:
+-- генератор их не строит, пург страхует старые копии карты.
+MapBuilder.PurgeLegacyIngots(Map)
 local INTERIOR_OK = PlotBuilder.validateInteriors(plots, MapConfig)
 PlotService.start(Map)
 
