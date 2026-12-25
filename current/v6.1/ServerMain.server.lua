@@ -119,13 +119,42 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  1. КОРЕНЬ КАРТЫ И ПАПКИ
+--  1. КОРЕНЬ КАРТЫ И ПАПКИ — v6.2.6: транзакционная сборка
 -- ═══════════════════════════════════════════════════════════════
-MapBuilder.clearOld("Map")
-local Map = Instance.new("Folder")
-Map.Name = "Map"
-Map.Parent = workspace
+-- Сборка идёт в staging-папку ВНЕ workspace: карта собирается «за
+-- кулисами», проходит проверку целостности и только после успеха
+-- атомарно подменяет рабочую карту. Ошибка сборки больше не удаляет
+-- рабочую карту — старый «Map» остаётся на месте.
+local MAP_NAME = "Map"
+local EXPECTED_PLOTS = MapConfig.Plots.Count
+local SHOP_NAMES = { "MoneyLab", "ResearchLab", "UpgradeLab" }
 
+local function mapIntegrity(folder: Instance): (boolean, string?)
+	local plotsFolder = folder:FindFirstChild("Plots")
+	if not plotsFolder then return false, "нет папки Plots" end
+	local plots = 0
+	for _, ch in ipairs(plotsFolder:GetChildren()) do
+		if ch:IsA("Model") and ch.Name:match("^Plot") then
+			plots += 1
+			for _, s in ipairs(SHOP_NAMES) do
+				if not ch:FindFirstChild(s) then
+					return false, string.format("%s: нет цеха %s", ch.Name, s)
+				end
+			end
+		end
+	end
+	if plots ~= EXPECTED_PLOTS then
+		return false, string.format("участков %d, ожидалось %d", plots, EXPECTED_PLOTS)
+	end
+	return true, nil
+end
+
+local Map = Instance.new("Folder")
+Map.Name = MAP_NAME
+-- staging: НЕ parent — карта собирается «за кулисами»
+
+local plots
+local BUILD_OK, BUILD_ERR = pcall(function()
 local folders = {}
 for _, name in { "Ground", "Roads", "Hub", "Public", "Plots", "Decor", "Collision" } do
 	local folder = Instance.new("Folder")
@@ -613,10 +642,38 @@ end
 -- ═══════════════════════════════════════════════════════════════
 --  8. ДЕСЯТЬ УЧАСТКОВ И СИСТЕМА ВЛАДЕНИЯ
 -- ═══════════════════════════════════════════════════════════════
-local plots = PlotBuilder.buildAll(MapConfig, folders.Plots)
+plots = PlotBuilder.buildAll(MapConfig, folders.Plots)
 -- v6.2.5: зачистка наследия старого интерьера (BullionIngot_*) до аудита:
 -- генератор их не строит, пург страхует старые копии карты.
 MapBuilder.PurgeLegacyIngots(Map)
+end)
+
+-- v6.2.6: проверка целостности и атомарная подмена карты.
+if BUILD_OK then
+	local good, why = mapIntegrity(Map)
+	if good then
+		local old = workspace:FindFirstChild(MAP_NAME)
+		if old then old.Name = MAP_NAME .. "_old" end
+		Map.Parent = workspace
+		if old then old:Destroy() end
+		print(("[SafeBuild] карта собрана и установлена (%d участков)"):format(EXPECTED_PLOTS))
+	else
+		BUILD_OK = false
+		warn(("[SafeBuild] карта не прошла проверку целостности (%s) — старая карта СОХРАНЕНА"):format(tostring(why)))
+	end
+else
+	warn(("[SafeBuild] сборка карты провалена — старая карта СОХРАНЕНА. Ошибка: %s"):format(tostring(BUILD_ERR)))
+end
+
+if not BUILD_OK then
+	warn("[SafeBuild] новая карта не установлена (сборка не удалась) — рабочая карта сохранена, системы карты пропущены")
+	return
+end
+if not workspace:FindFirstChild(MAP_NAME) then
+	warn("[SafeBuild] карты нет в workspace — системы, зависящие от карты, пропущены")
+	return
+end
+
 local INTERIOR_OK = PlotBuilder.validateInteriors(plots, MapConfig)
 PlotService.start(Map)
 

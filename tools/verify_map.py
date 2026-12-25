@@ -172,6 +172,19 @@ if not okServer then
 	print("    ОШИБКА: " .. tostring(errServer))
 	failures += 1
 end
+-- v6.2.6: транзакционная сборка — карта установлена в workspace и
+-- прошла integrity-проверку (Map + Plots + 10 участков с тремя цехами).
+local safeMap = workspace:FindFirstChild("Map")
+local safeOk = safeMap ~= nil and safeMap:FindFirstChild("Plots") ~= nil
+if safeOk then
+	local safePlots = 0
+	for _, ch in ipairs(safeMap.Plots:GetChildren()) do
+		if ch:IsA("Model") and ch.Name:match("^Plot") then safePlots += 1 end
+	end
+	safeOk = safePlots == 10
+end
+check("[SafeBuild] карта установлена атомарно (Map + 10 участков)", safeOk,
+	safeMap and "Map=" .. tostring(safeMap:FindFirstChild("Plots") ~= nil))
 
 line()
 print("7. Сценарии хранилища (PlotService + VaultService)")
