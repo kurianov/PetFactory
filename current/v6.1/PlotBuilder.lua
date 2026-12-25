@@ -1574,7 +1574,7 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 				local r = math.sqrt(dx * dx + dz * dz)
 				if r >= rIn - 0.15 and r <= rOut + 0.15 then
 					if r < 1e-6 then return true end
-					local ang = math.atan(dx, dz)       -- в Roblox это atan2: угол в (−π, π]
+					local ang = math.atan2(dx, dz)      -- atan2: угол в (−π, π]
 					local slack = math.asin(math.min(1, 0.15 / r))
 					local lo, hi
 					if angMax >= 0 then
@@ -1963,7 +1963,7 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						local withAngle = {}
 						for _, seg in collar do
 							local b = partBox(factoryFrame, seg)
-							local ang = math.atan((b.y0 + b.y1) / 2 - v.holeY, (b.z0 + b.z1) / 2 - v.doorZ)
+							local ang = math.atan2((b.y0 + b.y1) / 2 - v.holeY, (b.z0 + b.z1) / 2 - v.doorZ)
 							if ang < 0 then ang = ang + 2 * math.pi end
 							table.insert(withAngle, { ang = ang, box = b })
 						end
