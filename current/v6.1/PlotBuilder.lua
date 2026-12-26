@@ -4081,116 +4081,183 @@ local function decorateBannerFace(gui: Instance, theme, accent)
 	end
 end
 
--- Тематические украшения баннера (в локальных осях тотема = plotFrame).
--- Шары — только k.orb (равные диаметры); вытянутые формы — боксы/цилиндры/цепочки орбов.
+-- Текстовая часть баннера ворот: животное слева (на лицевой стороне),
+-- поэтому на Front текст сдвинут вправо, а на Back — влево.
+local function gateBannerText(prt: BasePart, text: string, color: Color3)
+	local function face(normal: Enum.NormalId, xPos: number, labelName: string)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = labelName .. "Gui"
+		gui.Face = normal
+		gui.CanvasSize = Vector2.new(1024, 200)
+		gui.LightInfluence = 0
+		gui.Parent = prt
+		local label = Instance.new("TextLabel")
+		label.Name = labelName
+		label.Position = UDim2.fromScale(xPos, 0.08)
+		label.Size = UDim2.fromScale(0.755, 0.84)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.TextColor3 = color
+		label.TextStrokeColor3 = Color3.fromHex("#050912")
+		label.TextStrokeTransparency = 0.22
+		label.Text = text
+		label.Parent = gui
+	end
+	face(Enum.NormalId.Front, 0.215, "EmblemText")
+	face(Enum.NormalId.Back, 0.03, "EmblemText")
+end
+
+-- Тематические украшения баннера у пульта (в локальных осях тотема = plotFrame).
+-- v8.9: по центру выглядывает мордочка питомца, по краям на перекладине лежат
+-- шарообразные лапки (основная подушечка + три пальца-шарика).
 local function buildBannerTheme(theme, plotFrame, m, accent, brass, brassHi)
 	local k = themeKit(plotFrame, m)
 	local key = theme.key
 	local C, S, G, D = theme.primary, theme.secondary, theme.glow, theme.dark
 	local R45 = CFrame.Angles(0, 0, math.rad(45))
-	if key == "cat" then
+	local function paws(padC, toeC)
 		for _, sx in { -1, 1 } do
-			k.box("BannerCatEar", sx * 5.35, 14.55, -3.05, 1.55, 1.55, 0.74, C, Enum.Material.SmoothPlastic, { rot = R45 })
-			k.box("BannerCatEarIn", sx * 5.35, 14.55, -3.05, 0.80, 0.80, 0.82, G, Enum.Material.Neon, { rot = R45 })
+			local px = sx * 5.2
+			k.orb("BannerPawPad", px, 14.18, -3.05, 1.05, padC)
+			k.orb("BannerPawToe", px - 0.38, 14.56, -3.14, 0.46, toeC)
+			k.orb("BannerPawToe", px, 14.7, -3.18, 0.5, toeC)
+			k.orb("BannerPawToe", px + 0.38, 14.56, -3.14, 0.46, toeC)
+		end
+	end
+	if key == "cat" then
+		paws(C, C)
+		for _, sx in { -1, 1 } do
 			for _, sy in { -1, 1 } do
 				k.beam("BannerCatWhisker", sx * 6.80, 11.25 + sy * 0.38, -3.05, sx * 9.35, 11.25 + sy * 0.74, -3.05, 0.085, 0.085, S, Enum.Material.Metal)
 			end
 		end
-		k.cyl("BannerCatFace", 0, 14.55, -3.05, 1.75, 0.62, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		k.cyl("BannerCatFace", 0, 14.78, -3.05, 1.9, 0.62, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.box("BannerCatBrow", sx * 0.62, 15.14, -3.05, 0.62, 0.62, 0.70, C, Enum.Material.SmoothPlastic, { rot = R45 })
-			k.orb("BannerCatEye", sx * 0.42, 14.62, -3.40, 0.26, Color3.fromHex("#F6FFF9"), Enum.Material.Neon)
+			k.box("BannerCatEar", sx * 0.68, 15.36, -3.05, 0.68, 0.68, 0.7, C, nil, { rot = R45 })
+			k.box("BannerCatEarIn", sx * 0.68, 15.36, -3.05, 0.34, 0.34, 0.76, G, Enum.Material.Neon, { rot = R45 })
+			k.orb("BannerCatEye", sx * 0.46, 14.86, -3.4, 0.26, Color3.fromHex("#F6FFF9"), Enum.Material.Neon)
 		end
-		k.orb("BannerCatNose", 0, 14.38, -3.42, 0.24, G)
+		k.orb("BannerCatNose", 0, 14.6, -3.42, 0.24, G)
 	elseif key == "dog" then
+		paws(C, S)
 		for _, sx in { -1, 1 } do
-			k.orb("BannerDogEar", sx * 5.95, 14.1, -3.05, 1.2, Color3.fromHex("#C96A34"))
-			k.orb("BannerDogEar", sx * 6.28, 13.15, -3.05, 1.0, Color3.fromHex("#C96A34"))
+			k.orb("BannerDogEar", sx * 1.05, 14.72, -3.05, 1.05, Color3.fromHex("#C96A34"))
+			k.orb("BannerDogEye", sx * 0.55, 14.82, -3.38, 0.26, Color3.fromHex("#1A1410"))
 			k.cyl("BannerDogTag", sx * 5.9, 7.95, -3.06, 1.0, 0.7, brassHi, Enum.Material.Metal, { axis = "Z" })
 		end
-		k.box("BannerDogBone", 0, 14.5, -3.05, 2.7, 0.58, 0.62, S)
-		for _, sx in { -1, 1 } do
-			for _, sy in { -1, 1 } do
-				k.orb("BannerDogBoneEnd", sx * 1.25, 14.5 + sy * 0.36, -3.05, 0.68, S)
-			end
-		end
+		k.cyl("BannerDogFace", 0, 14.68, -3.05, 1.95, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		k.orb("BannerDogMuzzle", 0, 14.3, -3.36, 0.85, S)
+		k.orb("BannerDogNose", 0, 14.38, -3.72, 0.36, D)
+		k.box("BannerDogTongue", 0, 13.98, -3.72, 0.32, 0.48, 0.16, theme.extra)
 	elseif key == "parrot" then
-		local cols = { theme.extra, theme.extra2, C, S, theme.extra3 }
-		for i, a in { -0.68, -0.34, 0, 0.34, 0.68 } do
-			k.box("BannerParrotFeather", math.sin(a) * 1.15, 13.85 + math.cos(a) * 1.15, -3.05, 0.62, 2.3, 0.5, cols[i], Enum.Material.SmoothPlastic, { rot = rotZ(-math.deg(a)) })
+		paws(C, theme.extra2)
+		k.orb("BannerParrotHead", 0, 14.72, -3.05, 2.0, C)
+		local cols = { theme.extra, theme.extra2, theme.extra3 }
+		for i, a in { -0.55, 0, 0.55 } do
+			k.box("BannerParrotCrest", math.sin(a) * 0.68, 15.68 + math.cos(a) * 0.32, -3.05, 0.42, 1.08, 0.42, cols[i], nil, { rot = rotZ(-math.deg(a)) })
 		end
+		k.box("BannerParrotBeak", 0, 14.45, -4.02, 0.76, 0.76, 0.62, Color3.fromHex("#FF9F1C"), nil, { rot = R45 })
 		for _, sx in { -1, 1 } do
-			k.box("BannerParrotCorner", sx * 6.35, 14.4, -3.05, 0.46, 1.65, 0.42, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 34) })
-			k.box("BannerParrotCorner", sx * 5.75, 14.4, -3.05, 0.42, 1.45, 0.4, theme.extra2, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 8) })
+			k.orb("BannerParrotEye", sx * 0.55, 14.86, -3.9, 0.32, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			k.orb("BannerParrotPupil", sx * 0.55, 14.86, -4.04, 0.16, Color3.fromHex("#1A1410"))
 		end
-		k.box("BannerParrotBeak", 0, 13.52, -3.45, 0.86, 0.86, 0.6, Color3.fromHex("#FF9F1C"), Enum.Material.SmoothPlastic, { rot = R45 })
 	elseif key == "fish" then
-		k.orb("BannerFishBody", 0, 14.9, -3.05, 1.85, C)
-		k.orb("BannerFishBody", 0.95, 14.9, -3.05, 1.35, C)
-		k.orb("BannerFishBody", -0.8, 14.9, -3.05, 1.35, C)
-		k.box("BannerFishTailU", -2.0, 15.3, -3.05, 0.95, 0.95, 0.64, S, Enum.Material.SmoothPlastic, { rot = rotZ(30) })
-		k.box("BannerFishTailD", -2.0, 14.5, -3.05, 0.95, 0.95, 0.64, S, Enum.Material.SmoothPlastic, { rot = rotZ(-30) })
-		k.box("BannerFishFin", 0, 15.95, -3.05, 0.82, 0.82, 0.64, G, Enum.Material.Neon, { rot = R45 })
-		k.orb("BannerFishEye", 1.02, 15.02, -3.78, 0.4, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
-		k.orb("BannerFishPupil", 1.08, 15.02, -3.96, 0.2, Color3.fromHex("#0A1A24"))
-		for _, b in { { 1.95, 15.65, 0.5 }, { 2.45, 16.35, 0.36 }, { -8.25, 10.3, 0.85 }, { -8.75, 11.6, 0.6 }, { 8.35, 10.95, 0.7 } } do
+		paws(C, theme.extra)
+		k.orb("BannerFishBody", 0, 14.85, -3.05, 1.8, C)
+		k.orb("BannerFishBody", 0.85, 14.85, -3.05, 1.3, C)
+		k.orb("BannerFishBody", -0.75, 14.85, -3.05, 1.25, C)
+		k.box("BannerFishTailU", -1.75, 15.22, -3.05, 0.85, 0.85, 0.6, S, nil, { rot = rotZ(30) })
+		k.box("BannerFishTailD", -1.75, 14.48, -3.05, 0.85, 0.85, 0.6, S, nil, { rot = rotZ(-30) })
+		k.box("BannerFishFin", 0.05, 15.8, -3.05, 0.76, 0.76, 0.6, G, Enum.Material.Neon, { rot = R45 })
+		for _, sx in { -1, 1 } do
+			k.orb("BannerFishEye", 0.8 + sx * 0.27, 15.12, -3.62, 0.34, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
+			k.orb("BannerFishPupil", 0.8 + sx * 0.27, 15.12, -3.8, 0.17, Color3.fromHex("#0A1A24"))
+		end
+		k.box("BannerFishMouth", 0.95, 14.62, -3.67, 0.3, 0.14, 0.14, Color3.fromHex("#0A1A24"))
+		for _, b in { { 1.95, 15.65, 0.5 }, { 2.45, 16.35, 0.36 } } do
 			k.orb("BannerFishBubble", b[1], b[2], -3.05, b[3], theme.extra, Enum.Material.Glass, { transparency = 0.15 })
 		end
 	elseif key == "panda" then
+		paws(S, S)
 		for _, sx in { -1, 1 } do
-			k.orb("BannerPandaEar", sx * 5.65, 14.35, -3.05, 1.55, S)
-			k.orb("BannerPandaEarIn", sx * 5.65, 14.35, -3.05, 0.72, C)
 			k.cyl("BannerPandaBamboo", sx * 8.15, 11.0, -3.05, 0.42, 5.2, theme.extra)
 			k.box("BannerPandaLeaf", sx * 8.45, 13.55, -3.05, 0.42, 1.2, 0.34, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 40) })
 		end
-		k.cyl("BannerPandaFace", 0, 14.5, -3.05, 1.75, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		k.cyl("BannerPandaFace", 0, 14.72, -3.05, 1.95, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.orb("BannerPandaCrestEar", sx * 0.62, 15.28, -3.05, 0.62, S)
-			k.box("BannerPandaPatch", sx * 0.38, 14.55, -3.40, 0.34, 0.5, 0.18, S, Enum.Material.SmoothPlastic, { rot = rotZ(-sx * 18) })
+			k.orb("BannerPandaEar", sx * 0.72, 15.34, -3.05, 0.72, S)
+			k.box("BannerPandaPatch", sx * 0.42, 14.7, -3.4, 0.38, 0.52, 0.2, S, nil, { rot = rotZ(-sx * 18) })
+			k.orb("BannerPandaEye", sx * 0.42, 14.72, -3.56, 0.18, C, Enum.Material.Neon)
 		end
-		k.orb("BannerPandaNose", 0, 14.24, -3.42, 0.22, S)
+		k.orb("BannerPandaNose", 0, 14.36, -3.45, 0.24, S)
 	elseif key == "fox" then
-		for _, sx in { -1, 1 } do
-			k.box("BannerFoxEar", sx * 5.25, 14.65, -3.05, 1.5, 1.5, 0.72, C, Enum.Material.SmoothPlastic, { rot = R45 })
-			k.box("BannerFoxEarIn", sx * 5.25, 14.65, -3.05, 0.78, 0.78, 0.8, S, Enum.Material.SmoothPlastic, { rot = R45 })
-		end
+		paws(C, S)
 		for _, t in { { 7.55, 9.15, 1.3, C }, { 8.25, 10.1, 1.55, C }, { 8.65, 11.25, 1.5, C }, { 8.6, 12.4, 1.25, C }, { 8.3, 13.4, 0.95, S } } do
 			k.orb("BannerFoxTail", t[1], t[2], -3.05, t[3], t[4])
 		end
-		k.box("BannerFoxCrest", 0, 14.52, -3.05, 1.0, 1.0, 0.66, C, Enum.Material.SmoothPlastic, { rot = R45 })
-		k.box("BannerFoxLeaf", 0.55, 15.15, -3.05, 0.62, 1.3, 0.5, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(-38) })
-	elseif key == "rabbit" then
+		k.cyl("BannerFoxFace", 0, 14.7, -3.05, 1.95, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.box("BannerRabbitEar", sx * 2.7, 15.3, -3.05, 1.05, 3.4, 0.62, C, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 6) })
-			k.box("BannerRabbitEarIn", sx * 2.7, 15.3, -3.05, 0.55, 2.4, 0.68, S, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 6) })
-			k.box("BannerRabbitCarrot", sx * 6.0, 7.6, -3.05, 0.95, 0.95, 0.56, theme.extra, Enum.Material.SmoothPlastic, { rot = R45 })
+			k.box("BannerFoxEar", sx * 0.74, 15.38, -3.05, 1.2, 1.2, 0.72, C, nil, { rot = R45 })
+			k.box("BannerFoxEarIn", sx * 0.74, 15.38, -3.05, 0.62, 0.62, 0.78, S, nil, { rot = R45 })
+			k.orb("BannerFoxCheek", sx * 0.52, 14.26, -3.34, 0.72, S)
+			k.orb("BannerFoxEye", sx * 0.52, 14.8, -3.36, 0.26, Color3.fromHex("#1A0F09"))
+		end
+		k.orb("BannerFoxNose", 0, 14.3, -3.6, 0.32, Color3.fromHex("#2B1710"))
+	elseif key == "rabbit" then
+		paws(C, S)
+		for _, t in { { 7.85, 9.35, 1.15, S }, { 8.4, 10.2, 0.95, S }, { 7.72, 10.85, 0.8, S } } do
+			k.orb("BannerRabbitTail", t[1], t[2], -3.05, t[3], t[4])
+		end
+		for _, sx in { -1, 1 } do
+			k.box("BannerRabbitCarrot", sx * 6.0, 7.6, -3.05, 0.95, 0.95, 0.56, theme.extra, nil, { rot = R45 })
 			k.orb("BannerRabbitCarrotTop", sx * 6.0, 8.42, -3.3, 0.55, theme.extra2)
 		end
-		k.orb("BannerRabbitTail", 7.85, 9.35, -3.05, 1.15, S)
-		k.orb("BannerRabbitTail", 8.4, 10.2, -3.05, 0.95, S)
-		k.orb("BannerRabbitTail", 7.72, 10.85, -3.05, 0.8, S)
-	elseif key == "frog" then
+		k.cyl("BannerRabbitFace", 0, 14.85, -3.05, 1.95, 0.66, Color3.fromHex("#FFF4FA"), Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.orb("BannerFrogDome", sx * 5.6, 14.42, -3.05, 1.55, C)
-			k.orb("BannerFrogEye", sx * 5.6, 14.48, -3.2, 1.05, S)
-			k.orb("BannerFrogPupil", sx * 5.6, 14.52, -3.58, 0.5, Color3.fromHex("#102016"))
+			k.box("BannerRabbitEar", sx * 0.58, 16.25, -3.05, 0.72, 1.7, 0.52, C, nil, { rot = rotZ(sx * 6) })
+			k.box("BannerRabbitEarIn", sx * 0.58, 16.25, -3.05, 0.38, 1.2, 0.58, S, nil, { rot = rotZ(sx * 6) })
+			k.orb("BannerRabbitEye", sx * 0.56, 14.96, -3.36, 0.26, Color3.fromHex("#3A1E2E"))
+			k.orb("BannerRabbitCheek", sx * 0.86, 14.64, -3.34, 0.36, Color3.fromHex("#FF9AC2"))
+		end
+		k.orb("BannerRabbitNose", 0, 14.68, -3.42, 0.3, Color3.fromHex("#FF7DAE"))
+	elseif key == "frog" then
+		paws(C, S)
+		for _, sx in { -1, 1 } do
 			k.cyl("BannerFrogPad", sx * 5.9, 7.85, -3.3, 2.0, 0.2, S, Enum.Material.SmoothPlastic, { axis = "Z" })
 			k.orb("BannerFrogLotus", sx * 5.9, 8.05, -3.5, 0.55, theme.extra2)
 		end
-		k.beam("BannerFrogSmile", -1.0, 14.25, -3.05, 0, 13.9, -3.05, 0.22, 0.22, D)
-		k.beam("BannerFrogSmile", 0, 13.9, -3.05, 1.0, 14.25, -3.05, 0.22, 0.22, D)
-		k.orb("BannerFrogNostril", -0.25, 14.06, -3.35, 0.18, D)
-		k.orb("BannerFrogNostril", 0.25, 14.06, -3.35, 0.18, D)
+		k.cyl("BannerFrogFace", 0, 14.6, -3.05, 1.95, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.orb("BannerFrogDome", sx * 0.6, 15.25, -3.05, 0.95, C)
+			k.orb("BannerFrogEye", sx * 0.6, 15.3, -3.3, 0.66, S)
+			k.orb("BannerFrogPupil", sx * 0.6, 15.32, -3.56, 0.32, Color3.fromHex("#102016"))
+		end
+		k.beam("BannerFrogSmile", -0.65, 14.35, -3.36, 0, 14.2, -3.4, 0.16, 0.16, D)
+		k.beam("BannerFrogSmile", 0, 14.2, -3.4, 0.65, 14.35, -3.36, 0.16, 0.16, D)
+		k.orb("BannerFrogNostril", -0.18, 14.62, -3.4, 0.14, D)
+		k.orb("BannerFrogNostril", 0.18, 14.62, -3.4, 0.14, D)
 	end
 end
 
--- Тематические ворота, столбы, фризы и навершия забора (локальные оси участка).
+-- Тематические ворота и забор: животное-покровитель — НА баннере ворот
+-- (слева от текста), рама баннера, тематические фризы, столбы и навершия.
 local function buildGateTheme(theme, frame, model, accent)
 	local k = themeKit(frame, model)
 	local key = theme.key
 	local C, S, G, D = theme.primary, theme.secondary, theme.glow, theme.dark
 	local gateZ = -63.5
 	local R45 = CFrame.Angles(0, 0, math.rad(45))
+	-- Рама баннера ворот (сквозная, видна с обеих сторон).
+	local railC = theme.frame
+	k.box("GateBannerRailTop", 0, 12.68, -63.65, 20.5, 0.34, 0.84, railC, Enum.Material.Metal)
+	k.box("GateBannerRailBottom", 0, 8.52, -63.65, 20.5, 0.34, 0.84, railC, Enum.Material.Metal)
+	for _, sx in { -1, 1 } do
+		k.box("GateBannerRailSide", sx * 10.08, 10.6, -63.65, 0.34, 3.82, 0.84, railC, Enum.Material.Metal)
+	end
+	-- Животное на баннере: локальный набор в его зоне слева (физический +X).
+	local ak = themeKit(frame * CFrame.new(7.75, 10.6, -63.98), model)
 	local function cornerBall(color)
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
@@ -4199,11 +4266,11 @@ local function buildGateTheme(theme, frame, model, accent)
 		end
 	end
 	if key == "cat" then
-		k.cyl("GateCatHead", 0, 13.0, -63.55, 2.9, 0.9, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerCatHead", 0, 0, 0, 2.5, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.box("GateCatEar", sx * 1.0, 14.1, -63.55, 1.15, 1.15, 0.86, C, nil, { rot = R45 })
-			k.box("GateCatEarIn", sx * 1.0, 14.1, -63.55, 0.58, 0.58, 0.92, G, Enum.Material.Neon, { rot = R45 })
-			k.orb("GateCatEye", sx * 0.68, 13.15, -64.06, 0.42, Color3.fromHex("#F4FFFB"), Enum.Material.Neon)
+			ak.box("GateBannerCatEar", sx * 0.82, 0.95, 0, 0.98, 0.98, 0.84, C, nil, { rot = R45 })
+			ak.box("GateBannerCatEarIn", sx * 0.82, 0.95, 0, 0.5, 0.5, 0.9, G, Enum.Material.Neon, { rot = R45 })
+			ak.orb("GateBannerCatEye", sx * 0.55, 0.06, -0.38, 0.38, Color3.fromHex("#F4FFFB"), Enum.Material.Neon)
 			k.box("GateCatPostEar", sx * 11.33, 9.45, gateZ, 1.2, 1.2, 0.8, C, nil, { rot = R45 })
 			local px = sx * 30.5
 			k.box("GatePawPad", px, 2.62, -64.93, 1.15, 0.9, 0.14, C)
@@ -4211,13 +4278,14 @@ local function buildGateTheme(theme, frame, model, accent)
 			k.box("GatePawToe", px, 3.44, -64.93, 0.48, 0.44, 0.14, C)
 			k.box("GatePawToe", px + 0.58, 3.22, -64.93, 0.46, 0.42, 0.14, C)
 		end
-		k.orb("GateCatNose", 0, 12.72, -64.1, 0.34, G)
+		ak.orb("GateBannerCatNose", 0, -0.28, -0.42, 0.3, G)
 		cornerBall(C)
 	elseif key == "dog" then
-		k.cyl("GateDogHead", 0, 13.0, -63.55, 2.8, 0.9, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerDogHead", 0, 0, 0, 2.5, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.orb("GateDogEar", sx * 1.55, 13.35, -63.55, 1.05, Color3.fromHex("#B86A38"))
-			k.orb("GateDogEar", sx * 1.9, 12.55, -63.55, 0.88, Color3.fromHex("#B86A38"))
+			ak.orb("GateBannerDogEar", sx * 1.22, 0.18, 0.02, 0.95, Color3.fromHex("#B86A38"))
+			ak.orb("GateBannerDogEar", sx * 1.48, -0.5, 0.02, 0.8, Color3.fromHex("#B86A38"))
+			ak.orb("GateBannerDogEye", sx * 0.6, 0.22, -0.4, 0.3, Color3.fromHex("#1A1410"))
 			k.orb("GateDogPostOrb", sx * 11.33, 9.3, gateZ, 0.95, S)
 			local px = sx * 30.5
 			k.box("GateDogBone", px, 2.85, -64.93, 1.55, 0.34, 0.14, S)
@@ -4227,21 +4295,20 @@ local function buildGateTheme(theme, frame, model, accent)
 				end
 			end
 		end
-		k.orb("GateDogMuzzle", 0, 12.55, -63.92, 1.15, S)
-		k.orb("GateDogNose", 0, 12.66, -64.4, 0.44, D)
-		k.box("GateDogTongue", 0, 12.05, -64.05, 0.38, 0.7, 0.2, theme.extra)
-		for _, sx in { -1, 1 } do
-			k.orb("GateDogEye", sx * 0.72, 13.25, -64.08, 0.34, Color3.fromHex("#1A1410"))
-		end
+		ak.orb("GateBannerDogMuzzle", 0, -0.35, -0.32, 1.0, S)
+		ak.orb("GateBannerDogNose", 0, -0.28, -0.74, 0.4, D)
+		ak.box("GateBannerDogTongue", 0, -0.95, -0.46, 0.34, 0.56, 0.18, theme.extra)
 		cornerBall(S)
 	elseif key == "parrot" then
-		local cols = { theme.extra, C, S, theme.extra2, theme.extra3 }
-		for i, a in { -0.62, -0.31, 0, 0.31, 0.62 } do
-			k.box("GateParrotFeather", math.sin(a) * 1.2, 13.75 + math.cos(a) * 1.2, -63.55, 0.62, 2.4, 0.5, cols[i], nil, { rot = rotZ(-math.deg(a)) })
+		ak.orb("GateBannerParrotHead", 0, 0, 0, 2.2, C)
+		local cols = { theme.extra, theme.extra2, S }
+		for i, a in { -0.5, 0, 0.5 } do
+			ak.box("GateBannerParrotCrest", math.sin(a) * 0.7, 1.12 + math.cos(a) * 0.38, 0, 0.42, 1.05, 0.42, cols[i], nil, { rot = rotZ(-math.deg(a)) })
 		end
-		k.box("GateParrotBeak", 0, 12.45, -63.8, 0.9, 0.9, 0.75, Color3.fromHex("#FF9F1C"), nil, { rot = R45 })
+		ak.box("GateBannerParrotBeak", 0.1, -0.25, -0.62, 0.78, 0.78, 0.66, Color3.fromHex("#FF9F1C"), nil, { rot = R45 })
 		for _, sx in { -1, 1 } do
-			k.orb("GateParrotEye", sx * 0.72, 12.95, -64.0, 0.32, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			ak.orb("GateBannerParrotEye", sx * 0.55, 0.25, -0.86, 0.32, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			ak.orb("GateBannerParrotPupil", sx * 0.55, 0.25, -1.02, 0.16, Color3.fromHex("#1A1410"))
 			k.box("GateParrotPostFeather", sx * 11.33, 9.7, gateZ, 0.5, 1.7, 0.45, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 18) })
 			k.box("GateParrotPostFeather2", sx * 11.95, 9.4, gateZ, 0.42, 1.35, 0.42, S, nil, { rot = rotZ(sx * 42) })
 			local px = sx * 30.5
@@ -4250,15 +4317,15 @@ local function buildGateTheme(theme, frame, model, accent)
 		end
 		cornerBall(C)
 	elseif key == "fish" then
-		k.orb("GateFishBody", 0, 13.0, -63.55, 1.9, C)
-		k.orb("GateFishBody", 0.95, 13.0, -63.55, 1.35, C)
-		k.orb("GateFishBody", -0.8, 13.0, -63.55, 1.35, C)
-		k.box("GateFishTailU", -2.0, 13.45, -63.55, 1.0, 1.0, 0.66, S, nil, { rot = R45 })
-		k.box("GateFishTailD", -2.0, 12.62, -63.55, 1.0, 1.0, 0.66, S, nil, { rot = R45 })
-		k.box("GateFishFin", 0, 14.25, -63.55, 0.85, 0.85, 0.66, G, Enum.Material.Neon, { rot = R45 })
-		k.orb("GateFishEye", 1.05, 13.3, -64.2, 0.42, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
-		k.orb("GateFishPupil", 1.1, 13.3, -64.45, 0.22, Color3.fromHex("#0A1A24"))
+		ak.orb("GateBannerFishBody", 0, 0, 0, 1.85, C)
+		ak.orb("GateBannerFishBody", 0.72, 0, 0, 1.3, C)
+		ak.orb("GateBannerFishBody", -0.6, 0, 0, 1.2, C)
+		ak.box("GateBannerFishTailU", -1.32, 0.42, 0, 0.8, 0.8, 0.6, S, nil, { rot = rotZ(30) })
+		ak.box("GateBannerFishTailD", -1.32, -0.42, 0, 0.8, 0.8, 0.6, S, nil, { rot = rotZ(-30) })
+		ak.box("GateBannerFishFin", 0.05, 0.98, 0, 0.7, 0.7, 0.6, G, Enum.Material.Neon, { rot = R45 })
 		for _, sx in { -1, 1 } do
+			ak.orb("GateBannerFishEye", 0.72 + sx * 0.26, 0.26, -0.62, 0.34, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
+			ak.orb("GateBannerFishPupil", 0.72 + sx * 0.26, 0.26, -0.8, 0.17, Color3.fromHex("#0A1A24"))
 			k.box("GateFishPostFin", sx * 11.33, 9.3, gateZ, 0.95, 1.2, 0.62, G, Enum.Material.Neon, { rot = rotZ(sx * 22) })
 			local px = sx * 30.5
 			for _, b in { { -0.2, 2.5, 0.95 }, { 0.55, 3.15, 0.62 }, { -0.1, 3.7, 0.42 } } do
@@ -4267,59 +4334,59 @@ local function buildGateTheme(theme, frame, model, accent)
 		end
 		cornerBall(G)
 	elseif key == "panda" then
-		k.cyl("GatePandaHead", 0, 13.0, -63.55, 2.85, 0.9, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerPandaHead", 0, 0, 0, 2.5, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.orb("GatePandaEar", sx * 1.15, 14.05, -63.55, 0.98, S)
-			k.box("GatePandaPatch", sx * 0.72, 13.18, -63.96, 0.5, 0.72, 0.3, S, nil, { rot = rotZ(sx * 20) })
-			k.orb("GatePandaEye", sx * 0.72, 13.24, -64.16, 0.22, C, Enum.Material.Neon)
+			ak.orb("GateBannerPandaEar", sx * 0.86, 0.95, 0, 0.85, S)
+			ak.box("GateBannerPandaPatch", sx * 0.55, 0.06, -0.4, 0.44, 0.62, 0.26, S, nil, { rot = rotZ(sx * 18) })
+			ak.orb("GateBannerPandaEye", sx * 0.55, 0.08, -0.58, 0.18, C, Enum.Material.Neon)
 			k.cyl("GatePandaBamboo", sx * 11.9, 10.9, -64.2, 0.42, 5.9, theme.extra)
 			k.box("GatePandaLeaf", sx * 12.35, 13.6, -64.2, 0.42, 1.25, 0.32, theme.extra, nil, { rot = rotZ(-sx * 38) })
 			k.box("GatePandaLeaf", sx * 12.15, 12.8, -64.2, 0.38, 1.05, 0.3, theme.extra, nil, { rot = rotZ(sx * 42) })
 			local px = sx * 30.5
 			k.box("GatePandaPlaque", px, 2.9, -64.93, 1.75, 0.6, 0.14, theme.extra, nil, { rot = rotZ(sx * 28) })
 		end
-		k.orb("GatePandaNose", 0, 12.62, -64.08, 0.36, S)
+		ak.orb("GateBannerPandaNose", 0, -0.45, -0.42, 0.32, S)
 		cornerBall(theme.extra)
 	elseif key == "fox" then
-		k.cyl("GateFoxHead", 0, 12.95, -63.55, 2.8, 0.92, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerFoxHead", 0, 0, 0, 2.4, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.box("GateFoxEar", sx * 1.22, 14.18, -63.55, 1.3, 1.3, 0.82, C, nil, { rot = R45 })
-			k.box("GateFoxEarIn", sx * 1.22, 14.18, -63.55, 0.68, 0.68, 0.88, S, nil, { rot = R45 })
-			k.orb("GateFoxCheek", sx * 0.8, 12.42, -64.05, 0.98, S)
-			k.orb("GateFoxEye", sx * 0.75, 13.15, -64.18, 0.32, Color3.fromHex("#1A0F09"))
+			ak.box("GateBannerFoxEar", sx * 0.74, 0.95, 0, 1.12, 1.12, 0.82, C, nil, { rot = R45 })
+			ak.box("GateBannerFoxEarIn", sx * 0.74, 0.95, 0, 0.58, 0.58, 0.88, S, nil, { rot = R45 })
+			ak.orb("GateBannerFoxCheek", sx * 0.52, -0.4, -0.3, 0.78, S)
+			ak.orb("GateBannerFoxEye", sx * 0.52, 0.16, -0.38, 0.28, Color3.fromHex("#1A0F09"))
 			k.orb("GateFoxPostOrb", sx * 11.33, 9.3, gateZ, 0.9, S)
 			local px = sx * 30.5
 			k.box("GateFoxLeaf", px, 2.9, -64.93, 1.05, 1.75, 0.14, if sx < 0 then theme.extra else C, nil, { rot = rotZ(sx * 34) })
 			k.box("GateFoxLeafRib", px, 2.9, -64.99, 0.18, 1.6, 0.12, S, nil, { rot = rotZ(sx * 34) })
 		end
-		k.orb("GateFoxNose", 0, 12.68, -64.35, 0.42, Color3.fromHex("#2B1710"))
+		ak.orb("GateBannerFoxNose", 0, -0.3, -0.62, 0.36, Color3.fromHex("#2B1710"))
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
 				k.box("FenceFinial", sx * 64.2, 5.9, sz * 64.2, 0.95, 0.95, 0.8, C, nil, { rot = R45 })
 			end
 		end
 	elseif key == "rabbit" then
-		k.cyl("GateRabbitHead", 0, 12.7, -63.55, 2.6, 0.88, Color3.fromHex("#FFF4FA"), Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerRabbitHead", 0, 0, 0, 2.4, 0.8, Color3.fromHex("#FFF4FA"), Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			k.box("GateRabbitEar", sx * 0.92, 14.85, -63.55, 0.85, 3.05, 0.56, C, nil, { rot = rotZ(-sx * 8) })
-			k.box("GateRabbitEarIn", sx * 0.92, 14.85, -63.55, 0.45, 2.15, 0.62, G, nil, { rot = rotZ(-sx * 8) })
-			k.orb("GateRabbitEye", sx * 0.72, 12.98, -64.02, 0.3, Color3.fromHex("#3A1E2E"))
-			k.orb("GateRabbitCheek", sx * 1.02, 12.58, -64.0, 0.42, Color3.fromHex("#FF9AC2"))
+			ak.box("GateBannerRabbitEar", sx * 0.55, 1.12, 0, 0.72, 1.65, 0.54, C, nil, { rot = rotZ(-sx * 8) })
+			ak.box("GateBannerRabbitEarIn", sx * 0.55, 1.12, 0, 0.38, 1.15, 0.6, G, nil, { rot = rotZ(-sx * 8) })
+			ak.orb("GateBannerRabbitEye", sx * 0.55, 0.14, -0.38, 0.28, Color3.fromHex("#3A1E2E"))
+			ak.orb("GateBannerRabbitCheek", sx * 0.8, -0.32, -0.36, 0.36, Color3.fromHex("#FF9AC2"))
 			k.box("GateRabbitCarrot", sx * 11.33, 9.2, gateZ, 1.05, 1.05, 0.6, theme.extra, nil, { rot = rotZ(sx * 14) })
 			k.orb("GateRabbitCarrotTop", sx * 11.33, 10.12, gateZ, 0.58, theme.extra2)
 			local px = sx * 30.5
 			k.box("GateRabbitMiniCarrot", px, 2.7, -64.93, 0.9, 0.9, 0.14, theme.extra, nil, { rot = rotZ(sx * 24 + 45) })
 			k.box("GateRabbitMiniTop", px + sx * 0.28, 3.42, -64.93, 0.5, 0.38, 0.14, theme.extra2, nil, { rot = rotZ(sx * 24) })
 		end
-		k.orb("GateRabbitNose", 0, 12.68, -64.1, 0.34, Color3.fromHex("#FF7DAE"))
+		ak.orb("GateBannerRabbitNose", 0, -0.28, -0.42, 0.3, Color3.fromHex("#FF7DAE"))
 		cornerBall(C)
 	elseif key == "frog" then
-		k.cyl("GateFrogHead", 0, 12.75, -63.55, 3.0, 0.92, C, Enum.Material.SmoothPlastic, { axis = "Z" })
-		k.box("GateFrogMouth", 0, 12.28, -64.04, 1.7, 0.2, 0.18, D)
+		ak.cyl("GateBannerFrogHead", 0, 0, 0, 2.4, 0.85, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.box("GateBannerFrogMouth", 0, -0.5, -0.42, 1.35, 0.16, 0.16, D)
 		for _, sx in { -1, 1 } do
-			k.orb("GateFrogLid", sx * 1.05, 13.95, -63.55, 1.0, C)
-			k.orb("GateFrogEye", sx * 1.05, 14.0, -63.82, 0.72, S)
-			k.orb("GateFrogPupil", sx * 1.05, 14.0, -64.14, 0.36, Color3.fromHex("#102016"))
+			ak.orb("GateBannerFrogLid", sx * 0.72, 0.92, 0, 0.8, C)
+			ak.orb("GateBannerFrogEye", sx * 0.72, 0.95, -0.32, 0.58, S)
+			ak.orb("GateBannerFrogPupil", sx * 0.72, 0.95, -0.56, 0.3, Color3.fromHex("#102016"))
 			k.cyl("GateFrogLily", sx * 11.33, 8.72, gateZ, 1.9, 0.24, S)
 			k.orb("GateFrogLotus", sx * 11.33, 9.02, gateZ, 0.6, theme.extra2)
 			local px = sx * 30.5
@@ -4939,12 +5006,12 @@ function PlotBuilder.build(index: number, config): Model
 		name = "GateArch", shadow = true, parent = model,
 	})
 	local emblem = part({
-		pos = frame * CFrame.new(0, 10.15, gateZ - 0.15), size = Vector3.new(18.0, 3.0, 0.62),
+		pos = frame * CFrame.new(0, 10.6, gateZ - 0.15), size = Vector3.new(19.8, 3.9, 0.5),
 		color = theme.emblem, material = Enum.Material.SmoothPlastic,
 		name = "GateEmblem", shadow = true, parent = model,
 	})
 	local signText = string.format("УЧАСТОК №%02d · %s", index, accent.name:upper())
-	doubleSidedText(emblem, signText, accent.color, "EmblemText")
+	gateBannerText(emblem, signText, accent.color)
 	-- v8.8: ворота и забор в стиле питомца-покровителя участка.
 	buildGateTheme(theme, frame, model, accent)
 

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.8-themed-bases"
+MapConfig.Version = "8.9.1-tent-junction"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -104,12 +104,16 @@ MapConfig.Palette = {
 }
 
 -- ═══════════════════════════════════════════════════════════════
---  ХАБ v7.3 «ДВЕ ПАЛАТКИ»  (r = 96)
+--  ХАБ «ДВЕ ПАЛАТКИ»  (r = 96)
 --  Центральная зона по концепции: покупка яиц и продажа питомцев.
 --  Площадь — вложенные круги: брусчатка 90–96 · крем 70–90 ·
 --  бирюзовое кольцо 63–70 · крем 46–63 · песок 0–46 (медальон и палатки).
---  Две палатки на диагоналях (225° — «ПОКУПКА ЯИЦ», 45° — «ПРОДАЖА
---  ПИТОМЦЕВ»), лицом к медальону; оси авеню свободны.
+--  v8.9.1: палатки стоят на диаметре круга r = 29, коллинеарном прямой
+--  стыка заборов «Кролика» (уч. 7, розовый) и «Лягушки» (уч. 8, зелёный):
+--  их общая граница — прямая z = 0 (западная сторона двора), проходящая
+--  через центр; диаметр 180° ↔ 0°: запад — «ПОКУПКА ЯИЦ», восток —
+--  «ПРОДАЖА ПИТОМЦЕВ», лицом к медальону. Ось север–юг (90°/270°, арка
+--  и проход к центру) свободна.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Hub = {
 	Radius              = 96,
@@ -128,10 +132,16 @@ MapConfig.Hub = {
 	LampStartAngle      = 45,     -- 45°, 135°, 225°, 315°
 	LampFootprintRadius = 1.3,    -- круг для SAT-проверки фонаря
 
-	-- Две центральные палатки (порядок = порядок сборки)
+	-- v8.9.1: диаметр палаток задан стыком заборов двух смежных участков —
+	-- 7 «Кролик» (розовый забор #FFB3D9) и 8 «Лягушка» (зелёный забор #6BD968):
+	-- их общая граница — прямая z = 0, проходящая через центр хаба.
+	TentJunctionPlots = { 7, 8 },
+
+	-- Две центральные палатки (порядок = порядок сборки): напротив друг друга
+	-- на диаметре 180° ↔ 0° (запад ↔ восток), центры — на прямой стыка заборов
 	Tents = {
-		{ key = "Eggs", title = "ПОКУПКА ЯИЦ",      tagline = "ОБЫЧНОЕ · РЕДКОЕ · ПРЕМИУМ · VIP", angle = 225, radius = 29, color = "#F2B436", accent = "#FFE9A8" },
-		{ key = "Pets", title = "ПРОДАЖА ПИТОМЦЕВ", tagline = "ПРОДАЙ ПИТОМЦА · ПОЛУЧИ МОНЕТЫ",  angle = 45,  radius = 29, color = "#FF6FA5", accent = "#FFD9E8" },
+		{ key = "Eggs", title = "ПОКУПКА ЯИЦ",      tagline = "ОБЫЧНОЕ · РЕДКОЕ · ПРЕМИУМ · VIP", angle = 180, radius = 29, color = "#F2B436", accent = "#FFE9A8" },
+		{ key = "Pets", title = "ПРОДАЖА ПИТОМЦЕВ", tagline = "ПРОДАЙ ПИТОМЦА · ПОЛУЧИ МОНЕТЫ",  angle = 0,   radius = 29, color = "#FF6FA5", accent = "#FFD9E8" },
 	},
 	TentWidth           = 24,     -- ширина палатки (X)
 	TentDepth           = 14,     -- глубина палатки (Z)
@@ -1667,30 +1677,83 @@ function MapConfig.validate(): boolean
 			table.insert(problems, string.format("телепорт %d: пад не помещается перед воротами участка", i))
 		end
 	end
-	-- две центральные палатки (225° — покупка яиц, 45° — продажа питомцев):
-	-- OBB палатки против кругов хаба, края песочной площади и осей авеню
+	-- v8.9.1: две центральные палатки стоят напротив друг друга на диаметре круга r,
+	-- коллинеарном прямой стыка заборов участков «Кролик» (7) и «Лягушка» (8)
+	-- (Hub.TentJunctionPlots): общая граница их заборов проходит через центр хаба.
 	if #H.Tents ~= 2 then
 		table.insert(problems, string.format("хаб: палаток в конфиге %d, нужно ровно 2 (покупка яиц и продажа питомцев)", #H.Tents))
 	end
+	local JP = H.TentJunctionPlots
+	local junctionDirX, junctionDirZ = nil, nil
+	pairs += 1
+	if type(JP) ~= "table" or #JP ~= 2 then
+		table.insert(problems, "палатки: Hub.TentJunctionPlots должен содержать 2 номера участков («Кролик» и «Лягушка»)")
+	else
+		local j1 = P.Layout[(JP[1] - 1) % P.Count + 1]
+		local j2 = P.Layout[(JP[2] - 1) % P.Count + 1]
+		local jdx, jdz = j2.x - j1.x, j2.z - j1.z
+		local side = P.Size.X + P.Gap
+		local adjacent = (math.abs(jdx) < EPS and math.abs(math.abs(jdz) - side) < EPS)
+			or (math.abs(jdz) < EPS and math.abs(math.abs(jdx) - side) < EPS)
+		pairs += 1
+		if not adjacent then
+			table.insert(problems, string.format("палатки: участки %d и %d не соседи по стороне квадрата — у их заборов нет общей прямой", JP[1], JP[2]))
+		else
+			-- направление общей границы (стыка заборов) — перпендикуляр к отрезку между центрами
+			local jlen = math.sqrt(jdx * jdx + jdz * jdz)
+			junctionDirX, junctionDirZ = jdz / jlen, -jdx / jlen
+			local mx, mz = (j1.x + j2.x) / 2, (j1.z + j2.z) / 2
+			-- прямая стыка должна проходить через центр хаба (0, 0)
+			pairs += 1
+			if math.abs(mx * junctionDirZ - mz * junctionDirX) > EPS then
+				table.insert(problems, string.format("палатки: прямая стыка заборов участков %d и %d не проходит через центр хаба", JP[1], JP[2]))
+			end
+			-- образы участков: «Кролик» (розовый забор) и «Лягушка» (зелёный забор)
+			local accA = P.Accents[(JP[1] - 1) % #P.Accents + 1]
+			local accB = P.Accents[(JP[2] - 1) % #P.Accents + 1]
+			pairs += 1
+			if not ((accA.name == "Кролик" and accB.name == "Лягушка") or (accA.name == "Лягушка" and accB.name == "Кролик")) then
+				table.insert(problems, string.format("палатки: стык участков %d и %d — это «%s» и «%s», а не «Кролик» и «Лягушка»", JP[1], JP[2], accA.name, accB.name))
+			end
+		end
+	end
 	local tentOBBs = {}
+	local tentCenters = {}
 	for i, t in H.Tents do
 		local a = math.rad(t.angle)
 		local cx, cz = math.cos(a) * t.radius, math.sin(a) * t.radius
 		-- локальный X палатки — касательная (sin a, −cos a), локальный Z — радиус наружу (cos a, sin a)
 		local ob = makeOBB(cx, cz, H.TentHalfX, H.TentHalfZ, math.sin(a), -math.cos(a))
 		tentOBBs[i] = ob
+		tentCenters[i] = { x = cx, z = cz }
+		pairs += 1
+		if junctionDirX and math.abs(cx * junctionDirZ - cz * junctionDirX) > EPS then
+			table.insert(problems, string.format("хаб: центр палатки %d не лежит на прямой стыка заборов «Кролика» и «Лягушки»", i))
+		end
 		local maxR = math.sqrt((t.radius + H.TentHalfZ) ^ 2 + H.TentHalfX ^ 2)
 		chk(string.format("хаб: палатка %d × песочная площадь", i), maxR - H.PlazaRadius)
 		for _, other in hubItems do
 			chk(string.format("хаб: палатка %d × %s", i, other[1]), penCircleOBB(other[2], other[3], other[4], ob))
 		end
-		-- оси авеню (0°/90°/180°/270°) свободны: проекция OBB на нормаль к оси меньше расстояния до оси
+		-- оси двора, НЕ совпадающие с диаметром палаток, свободны: проекция OBB на нормаль
+		-- к оси меньше расстояния до оси (ось вдоль диаметра палаток занята самими палатками)
 		for _, axis in MapConfig.Avenues.angles do
 			local aa = math.rad(axis)
-			local nx, nz = -math.sin(aa), math.cos(aa) -- нормаль к оси авеню
-			local reach = ob.hx * math.abs(ob.ux * nx + ob.uz * nz) + ob.hz * math.abs(ob.vx * nx + ob.vz * nz)
-			local centerDist = math.abs(ob.cx * nx + ob.cz * nz)
-			chk(string.format("хаб: палатка %d × ось авеню %d°", i, axis), reach - centerDist)
+			local ax, az = math.cos(aa), math.sin(aa)
+			local collinear = junctionDirX ~= nil and math.abs(ax * junctionDirZ - az * junctionDirX) < EPS
+			if not collinear then
+				local nx, nz = -az, ax -- нормаль к оси двора
+				local reach = ob.hx * math.abs(ob.ux * nx + ob.uz * nz) + ob.hz * math.abs(ob.vx * nx + ob.vz * nz)
+				local centerDist = math.abs(ob.cx * nx + ob.cz * nz)
+				chk(string.format("хаб: палатка %d × ось двора %d°", i, axis), reach - centerDist)
+			end
+		end
+	end
+	if #tentCenters == 2 then
+		pairs += 1
+		if math.abs(tentCenters[1].x + tentCenters[2].x) > EPS or math.abs(tentCenters[1].z + tentCenters[2].z) > EPS
+			or math.abs(H.Tents[1].radius - H.Tents[2].radius) > EPS then
+			table.insert(problems, "хаб: палатки не напротив друг друга — их центры не образуют диаметр одного круга")
 		end
 	end
 	for i = 1, #tentOBBs do
