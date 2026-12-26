@@ -1233,6 +1233,9 @@ local function buildDeco(m: Model, cf: CFrame, L, config)
 	local Dk = MapConfig.InteriorStyle and MapConfig.InteriorStyle.DecoKit
 	local style = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
 	if not Dk or not Dk.Enabled or not style then return end
+	-- v7.0: в синем и фиолетовом цехах старый декор-набор убран целиком —
+	-- их интерьеры строятся заново в buildMakeover (новые концепции).
+	if L.key ~= "Money" then return end
 
 	-- бюджет: уже собранного декора на цех достаточно — пропускаем.
 	local built = 0
@@ -1871,282 +1874,6 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			commit(plan)
 		end
 
-	-- ═══════════════════════════════════════════════════════════════
-	--  ЛАБОРАТОРИЯ (Research): атом-голограммы и оранжерея
-	-- ═══════════════════════════════════════════════════════════════
-	elseif L.key == "Research" then
-		local cyan = accent
-		local ice = Color3.fromHex("#7DE8FF")
-		local white = Color3.fromHex("#E8F4FB")
-		local teal = Color3.fromHex("#4FD1A5")
-		local violet = Color3.fromHex("#A97DF0")
-		local deep = Color3.fromHex("#0C1826")
-		local steel = Color3.fromHex("#8E99A8")
-
-		-- Атом-голограмма над колбой: ядро и две наклонные орбиты.
-		do
-			local plan = {}
-			local c = Vector3.new(0, 12.75, 11)
-			local mo = { kind = "spin", amp = 0.45, period = 4, phase = 0, pivot = c, axis = Vector3.new(0, 1, 0) }
-			ballP(plan, c, Vector3.new(1.15, 1.15, 1.15), ice, Enum.Material.Neon, "MkAtomNucleus", {
-				motion = mo, pulse = 0.16,
-				light = { color = Color3.fromHex("#8FE6FF"), range = 16, brightness = 1.1 },
-			})
-			local t1, t2 = math.rad(28), math.rad(32)
-			local uA, vA = Vector3.new(1, 0, 0), Vector3.new(0, math.sin(t1), math.cos(t1))
-			local uB, vB = Vector3.new(math.cos(t2), math.sin(t2), 0), Vector3.new(0, 0, 1)
-			ring3P(plan, c, 2.5, uA, vA, 10, 0.13, cyan, Enum.Material.Neon, "MkAtomOrbit", { motion = mo })
-			ring3P(plan, c, 2.5, uB, vB, 10, 0.13, ice, Enum.Material.Neon, "MkAtomOrbit", { motion = mo })
-			ballP(plan, c + uA * (math.cos(0.9) * 2.5) + vA * (math.sin(0.9) * 2.5), Vector3.new(0.42, 0.42, 0.42), Color3.fromHex("#FFFFFF"), Enum.Material.Neon, "MkAtomElectron", { motion = mo })
-			ballP(plan, c + uB * (math.cos(3.9) * 2.5) + vB * (math.sin(3.9) * 2.5), Vector3.new(0.42, 0.42, 0.42), violet, Enum.Material.Neon, "MkAtomElectron", { motion = mo })
-			local topY = 15.22
-			cylP(plan, Vector3.new(c.X, (topY + c.Y + 0.5) / 2, c.Z), 0.12, topY - c.Y - 0.5, "Y", steel, Enum.Material.Metal, "MkAtomRod", { motion = mo })
-			cylP(plan, Vector3.new(c.X, topY + 0.03, c.Z), 0.8, 0.1, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkAtomRose")
-			commit(plan)
-		end
-
-		-- Гироскоп-молекула над проходом.
-		do
-			local plan = {}
-			local c = Vector3.new(0, 11.6, -6.2)
-			local mo = { kind = "spin", amp = 0.5, period = 4, phase = 0, pivot = c, axis = Vector3.new(0, 1, 0) }
-			ballP(plan, c, Vector3.new(0.85, 0.85, 0.85), cyan, Enum.Material.Neon, "MkGyroCore", {
-				motion = mo, pulse = 0.14,
-				light = { color = Color3.fromHex("#6FD8FF"), range = 14, brightness = 1.0 },
-			})
-			ring3P(plan, c, 1.8, Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), 8, 0.12, ice, Enum.Material.Neon, "MkGyroRing", { motion = mo })
-			ring3P(plan, c, 2.15, Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), 8, 0.12, violet, Enum.Material.Neon, "MkGyroRing", { motion = mo })
-			ballP(plan, c + Vector3.new(math.cos(0.8) * 2.15, math.sin(0.8) * 2.15, 0), Vector3.new(0.34, 0.34, 0.34), Color3.fromHex("#FFFFFF"), Enum.Material.Neon, "MkGyroSatellite", { motion = mo })
-			ballP(plan, c + Vector3.new(math.cos(2.4) * 1.8, 0, math.sin(2.4) * 1.8), Vector3.new(0.3, 0.3, 0.3), teal, Enum.Material.Neon, "MkGyroSatellite", { motion = mo })
-			local topY = 15.22
-			cylP(plan, Vector3.new(c.X, (topY + c.Y + 0.42) / 2, c.Z), 0.1, topY - c.Y - 0.42, "Y", steel, Enum.Material.Metal, "MkGyroRod", { motion = mo })
-			cylP(plan, Vector3.new(c.X, topY + 0.03, c.Z), 0.75, 0.1, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkGyroRose")
-			commit(plan)
-		end
-
-		-- Световое кольцо-гало на потолке над проходом.
-		do
-			local plan = {}
-			cylP(plan, Vector3.new(0, 15.1, 0), 8.8, 0.07, "Y", cyan, Enum.Material.Neon, "MkCeilHalo")
-			cylP(plan, Vector3.new(0, 15.075, 0), 7.7, 0.09, "Y", deep, Enum.Material.SmoothPlastic, "MkCeilHaloInner")
-			cylP(plan, Vector3.new(0, 15.05, 0), 1.5, 0.08, "Y", ice, Enum.Material.Neon, "MkCeilHaloCore", { pulse = 0.1 })
-			commit(plan)
-		end
-
-		-- Вьющиеся растения у стен.
-		local function vine(x, z, top, bottom, leafC)
-			local plan = {}
-			local n = 5
-			for i = 0, n - 1 do
-				local t = i / (n - 1)
-				local y = top + (bottom - top) * t
-				local zz = z + math.sin(i * 1.7) * 0.22
-				local d = 0.52 - 0.04 * i
-				local leaf = ballP(plan, Vector3.new(x, y, zz), Vector3.new(d * 0.8, d, d),
-					if i % 2 == 0 then leafC else Color3.fromHex("#2F8F6A"), Enum.Material.Grass, "MkVineLeaf")
-				if i == n - 1 then
-					leaf.pulse = 0.16
-					leaf.material = Enum.Material.Neon
-					leaf.color = Color3.fromHex("#5FF2D0")
-				end
-			end
-			cylP(plan, Vector3.new(x, (top + 0.26 + ceilY - 0.05) / 2, z), 0.07, ceilY - 0.05 - (top + 0.2), "Y", Color3.fromHex("#4A5261"), Enum.Material.Metal, "MkVineRod")
-			return commit(plan)
-		end
-		vine(-20.9, 4.5, 13.7, 10.3, Color3.fromHex("#3E9A63"))
-		vine(20.9, -12.6, 13.7, 10.3, Color3.fromHex("#3E9A63"))
-
-		-- Уголки биолюминесцентных грибов в кадках.
-		local function planting(x, z, potC, rimC, capC, cap2, cap3, withLight: boolean)
-			local plan = {}
-			cylP(plan, Vector3.new(x, floorY + 0.6, z), 1.5, 1.2, "Y", potC, Enum.Material.Metal, "MkPlanterPot", { shadow = true })
-			cylP(plan, Vector3.new(x, floorY + 1.24, z), 1.66, 0.16, "Y", rimC, Enum.Material.Metal, "MkPlanterRim")
-			ballP(plan, Vector3.new(x, floorY + 1.28, z), Vector3.new(1.35, 0.3, 1.35), Color3.fromHex("#151B26"), Enum.Material.SmoothPlastic, "MkPlanterSoil")
-			local yBase = floorY + 1.4
-			local specs = {
-				{ dx = 0.0, dz = 0.0, h = 1.05, d = 1.15, c = capC, light = withLight },
-				{ dx = 0.55, dz = 0.35, h = 0.7, d = 0.8, c = cap2 },
-				{ dx = -0.5, dz = 0.25, h = 0.5, d = 0.62, c = cap3 },
-			}
-			for _, s in ipairs(specs) do
-				cylP(plan, Vector3.new(x + s.dx, yBase + s.h / 2, z + s.dz), 0.2, s.h, "Y", white, Enum.Material.SmoothPlastic, "MkMushroomStem", { shadow = true })
-				local cap = ballP(plan, Vector3.new(x + s.dx, yBase + s.h + 0.02, z + s.dz), Vector3.new(s.d, s.d * 0.42, s.d), s.c, Enum.Material.Neon, "MkMushroomCap", { transparency = 0.12, pulse = 0.15 })
-				if s.light then cap.light = { color = s.c, range = 12, brightness = 0.85 } end
-			end
-			return commit(plan)
-		end
-		planting(-20.5, -15.0, Color3.fromHex("#1C2433"), Color3.fromHex("#5FA8D8"), teal, Color3.fromHex("#7DE8FF"), violet, true)
-		planting(20.5, -15.0, Color3.fromHex("#1C2433"), Color3.fromHex("#5FA8D8"), cyan, violet, teal, false)
-
-		-- Колбы с реактивами на лабораторном столе.
-		local function flask(x, yBase, z, liquidC)
-			local plan = {}
-			ballP(plan, Vector3.new(x, yBase + 0.48, z), Vector3.new(0.95, 0.95, 0.95), Color3.fromHex("#CFE9F5"), Enum.Material.Glass, "MkFlaskBody", { transparency = 0.38 })
-			ballP(plan, Vector3.new(x, yBase + 0.36, z), Vector3.new(0.66, 0.48, 0.66), liquidC, Enum.Material.Neon, "MkFlaskLiquid", { transparency = 0.15, pulse = 0.1 })
-			cylP(plan, Vector3.new(x, yBase + 1.06, z), 0.3, 0.5, "Y", Color3.fromHex("#CFE9F5"), Enum.Material.Glass, "MkFlaskNeck", { transparency = 0.35 })
-			cylP(plan, Vector3.new(x, yBase + 1.34, z), 0.42, 0.12, "Y", steel, Enum.Material.Metal, "MkFlaskStopper")
-			return commit(plan)
-		end
-		flask(-19.3, 2.65, -5.55, Color3.fromHex("#FFB347"))
-		flask(-18.3, 2.65, -1.7, teal)
-
-		-- Светящиеся научные стенды-панно на боковых стенах.
-		local function wallBoard(sx, z, y, w, h, text, frameC, textColor)
-			local plan = {}
-			if sx > 0 then
-				block(plan, Vector3.new(innerX - 0.08, y, z), Vector3.new(0.12, h + 0.3, w + 0.3), frameC, Enum.Material.Metal, "MkBoardFrame", { shadow = true })
-				local face = block(plan, Vector3.new(innerX - 0.16, y, z), Vector3.new(0.06, h, w), deep, Enum.Material.SmoothPlastic, "MkBoardFace")
-				face.text = text
-				face.textFace = Enum.NormalId.Left
-				face.textColor = textColor
-			else
-				block(plan, Vector3.new(-(innerX - 0.08), y, z), Vector3.new(0.12, h + 0.3, w + 0.3), frameC, Enum.Material.Metal, "MkBoardFrame", { shadow = true })
-				local face = block(plan, Vector3.new(-(innerX - 0.16), y, z), Vector3.new(0.06, h, w), deep, Enum.Material.SmoothPlastic, "MkBoardFace")
-				face.text = text
-				face.textFace = Enum.NormalId.Right
-				face.textColor = textColor
-			end
-			return commit(plan)
-		end
-
-	-- ═══════════════════════════════════════════════════════════════
-	--  БАШНЯ ДНК (Upgrade): биолюминесцентный сад эволюции
-	-- ═══════════════════════════════════════════════════════════════
-	else
-		local violet = accent
-		local purple = Color3.fromHex("#A855F7")
-		local pink = Color3.fromHex("#FF6AD5")
-		local teal = Color3.fromHex("#5FF2D0")
-		local pale = Color3.fromHex("#E3CBFF")
-		local crystalC = Color3.fromHex("#C77DFF")
-		local deep = Color3.fromHex("#120A1F")
-		local obsidian = Color3.fromHex("#1B1430")
-
-		-- Вращающаяся двойная спираль ДНК над колбой.
-		do
-			local plan = {}
-			local baseZ = 11.5
-			local y0, y1 = 13.1, 15.8
-			local r = 1.55
-			local pv = Vector3.new(0, (y0 + y1) / 2, baseZ)
-			local mo = { kind = "spin", amp = 0.55, period = 4, phase = 0, pivot = pv, axis = Vector3.new(0, 1, 0) }
-			local n = 8
-			for i = 0, n - 1 do
-				local t = i / (n - 1)
-				local y = y0 + (y1 - y0) * t
-				local ang = i * 0.88
-				local pa = Vector3.new(math.cos(ang) * r, y, baseZ + math.sin(ang) * r)
-				local pb = Vector3.new(-math.cos(ang) * r, y, baseZ - math.sin(ang) * r)
-				ballP(plan, pa, Vector3.new(0.64, 0.64, 0.64), purple, Enum.Material.Neon, "MkDnaNodeA", { motion = mo, pulse = if i % 2 == 0 then 0.12 else nil })
-				ballP(plan, pb, Vector3.new(0.64, 0.64, 0.64), teal, Enum.Material.Neon, "MkDnaNodeB", { motion = mo, pulse = if i % 2 == 1 then 0.12 else nil })
-				beamP(plan, pa, pb, 0.16, 0.16, pale, Enum.Material.SmoothPlastic, "MkDnaRung", { motion = mo })
-			end
-			local axis = cylP(plan, Vector3.new(0, (y0 + y1) / 2, baseZ), 0.14, y1 - y0 + 0.5, "Y", pale, Enum.Material.Neon, "MkDnaAxis", { motion = mo, transparency = 0.25 })
-			axis.light = { color = Color3.fromHex("#E3CBFF"), range = 16, brightness = 1.05 }
-			cylP(plan, Vector3.new(0, ceilY - 0.07, baseZ), 0.85, 0.12, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkDnaRose")
-			commit(plan)
-		end
-
-		-- Биолюминесцентные кадки с грибами и парящими спорами у входа.
-		local function bioPlanter(x, z, capMainC, sporeC, withLight: boolean)
-			local plan = {}
-			cylP(plan, Vector3.new(x, floorY + 0.62, z), 1.2, 1.24, "Y", obsidian, Enum.Material.Metal, "MkBioPot", { shadow = true })
-			cylP(plan, Vector3.new(x, floorY + 1.28, z), 1.34, 0.14, "Y", purple, Enum.Material.Neon, "MkBioPotRim", { transparency = 0.15, pulse = 0.1 })
-			local top = floorY + 1.34
-			local specs = {
-				{ dx = 0.0, dz = 0.0, h = 1.15, d = 1.05, c = capMainC, light = withLight },
-				{ dx = 0.28, dz = 0.16, h = 0.72, d = 0.72, c = purple },
-				{ dx = -0.26, dz = 0.12, h = 0.5, d = 0.58, c = teal },
-			}
-			for _, s in ipairs(specs) do
-				cylP(plan, Vector3.new(x + s.dx, top + s.h / 2, z + s.dz), 0.17, s.h, "Y", Color3.fromHex("#EAD9FF"), Enum.Material.SmoothPlastic, "MkBioStem")
-				local cap = ballP(plan, Vector3.new(x + s.dx, top + s.h + 0.02, z + s.dz), Vector3.new(s.d, s.d * 0.44, s.d), s.c, Enum.Material.Neon, "MkBioCap", { transparency = 0.1, pulse = 0.15 })
-				if s.light then cap.light = { color = s.c, range = 13, brightness = 0.9 } end
-			end
-			for k = 0, 1 do
-				ballP(plan, Vector3.new(x + (if k == 0 then -0.45 else 0.4), top + 1.75 + k * 0.45, z + 0.1 * k), Vector3.new(0.2, 0.2, 0.2), sporeC, Enum.Material.Neon, "MkBioSpore", {
-					pulse = 0.3,
-					motion = { kind = "wave", amp = 0.22, period = 2.8 + k * 0.6, phase = k * 0.35, vec = Vector3.new(0, 1, 0) },
-				})
-			end
-			return commit(plan)
-		end
-		-- v6.4: кадки вынесены за портал входа (x ±7.7), чтобы не спорить с ним.
-		bioPlanter(-7.7, -15.3, pink, Color3.fromHex("#FFB3F0"), true)
-		bioPlanter(7.7, -15.3, teal, Color3.fromHex("#A9FFEF"), true)
-
-		-- Кристаллические друзы.
-		local function crystalCluster(x, z, crystalCol, withLight: boolean)
-			local plan = {}
-			ballP(plan, Vector3.new(x, floorY + 0.25, z), Vector3.new(1.5, 0.5, 1.5), obsidian, Enum.Material.Slate, "MkCrystalBase", { shadow = true })
-			local specs = {
-				{ dx = 0, dz = 0, h = 2.5, w = 0.5, tilt = 6, yaw = 0 },
-				{ dx = 0.42, dz = 0.12, h = 1.7, w = 0.38, tilt = -16, yaw = 35 },
-				{ dx = -0.4, dz = 0.2, h = 1.25, w = 0.32, tilt = 18, yaw = -40 },
-				{ dx = 0.1, dz = -0.4, h = 1.0, w = 0.28, tilt = -12, yaw = 100 },
-			}
-			for _, s in ipairs(specs) do
-				local rot = CFrame.Angles(0, math.rad(s.yaw), 0) * CFrame.Angles(0, 0, math.rad(s.tilt))
-				block(plan, Vector3.new(x + s.dx, floorY + 0.35 + s.h / 2, z + s.dz), Vector3.new(s.w, s.h, s.w), crystalCol, Enum.Material.Glass, "MkCrystal", { transparency = 0.22, rot = rot, shadow = true })
-			end
-			local core = ballP(plan, Vector3.new(x, floorY + 0.95, z), Vector3.new(0.55, 0.55, 0.55), pale, Enum.Material.Neon, "MkCrystalCore", { pulse = 0.2 })
-			if withLight then core.light = { color = crystalCol, range = 13, brightness = 0.95 } end
-			return commit(plan)
-		end
-		crystalCluster(-20.0, 1.9, crystalC, true)
-		crystalCluster(20.0, 3.4, Color3.fromHex("#FF8AE2"), false)
-		crystalCluster(19.8, 14.4, teal, false)
-		crystalCluster(-14.6, -15.15, crystalC, false)
-
-		-- Медузы-фонарики под потолком.
-		local function jelly(x, z, bottomY, color)
-			local plan = {}
-			local topY = 16.28
-			cylP(plan, Vector3.new(x, (topY + bottomY) / 2, z), 0.06, topY - bottomY, "Y", Color3.fromHex("#4A5261"), Enum.Material.Metal, "MkJellyRod")
-			local mo = { kind = "wave", amp = 0.16, period = 3.8, phase = (math.abs(x) * 0.07 + math.abs(z) * 0.03) % 1, vec = Vector3.new(0, 1, 0) }
-			ballP(plan, Vector3.new(x, bottomY, z), Vector3.new(1.15, 0.8, 1.15), color, Enum.Material.Glass, "MkJellyBell", { transparency = 0.4, motion = mo })
-			ballP(plan, Vector3.new(x, bottomY - 0.02, z), Vector3.new(0.46, 0.46, 0.46), Color3.fromHex("#FFE3FF"), Enum.Material.Neon, "MkJellyCore", { pulse = 0.22, motion = mo })
-			beamP(plan, Vector3.new(x - 0.32, bottomY - 0.22, z), Vector3.new(x - 0.42, bottomY - 1.1, z + 0.1), 0.07, 0.07, color, Enum.Material.Neon, "MkJellyTentacle", { transparency = 0.3, motion = mo })
-			beamP(plan, Vector3.new(x + 0.32, bottomY - 0.22, z), Vector3.new(x + 0.42, bottomY - 1.0, z - 0.1), 0.07, 0.07, color, Enum.Material.Neon, "MkJellyTentacle", { transparency = 0.3, motion = mo })
-			beamP(plan, Vector3.new(x, bottomY - 0.28, z), Vector3.new(x, bottomY - 1.22, z), 0.07, 0.07, color, Enum.Material.Neon, "MkJellyTentacle", { transparency = 0.3, motion = mo })
-			return commit(plan)
-		end
-		jelly(-15.5, -14.3, 12.4, crystalC)
-		jelly(15.5, -14.3, 12.4, Color3.fromHex("#FF8AE2"))
-		jelly(-15.0, 14.3, 12.8, Color3.fromHex("#FF8AE2"))
-		jelly(15.0, 14.3, 12.8, crystalC)
-
-		-- Аметистовое гало на потолке.
-		do
-			local plan = {}
-			cylP(plan, Vector3.new(0, 16.08, -6.5), 9.6, 0.07, "Y", purple, Enum.Material.Neon, "MkCeilHalo")
-			cylP(plan, Vector3.new(0, 16.055, -6.5), 8.5, 0.09, "Y", deep, Enum.Material.SmoothPlastic, "MkCeilHaloInner")
-			cylP(plan, Vector3.new(0, 16.03, -6.5), 1.2, 0.08, "Y", pale, Enum.Material.Neon, "MkCeilHaloCore", { pulse = 0.1 })
-			commit(plan)
-		end
-
-		-- Светящиеся линии-дорожки на полу.
-		do
-			local plan = {}
-			for _, sx in ipairs({ -1, 1 }) do
-				block(plan, Vector3.new(sx * 4.68, floorY + 0.035, -5.0), Vector3.new(0.13, 0.05, 20.0), teal, Enum.Material.Neon, "MkBioFloorLine", { allowDoor = true, transparency = 0.1 })
-				for _, z in ipairs({ -12.5, -7.5, -2.5, 2.5 }) do
-					block(plan, Vector3.new(sx * 4.68, floorY + 0.036, z), Vector3.new(0.36, 0.055, 0.36), Color3.fromHex("#FF8AE2"), Enum.Material.Neon, "MkBioFloorNode", { allowDoor = true, rot = CFrame.Angles(0, math.rad(45), 0) })
-				end
-			end
-			commit(plan)
-		end
-
-		-- Девиз над экраном биолаборатории (правый верх задней стены).
-		do
-			local plan = {}
-			block(plan, Vector3.new(12.2, 14.2, 16.0), Vector3.new(8.0, 2.3, 0.14), purple, Enum.Material.Metal, "MkQuoteFrame", { shadow = true })
-			local face = block(plan, Vector3.new(12.2, 14.2, 15.91), Vector3.new(7.6, 1.9, 0.08), deep, Enum.Material.SmoothPlastic, "MkQuoteFace")
-			face.text = "ЭВОЛЮЦИЯ НЕ ЖДЁТ"
-			face.textFace = Enum.NormalId.Front
-			face.textColor = pale
-			commit(plan)
-		end
 	end
 
 	-- ═══════════════════════════════════════════════════════════════
@@ -2218,62 +1945,163 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			backArt(19.3, 14.0, 3.8, 2.3, "ДОВЕРИЕ\nи ВЫГОДА")
 			commit(plan)
 		end
-	-- ── ЛАБОРАТОРИЯ: светлый пластик, стекло и био-неон ──────────
+	-- ═══════════════════════════════════════════════════════════════
+	--  v7.0 «DEEP BLUE» (Research): подводная станция «Голубая бездна».
+	--  В цехе остались только центральная колба, экраны и аллея —
+	--  остальной интерьер собран заново.
+	-- ═══════════════════════════════════════════════════════════════
 	elseif L.key == "Research" then
 		local cyan = accent
 		local ice = Color3.fromHex("#7DE8FF")
 		local teal = Color3.fromHex("#4FD1A5")
 		local violet = Color3.fromHex("#A97DF0")
-		local deep = Color3.fromHex("#0C1826")
+		local deep = Color3.fromHex("#0C1E33")
 		local steel = Color3.fromHex("#5FA8D8")
-		local panelC = Color3.fromHex("#DCE9F2")
 
 		crown(steel, Enum.Material.Metal)
 		portal(steel, cyan, Enum.Material.Metal)
 
-		-- Светлые филёнки по низу стен + стальные пояса. Слева филёнка
-		-- обходит вытяжной шкаф (z −12..−8) и стойки стеллажа.
+		-- 1. Потолочный окулюс — светящийся иллюминатор над залом.
 		do
 			local plan = {}
-			for _, span in ipairs({ { -1, -15.4, -12.6 }, { -1, -7.4, -4.4 }, { -1, 4.4, 15.4 }, { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 } }) do
-				local sx, z0, z1 = span[1], span[2], span[3]
-				block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), panelC, Enum.Material.Marble, "MkWainscot", { shadow = true })
+			cylP(plan, Vector3.new(0, 15.24, 0), 9.0, 0.08, "Y", Color3.fromHex("#0E3A5C"), Enum.Material.Glass, "MkOculusGlass", { transparency = 0.3, shadow = true })
+			ringP(plan, Vector3.new(0, 15.18, 0), 4.5, 16, 0.18, cyan, Enum.Material.Neon, "MkOculusRing", { pulse = 0.06 })
+			for k = 0, 7 do
+				local ang = (k / 8) * 2 * math.pi + math.pi / 8
+				beamP(plan, Vector3.new(math.cos(ang) * 0.7, 15.18, math.sin(ang) * 0.7), Vector3.new(math.cos(ang) * 4.5, 15.18, math.sin(ang) * 4.5), 0.12, 0.12, ice, Enum.Material.Neon, "MkOculusSpoke")
 			end
-			commit(plan)
-			for _, span in ipairs({ { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 }, { -1, -15.4, -12.6 }, { -1, -7.4, -4.4 } }) do
-				local sx, z0, z1 = span[1], span[2], span[3]
-				local p2 = {}
-				block(p2, Vector3.new(sx * (innerX - 0.08), 5.4, (z0 + z1) / 2), Vector3.new(0.16, 0.16, z1 - z0), steel, Enum.Material.Metal, "MkWainscotRail", { selfOk = true })
-				commit(p2)
-			end
-		end
-
-		-- Светлые балки-кессоны под потолком.
-		do
-			local plan = {}
-			local y = ceilY - 0.32
-			-- Продольные балки короче — не задевают вывеску на задней стене.
-			for _, x in ipairs({ -7.4, 7.4 }) do
-				block(plan, Vector3.new(x, y, 0), Vector3.new(0.32, 0.3, 2 * innerZ - 2.2), Color3.fromHex("#9FB8CC"), Enum.Material.Metal, "MkCeilBeam", { shadow = true })
-			end
-			for _, z in ipairs({ -6.9, 6.2 }) do
-				block(plan, Vector3.new(0, y, z), Vector3.new(2 * innerX - 0.6, 0.3, 0.3), Color3.fromHex("#9FB8CC"), Enum.Material.Metal, "MkCeilBeam", { shadow = true })
-			end
+			local hub = cylP(plan, Vector3.new(0, 15.14, 0), 1.3, 0.1, "Y", ice, Enum.Material.Neon, "MkOculusHub", { pulse = 0.12 })
+			hub.light = { color = Color3.fromHex("#CFF4FF"), range = 19, brightness = 1.2 }
 			commit(plan)
 		end
 
-		-- Панно с формулами на задней стене справа.
+		-- 2. Пузырьковая люстра над проходом: стеклянные сферы на нитях.
 		do
 			local plan = {}
-			block(plan, Vector3.new(16.2, 12.9, 15.93), Vector3.new(7.76, 2.96, 0.14), steel, Enum.Material.Metal, "MkArtFrame", { shadow = true })
-			local face = block(plan, Vector3.new(16.2, 12.9, 15.83), Vector3.new(7.4, 2.6, 0.08), deep, Enum.Material.SmoothPlastic, "MkArtFace")
-			face.text = "H₂O · CO₂ · O₂ · pH 7.4"
+			local specs = {
+				{ x = 0.0, z = -5.1, y = 12.2, d = 1.7, core = true, light = true },
+				{ x = -1.15, z = -4.9, y = 11.0, d = 1.05 },
+				{ x = 1.2, z = -5.2, y = 10.4, d = 1.25, core = true },
+				{ x = -0.55, z = -5.9, y = 9.7, d = 0.8 },
+				{ x = 0.75, z = -4.5, y = 9.2, d = 0.65 },
+				{ x = -1.35, z = -4.3, y = 12.6, d = 0.7, core = true },
+				{ x = 1.45, z = -5.85, y = 12.8, d = 0.6 },
+				{ x = -0.2, z = -4.4, y = 13.4, d = 0.9 },
+				{ x = 0.4, z = -5.7, y = 13.8, d = 0.55 },
+			}
+			cylP(plan, Vector3.new(0, 15.46, -5.1), 3.8, 0.14, "Y", Color3.fromHex("#20425C"), Enum.Material.Metal, "MkBubbleCanopy", { shadow = true })
+			for _, s in ipairs(specs) do
+				local top = s.y + s.d / 2
+				cylP(plan, Vector3.new(s.x, (15.4 + top) / 2, s.z), 0.05, 15.4 - top, "Y", Color3.fromHex("#3A6C8C"), Enum.Material.Metal, "MkBubbleThread")
+				local orb = ballP(plan, Vector3.new(s.x, s.y, s.z), Vector3.new(s.d, s.d, s.d), Color3.fromHex("#9FE8FF"), Enum.Material.Glass, "MkBubble", { transparency = 0.42 })
+				local target = orb
+				if s.core then
+					target = ballP(plan, Vector3.new(s.x, s.y, s.z), Vector3.new(s.d * 0.34, s.d * 0.34, s.d * 0.34), ice, Enum.Material.Neon, "MkBubbleCore", { pulse = 0.18 })
+				end
+				if s.light then
+					target.light = { color = Color3.fromHex("#9FE8FF"), range = 21, brightness = 1.45 }
+				end
+			end
+			commit(plan)
+		end
+
+		-- 3. Иллюминаторы-аквариумы: рама, вода, стекло и стайки рыбок.
+		local function fishSide(plan, x, y, z, size, color, tilt)
+			ballP(plan, Vector3.new(x, y, z), Vector3.new(0.12, size * 0.55, size), color, Enum.Material.SmoothPlastic, "MkFishBody", { rot = CFrame.Angles(math.rad(tilt), 0, 0) })
+			block(plan, Vector3.new(x, y, z + size * 0.55), Vector3.new(0.1, size * 0.42, size * 0.5), color, Enum.Material.SmoothPlastic, "MkFishTail", { rot = CFrame.Angles(math.rad(tilt + 45), 0, 0) })
+		end
+		local function fishBack(plan, x, y, z, size, color, tilt)
+			ballP(plan, Vector3.new(x, y, z), Vector3.new(size, size * 0.55, 0.12), color, Enum.Material.SmoothPlastic, "MkFishBody", { rot = CFrame.Angles(0, 0, math.rad(tilt)) })
+			block(plan, Vector3.new(x + size * 0.55, y, z), Vector3.new(size * 0.5, size * 0.42, 0.1), color, Enum.Material.SmoothPlastic, "MkFishTail", { rot = CFrame.Angles(0, 0, math.rad(tilt + 45)) })
+		end
+		local function portholeSide(sx, z, y, r, glowC)
+			local plan = {}
+			local wx = sx * innerX
+			cylP(plan, Vector3.new(wx - sx * 0.14, y, z), 2 * r + 0.62, 0.28, "X", Color3.fromHex("#284A66"), Enum.Material.Metal, "MkPortholeFrame", { shadow = true })
+			cylP(plan, Vector3.new(wx - sx * 0.24, y, z), 2 * r - 0.1, 0.1, "X", Color3.fromHex("#0E4670"), Enum.Material.Neon, "MkPortholeWater", { transparency = 0.45 })
+			cylP(plan, Vector3.new(wx - sx * 0.32, y, z), 2 * r, 0.1, "X", Color3.fromHex("#8FD8F2"), Enum.Material.Glass, "MkPortholeGlass", { transparency = 0.55 })
+			local fx = wx - sx * 0.33
+			fishSide(plan, fx, y + r * 0.25, z - r * 0.25, r * 0.62, glowC, 12)
+			fishSide(plan, fx, y - r * 0.3, z + r * 0.35, r * 0.45, Color3.fromHex("#1E7FA8"), -14)
+			fishSide(plan, fx, y - r * 0.04, z - r * 0.45, r * 0.32, Color3.fromHex("#58D6E8"), 6)
+			return commit(plan)
+		end
+		local function portholeBack(x, y, r, glowC)
+			local plan = {}
+			local wz = innerZ
+			cylP(plan, Vector3.new(x, y, wz - 0.14), 2 * r + 0.62, 0.28, "Z", Color3.fromHex("#284A66"), Enum.Material.Metal, "MkPortholeFrame", { shadow = true })
+			cylP(plan, Vector3.new(x, y, wz - 0.24), 2 * r - 0.1, 0.1, "Z", Color3.fromHex("#0E4670"), Enum.Material.Neon, "MkPortholeWater", { transparency = 0.45 })
+			cylP(plan, Vector3.new(x, y, wz - 0.32), 2 * r, 0.1, "Z", Color3.fromHex("#8FD8F2"), Enum.Material.Glass, "MkPortholeGlass", { transparency = 0.55 })
+			local fz = wz - 0.33
+			fishBack(plan, x + r * 0.2, y + r * 0.28, fz, r * 0.62, glowC, 12)
+			fishBack(plan, x - r * 0.35, y - r * 0.25, fz, r * 0.45, Color3.fromHex("#1E7FA8"), -14)
+			fishBack(plan, x + r * 0.45, y - r * 0.08, fz, r * 0.32, Color3.fromHex("#58D6E8"), 5)
+			return commit(plan)
+		end
+		portholeSide(-1, -7.6, 8.6, 1.9, Color3.fromHex("#9FE8FF"))
+		portholeSide(-1, 5.2, 8.6, 1.9, Color3.fromHex("#58D6E8"))
+		portholeSide(1, -7.6, 8.6, 1.9, Color3.fromHex("#58D6E8"))
+		portholeSide(1, 5.2, 8.6, 1.9, Color3.fromHex("#9FE8FF"))
+		portholeBack(13.8, 8.8, 2.1, Color3.fromHex("#9FE8FF"))
+
+		-- 4. Инкубаторы-биостеклянные колбы по углам.
+		local function incubator(x, z, liquidC, specC, withLight)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.45, z), 2.2, 0.9, "Y", Color3.fromHex("#1C3448"), Enum.Material.Metal, "MkIncubatorBase", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 3.15, z), 1.9, 4.4, "Y", Color3.fromHex("#BFE9F5"), Enum.Material.Glass, "MkIncubatorGlass", { transparency = 0.62 })
+			local core = cylP(plan, Vector3.new(x, floorY + 2.75, z), 1.25, 3.5, "Y", liquidC, Enum.Material.Neon, "MkIncubatorLiquid", { transparency = 0.35, pulse = 0.08 })
+			if withLight then core.light = { color = liquidC, range = 15, brightness = 1.1 } end
+			cylP(plan, Vector3.new(x, floorY + 5.55, z), 2.2, 0.5, "Y", Color3.fromHex("#284A66"), Enum.Material.Metal, "MkIncubatorCap", { shadow = true })
+			ballP(plan, Vector3.new(x, floorY + 3.6, z), Vector3.new(0.8, 0.8, 0.8), specC, Enum.Material.Neon, "MkSpecimen", { pulse = 0.2 })
+			for k = 0, 1 do
+				ballP(plan, Vector3.new(x + (if k == 0 then -0.35 else 0.3), floorY + 2.3 + k * 1.6, z + 0.15 * k), Vector3.new(0.2, 0.2, 0.2), Color3.fromHex("#DFF6FF"), Enum.Material.Neon, "MkBubble", {
+					pulse = 0.3,
+					motion = { kind = "wave", amp = 0.22, period = 2.4 + k * 0.7, phase = k * 0.4, vec = Vector3.new(0, 1, 0) },
+				})
+			end
+			return commit(plan)
+		end
+		incubator(-18.9, -13.6, cyan, teal, true)
+		incubator(18.9, -13.6, ice, cyan, false)
+		incubator(-18.9, 13.2, teal, ice, false)
+		incubator(18.9, 13.2, cyan, violet, true)
+
+		-- 5. Голографические столы-проекторы в боковых нефах.
+		local function holoTable(x, z, holoC)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.5, z), 2.0, 1.0, "Y", Color3.fromHex("#1C3448"), Enum.Material.Metal, "MkHoloBase", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.12, z), 2.7, 0.24, "Y", Color3.fromHex("#284A66"), Enum.Material.Metal, "MkHoloTop", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.3, z), 2.3, 0.1, "Y", cyan, Enum.Material.Neon, "MkHoloEmitter", { pulse = 0.1 })
+			local core = ballP(plan, Vector3.new(x, floorY + 3.15, z), Vector3.new(0.72, 0.72, 0.72), holoC, Enum.Material.Neon, "MkHoloCore", { pulse = 0.16 })
+			core.light = { color = holoC, range = 14, brightness = 1.0 }
+			ringP(plan, Vector3.new(x, floorY + 3.15, z), 1.15, 8, 0.09, ice, Enum.Material.Neon, "MkHoloRing", { pulse = 0.08 })
+			local t = math.rad(28)
+			ring3P(plan, Vector3.new(x, floorY + 3.15, z), 0.95, Vector3.new(math.cos(t), math.sin(t), 0), Vector3.new(0, 0, 1), 8, 0.07, cyan, Enum.Material.Neon, "MkHoloRing")
+			ballP(plan, Vector3.new(x + 1.15, floorY + 3.15, z), Vector3.new(0.3, 0.3, 0.3), Color3.fromHex("#FFFFFF"), Enum.Material.Neon, "MkHoloSat", { pulse = 0.2 })
+			return commit(plan)
+		end
+		holoTable(-15.8, -2.6, cyan)
+		holoTable(15.8, -2.6, ice)
+
+		-- 6. Заголовок над экраном и стальная рамка табло.
+		do
+			local plan = {}
+			block(plan, Vector3.new(0, 14.1, 15.95), Vector3.new(20.0, 2.0, 0.14), steel, Enum.Material.Metal, "MkTitleFrame", { shadow = true })
+			local face = block(plan, Vector3.new(0, 14.1, 15.86), Vector3.new(19.6, 1.6, 0.08), deep, Enum.Material.SmoothPlastic, "MkTitleFace")
+			face.text = "ИССЛЕДОВАТЕЛЬСКАЯ ЛАБОРАТОРИЯ"
 			face.textFace = Enum.NormalId.Front
-			face.textColor = ice
+			face.textColor = cyan
+			commit(plan)
+		end
+		do
+			local plan = {}
+			block(plan, Vector3.new(-13.5, 10.2, 15.98), Vector3.new(10.6, 5.4, 0.12), steel, Enum.Material.Metal, "MkScreenBezel", { shadow = true })
 			commit(plan)
 		end
 
-	-- ── БАШНЯ ДНК: кристаллический готический сад ────────────────
+	-- ═══════════════════════════════════════════════════════════════
+	--  v7.0 «AMETHYST CATHEDRAL» (Upgrade): неф, роза-витраж и кристаллы.
+	-- ═══════════════════════════════════════════════════════════════
 	else
 		local purple = Color3.fromHex("#A855F7")
 		local pink = Color3.fromHex("#FF8AE2")
@@ -2281,58 +2109,186 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		local pale = Color3.fromHex("#E3CBFF")
 		local crystalC = Color3.fromHex("#C77DFF")
 		local deep = Color3.fromHex("#120A1F")
+		local stone = Color3.fromHex("#2A2048")
 		local obsidian = Color3.fromHex("#1B1430")
 
 		crown(purple, Enum.Material.Metal)
 		portal(purple, teal, Enum.Material.Metal)
 
-		-- Тёмные филёнки с неоновым поясом (нижние жилы стен прячутся в толще).
-		do
-			local plan = {}
-			-- Слева задний пролёт короче (до 14.4): не задевает качающийся шарик спирали.
-			for _, span in ipairs({ { -1, -15.4, -4.4 }, { -1, 4.4, 14.4 }, { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 } }) do
-				local sx, z0, z1 = span[1], span[2], span[3]
-				block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), Color3.fromHex("#2E2350"), Enum.Material.Marble, "MkWainscot", { selfOk = true, shadow = true })
+		-- 1. Неф: три пары кристаллических колонн и стрельчатые арки.
+		local pillarZ = { -10.4, -3.8, 2.8 }
+		local pillarTopY = 13.62
+		for _, z in ipairs(pillarZ) do
+			for _, sx in ipairs({ -1, 1 }) do
+				local plan = {}
+				local px = sx * 5.8
+				cylP(plan, Vector3.new(px, floorY + 0.3, z), 1.36, 0.6, "Y", stone, Enum.Material.Marble, "MkPillarBase", { shadow = true })
+				cylP(plan, Vector3.new(px, floorY + 6.15, z), 0.86, 11.1, "Y", Color3.fromHex("#3A2C60"), Enum.Material.Marble, "MkPillarShaft", { shadow = true })
+				cylP(plan, Vector3.new(px, floorY + 2.1, z), 0.98, 0.16, "Y", purple, Enum.Material.Neon, "MkPillarBand", { pulse = 0.08 })
+				cylP(plan, Vector3.new(px, floorY + 9.8, z), 0.98, 0.16, "Y", pink, Enum.Material.Neon, "MkPillarBand", { pulse = 0.08 })
+				cylP(plan, Vector3.new(px, pillarTopY - 0.35, z), 1.42, 0.7, "Y", stone, Enum.Material.Metal, "MkPillarCapital", { shadow = true })
+				ballP(plan, Vector3.new(px, pillarTopY + 0.36, z), Vector3.new(0.58, 0.58, 0.58), crystalC, Enum.Material.Neon, "MkPillarGem", { pulse = 0.16 })
+				commit(plan)
 			end
-			commit(plan)
-			for _, span in ipairs({ { 1, -15.4, -4.4 }, { -1, -15.4, -4.4 }, { -1, 4.4, 15.4 } }) do
-				local sx, z0, z1 = span[1], span[2], span[3]
-				local p2 = {}
-				block(p2, Vector3.new(sx * (innerX - 0.08), 5.4, (z0 + z1) / 2), Vector3.new(0.16, 0.16, z1 - z0), purple, Enum.Material.Metal, "MkWainscotRail", { selfOk = true })
-				commit(p2)
-			end
-		end
-
-		-- Кристаллические арки-стрельчатые своды поперёк зала.
-		local function arch(z, glowC)
 			local plan = {}
-			-- Пяты арок — на x ±20.0, впереди кабельных лотков (x ±20.25..20.75).
-			local a = Vector3.new(-(innerX - 1.12), 12.4, z)
-			local b = Vector3.new(-9.8, 14.9, z)
-			local c = Vector3.new(0, 15.95, z)
-			local d = Vector3.new(9.8, 14.9, z)
-			local e = Vector3.new(innerX - 1.12, 12.4, z)
+			local a = Vector3.new(-5.8, pillarTopY, z)
+			local b = Vector3.new(-2.9, 15.35, z)
+			local c = Vector3.new(0, 16.04, z)
+			local d = Vector3.new(2.9, 15.35, z)
+			local e = Vector3.new(5.8, pillarTopY, z)
 			local down = Vector3.new(0, -0.19, 0)
+			local glowC = if z == -3.8 then teal else purple
 			for _, s in ipairs({ { a, b }, { b, c }, { c, d }, { d, e } }) do
-				beamP(plan, s[1], s[2], 0.3, 0.3, Color3.fromHex("#2A2048"), Enum.Material.Slate, "MkArchBeam", { selfOk = true, shadow = true })
+				beamP(plan, s[1], s[2], 0.32, 0.32, stone, Enum.Material.Slate, "MkArchBeam", { selfOk = true, shadow = true })
 				beamP(plan, s[1] + down, s[2] + down, 0.1, 0.1, glowC, Enum.Material.Neon, "MkArchGlow", { selfOk = true, pulse = 0.08 })
 			end
-			return commit(plan)
+			commit(plan)
 		end
-		arch(-6.8, teal)
-		arch(-13.0, pink)
 
-		-- Кристаллические обелиски, фланкирующие колбу.
-		local function obelisk(x, z, crystalCol)
+		-- Светильник-лампада под центральной аркой (шестой источник света).
+		do
 			local plan = {}
-			ballP(plan, Vector3.new(x, floorY + 0.25, z), Vector3.new(1.3, 0.5, 1.3), obsidian, Enum.Material.Slate, "MkObeliskBase", { shadow = true })
-			block(plan, Vector3.new(x, floorY + 2.15, z), Vector3.new(0.46, 3.3, 0.46), crystalCol, Enum.Material.Glass, "MkObelisk", { transparency = 0.25, shadow = true })
-			cylP(plan, Vector3.new(x, floorY + 2.1, z), 0.2, 3.0, "Y", pale, Enum.Material.Neon, "MkObeliskCore", { transparency = 0.3, pulse = 0.12 })
-			ballP(plan, Vector3.new(x, floorY + 3.95, z), Vector3.new(0.42, 0.42, 0.42), teal, Enum.Material.Neon, "MkObeliskTip", { pulse = 0.22 })
+			cylP(plan, Vector3.new(0, 15.28, -3.8), 0.07, 1.5, "Y", stone, Enum.Material.Metal, "MkLampadaChain", { selfOk = true })
+			ballP(plan, Vector3.new(0, 14.2, -3.8), Vector3.new(1.0, 1.0, 1.0), crystalC, Enum.Material.Glass, "MkLampadaGlass", { transparency = 0.4, selfOk = true })
+			local core = ballP(plan, Vector3.new(0, 14.2, -3.8), Vector3.new(0.38, 0.38, 0.38), pink, Enum.Material.Neon, "MkLampadaCore", { pulse = 0.2, selfOk = true })
+			core.light = { color = Color3.fromHex("#FFB3F0"), range = 20, brightness = 1.3 }
+			commit(plan)
+		end
+
+		-- 2. Роза-витраж на задней стене за колбой.
+		local function wallRing(plan, cy, cz, r, n, thick, color, name, pulse)
+			local chord = 2 * r * math.sin(math.pi / n) + 0.05
+			for i = 0, n - 1 do
+				local a = (i / n) * 2 * math.pi + math.pi / n
+				block(plan, Vector3.new(math.cos(a) * r, cy + math.sin(a) * r, cz), Vector3.new(chord, thick, 0.1), color, Enum.Material.Neon, name, { rot = CFrame.Angles(0, 0, a + math.pi / 2), pulse = pulse })
+			end
+		end
+		do
+			local plan = {}
+			local cy, cz = 13.55, 15.84
+			cylP(plan, Vector3.new(0, cy, 16.0), 6.0, 0.12, "Z", Color3.fromHex("#1E1638"), Enum.Material.Slate, "MkRoseBackdrop", { shadow = true })
+			cylP(plan, Vector3.new(0, cy, 15.92), 5.0, 0.08, "Z", Color3.fromHex("#6A3FD0"), Enum.Material.Glass, "MkRoseGlass", { transparency = 0.5 })
+			wallRing(plan, cy, cz, 2.6, 12, 0.16, purple, "MkRoseRing", 0.06)
+			wallRing(plan, cy, cz, 1.45, 8, 0.13, pink, "MkRoseRing", 0.08)
+			for k = 0, 7 do
+				local ang = (k / 8) * 2 * math.pi
+				block(plan, Vector3.new(math.cos(ang) * 1.52, cy + math.sin(ang) * 1.52, cz), Vector3.new(2.05, 0.09, 0.08), pale, Enum.Material.Neon, "MkRoseSpoke", { rot = CFrame.Angles(0, 0, ang) })
+				if k % 2 == 0 then
+					ballP(plan, Vector3.new(math.cos(ang) * 2.05, cy + math.sin(ang) * 2.05, 15.80), Vector3.new(0.4, 0.4, 0.16), if k % 4 == 0 then teal else pink, Enum.Material.Neon, "MkRoseGem", { pulse = 0.22 })
+				end
+			end
+			local hub = ballP(plan, Vector3.new(0, cy, 15.78), Vector3.new(0.9, 0.9, 0.3), pale, Enum.Material.Neon, "MkRoseHub", { pulse = 0.14 })
+			hub.light = { color = Color3.fromHex("#C9A6FF"), range = 19, brightness = 1.35 }
+			commit(plan)
+		end
+
+		-- 3. Две хрустальные люстры-короны в боковых нефах.
+		local function chandelier(x, z, glowC, withLight)
+			local plan = {}
+			local cy = 11.9
+			local roseY = ceilY - 0.08
+			ringP(plan, Vector3.new(x, cy, z), 1.55, 8, 0.18, stone, Enum.Material.Metal, "MkChandelierRing", { shadow = true })
+			ringP(plan, Vector3.new(x, cy - 0.2, z), 1.3, 8, 0.07, glowC, Enum.Material.Neon, "MkChandelierGlow", { pulse = 0.08 })
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi + math.pi / 4
+				local bx, bz = x + math.cos(ang) * 1.55, z + math.sin(ang) * 1.55
+				ballP(plan, Vector3.new(bx, cy + 0.38, bz), Vector3.new(0.44, 0.58, 0.44), pale, Enum.Material.Neon, "MkChandOrb", { pulse = 0.16 })
+				ballP(plan, Vector3.new(bx, cy - 0.55, bz), Vector3.new(0.2, 0.6, 0.2), crystalC, Enum.Material.Neon, "MkChandDrop", { transparency = 0.2, pulse = 0.2 })
+			end
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi
+				beamP(plan, Vector3.new(x, cy + 0.16, z), Vector3.new(x + math.cos(ang) * 1.55, cy + 0.16, z + math.sin(ang) * 1.55), 0.1, 0.1, stone, Enum.Material.Metal, "MkChandSpoke")
+			end
+			local hub = ballP(plan, Vector3.new(x, cy + 0.2, z), Vector3.new(0.8, 0.6, 0.8), purple, Enum.Material.Metal, "MkChandHub")
+			if withLight then hub.light = { color = glowC, range = 17, brightness = 1.25 } end
+			cylP(plan, Vector3.new(x, (roseY - 0.07 + cy + 0.2) / 2, z), 0.12, roseY - 0.07 - cy - 0.2, "Y", stone, Enum.Material.Metal, "MkChandChain")
+			cylP(plan, Vector3.new(x, roseY, z), 0.9, 0.14, "Y", stone, Enum.Material.Metal, "MkChandRose", { shadow = true })
 			return commit(plan)
 		end
-		obelisk(-5.8, 12.4, crystalC)
-		obelisk(5.8, 12.4, crystalC)
+		chandelier(-13.2, -5.0, pink, true)
+		chandelier(13.2, -5.0, purple, true)
+
+		-- 4. Кристаллические друзы в углах.
+		local function cluster(x, z, colA, colB)
+			local plan = {}
+			ballP(plan, Vector3.new(x, floorY + 0.28, z), Vector3.new(1.9, 0.56, 1.9), obsidian, Enum.Material.Slate, "MkClusterBase", { shadow = true })
+			local specs = {
+				{ dx = 0, dz = 0, h = 2.9, w = 0.56, tilt = 6, yaw = 0, c = colA },
+				{ dx = 0.48, dz = 0.16, h = 2.0, w = 0.42, tilt = -16, yaw = 35, c = colB },
+				{ dx = -0.46, dz = 0.22, h = 1.5, w = 0.36, tilt = 18, yaw = -40, c = colA },
+				{ dx = 0.08, dz = -0.48, h = 1.15, w = 0.3, tilt = -12, yaw = 100, c = colB },
+			}
+			for _, s in ipairs(specs) do
+				local rot = CFrame.Angles(0, math.rad(s.yaw), 0) * CFrame.Angles(0, 0, math.rad(s.tilt))
+				block(plan, Vector3.new(x + s.dx, floorY + 0.42 + s.h / 2, z + s.dz), Vector3.new(s.w, s.h, s.w), s.c, Enum.Material.Glass, "MkClusterCrystal", { transparency = 0.2, rot = rot, shadow = true })
+			end
+			ballP(plan, Vector3.new(x, floorY + 1.05, z), Vector3.new(0.6, 0.6, 0.6), pale, Enum.Material.Neon, "MkClusterCore", { pulse = 0.2 })
+			return commit(plan)
+		end
+		cluster(-18.7, -12.8, crystalC, pink)
+		cluster(18.7, -12.8, crystalC, pink)
+		cluster(-18.7, 12.8, pink, crystalC)
+		cluster(18.7, 12.8, crystalC, pink)
+
+		-- 5. Кристаллические шпили, фланкирующие колбу.
+		local function spire(x, z, colC, withLight)
+			local plan = {}
+			ballP(plan, Vector3.new(x, floorY + 0.28, z), Vector3.new(1.6, 0.56, 1.6), obsidian, Enum.Material.Slate, "MkSpireBase", { shadow = true })
+			block(plan, Vector3.new(x, floorY + 3.6, z), Vector3.new(0.56, 6.2, 0.56), colC, Enum.Material.Glass, "MkSpireCrystal", { transparency = 0.24, shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 3.5, z), 0.24, 5.6, "Y", pale, Enum.Material.Neon, "MkSpireCore", { transparency = 0.3, pulse = 0.12 })
+			cylP(plan, Vector3.new(x, floorY + 1.2, z), 0.86, 0.16, "Y", colC, Enum.Material.Neon, "MkSpireBand", { pulse = 0.1 })
+			local tip = ballP(plan, Vector3.new(x, floorY + 7.1, z), Vector3.new(0.62, 0.62, 0.62), teal, Enum.Material.Neon, "MkSpireTip", { pulse = 0.22 })
+			if withLight then tip.light = { color = colC, range = 15, brightness = 1.15 } end
+			return commit(plan)
+		end
+		spire(-5.8, 11.3, crystalC, true)
+		spire(5.8, 11.3, crystalC, true)
+
+		-- 6. Ланцетные витражи на боковых стенах.
+		do
+			local plan = {}
+			local wins = { { -1, -7.4, purple }, { -1, 6.2, teal }, { 1, -7.4, pink }, { 1, 6.2, purple } }
+			for _, w in ipairs(wins) do
+				local sx, z, col = w[1], w[2], w[3]
+				block(plan, Vector3.new(sx * (innerX - 0.07), 9.6, z), Vector3.new(0.14, 4.6, 1.5), stone, Enum.Material.Metal, "MkLancetFrame", { shadow = true })
+				block(plan, Vector3.new(sx * (innerX - 0.15), 9.6, z), Vector3.new(0.06, 4.0, 1.0), col, Enum.Material.Neon, "MkLancetGlass", { transparency = 0.35, pulse = 0.06 })
+				block(plan, Vector3.new(sx * (innerX - 0.19), 9.6, z), Vector3.new(0.05, 3.6, 0.12), pale, Enum.Material.Neon, "MkLancetMullion")
+			end
+			commit(plan)
+		end
+
+		-- 7. Парящие свечи над аллеей.
+		do
+			local plan = {}
+			local spots = {
+				{ -2.9, -9.2, 9.6 }, { 2.7, -8.1, 10.4 }, { -1.6, -6.6, 11.2 }, { 2.2, -5.2, 9.1 },
+				{ -2.3, -3.0, 10.0 }, { 1.5, -1.6, 11.0 }, { -1.0, 0.8, 9.4 }, { 1.9, 2.2, 10.6 },
+			}
+			for i, s in ipairs(spots) do
+				local x, z, y = s[1], s[2], s[3]
+				local mo = { kind = "wave", amp = 0.24, period = 3.2 + (i % 3) * 0.5, phase = i * 0.13, vec = Vector3.new(0, 1, 0) }
+				cylP(plan, Vector3.new(x, y, z), 0.2, 0.72, "Y", Color3.fromHex("#F3E4FF"), Enum.Material.SmoothPlastic, "MkFloatCandle", { motion = mo, shadow = true })
+				ballP(plan, Vector3.new(x, y + 0.5, z), Vector3.new(0.24, 0.34, 0.24), Color3.fromHex("#FFD9A8"), Enum.Material.Neon, "MkFloatFlame", { motion = mo, pulse = 0.22 })
+			end
+			commit(plan)
+		end
+
+		-- 8. Звёздное небо свода: два созвездия на потолке.
+		do
+			local plan = {}
+			local starC = Color3.fromHex("#E3CBFF")
+			local con1 = { Vector3.new(-14.0, 16.28, -8.6), Vector3.new(-11.5, 16.28, -9.4), Vector3.new(-9.2, 16.28, -8.3), Vector3.new(-11.0, 16.28, -6.1) }
+			local con2 = { Vector3.new(13.5, 16.28, 4.8), Vector3.new(11.0, 16.28, 5.9), Vector3.new(8.8, 16.28, 8.4), Vector3.new(11.6, 16.28, 9.4) }
+			for _, con in ipairs({ con1, con2 }) do
+				for k = 1, #con do
+					ballP(plan, con[k], Vector3.new(0.28, 0.28, 0.28), starC, Enum.Material.Neon, "MkStar", { pulse = 0.2 })
+					if k < #con then
+						beamP(plan, con[k], con[k + 1], 0.06, 0.06, Color3.fromHex("#8A6BD1"), Enum.Material.Neon, "MkConstellation", { transparency = 0.2 })
+					end
+				end
+			end
+			commit(plan)
+		end
 	end
 
 	MapBuilder.onPartCreated = previousCallback
