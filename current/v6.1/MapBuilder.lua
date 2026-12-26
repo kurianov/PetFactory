@@ -245,6 +245,12 @@ end
 local SLOT_PAD_BASE_TRANSPARENCY = 0
 local SLOT_GHOST_TRANSPARENCY = 0.55
 local SLOT_CRYSTAL_TRANSPARENCY = 0.25
+-- v8.16: следующее к покупке место целиком полупрозрачное — пад, призрачная
+-- плита, кристалл-замок, кольцо и номер.
+local SLOT_NEXT_PAD_TRANSPARENCY = 0.55
+local SLOT_NEXT_GLOW_BASE = 0.55
+local SLOT_NEXT_TEXT_TRANSPARENCY = 0.5
+local SLOT_GLOW_BASE_DEFAULT = 0.20
 
 function MapBuilder.setSlotState(slot: Model, state: string)
 	slot:SetAttribute("SlotState", state)
@@ -261,6 +267,10 @@ function MapBuilder.setSlotState(slot: Model, state: string)
 				item.Transparency = showLock and SLOT_CRYSTAL_TRANSPARENCY or 1
 				item.CanCollide = false
 				item.CanQuery = showLock
+			elseif item.Name == "SlotPad" then
+				item.Transparency = if showLock then SLOT_NEXT_PAD_TRANSPARENCY elseif showPad then SLOT_PAD_BASE_TRANSPARENCY else 1
+				item.CanCollide = showPad
+				item.CanQuery = showPad
 			else
 				item.Transparency = showPad and SLOT_PAD_BASE_TRANSPARENCY or 1
 				item.CanCollide = showPad
@@ -268,6 +278,15 @@ function MapBuilder.setSlotState(slot: Model, state: string)
 			end
 		elseif item:IsA("SurfaceGui") then
 			item.Enabled = showPad
+		elseif item:IsA("Frame") and item.Name == "SlotGlowSegment" then
+			-- v8.16: у следующего места кольцо тоже приглушённо-полупрозрачное
+			-- (MapClientFX пульсирует от атрибута BaseTransparency).
+			local base = if showLock then SLOT_NEXT_GLOW_BASE else SLOT_GLOW_BASE_DEFAULT
+			item:SetAttribute("BaseTransparency", base)
+			item.BackgroundTransparency = base
+		elseif item:IsA("TextLabel") then
+			item.TextTransparency = if showLock then SLOT_NEXT_TEXT_TRANSPARENCY else 0
+			item.TextStrokeTransparency = if showLock then 0.75 else 0.4
 		end
 	end
 end

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.15-solid-path-lines"
+MapConfig.Version = "8.16-ghost-next-slots"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
