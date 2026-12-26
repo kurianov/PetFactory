@@ -1023,12 +1023,12 @@ do
 		end
 	end
 
-	-- ── 6.4 ТЕЛЕПОРТ-ПАДЫ (10): основание и плитка разнесены по Y
+	-- ── 6.4 ТЕЛЕПОРТ-ПАДЫ (8, v8.7): у ворот своих участков, в конце дорожек GateWalk
 	for i = 1, MapConfig.Plots.Count do
 		local accentPlot = MapConfig.Plots.accent(i)
 		local pos = MapConfig.Plots.padPosition(i)
-		discTop(pos, H.TeleportDiameter + 2, 0.24, L.HubFloorTop + 0.24, hubDark, cobble, "PadBase", hubRoot)
-		local pad = discTop(pos, H.TeleportDiameter, 0.12, L.HubFloorTop + 0.36, accentPlot.color, plastic, string.format("TeleportPad_%02d", i), hubRoot)
+		discTop(pos, H.TeleportDiameter + 1, 0.24, L.RingInteriorTop + 0.24, hubDark, cobble, "PadBase", hubRoot)
+		local pad = discTop(pos, H.TeleportDiameter, 0.12, L.RingInteriorTop + 0.36, accentPlot.color, plastic, string.format("TeleportPad_%02d", i), hubRoot)
 		pad:SetAttribute("PlotIndex", i)
 		MapBuilder.prompt(pad, "Телепорт", string.format("%s · №%02d", accentPlot.name, i), Enum.KeyCode.E, 0.1)
 		MapBuilder.tag(pad, "TeleportPad")

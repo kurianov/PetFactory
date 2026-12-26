@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.6-rebuilt-banner"
+MapConfig.Version = "8.7-pads-at-gates"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -120,7 +120,7 @@ MapConfig.Hub = {
 	MedallionRadius     = 14,     -- бирюзовый круг медальона
 	MedallionCoreRadius = 9,      -- кремовое ядро медальона
 
-	TeleportRadius      = 80,     -- 8 телепорт-падов к участкам
+	TeleportRadius      = 134,    -- v8.7: пады у ворот своих участков — на луче к воротам, 134 от центра двора
 	TeleportDiameter    = 11,
 
 	LampCount           = 4,      -- фонари площади на диагоналях
@@ -996,12 +996,12 @@ function MapConfig.Plots.accent(index: number)
 end
 
 function MapConfig.Plots.padPosition(index: number): Vector3
-	local a = math.rad(MapConfig.Plots.StartAngle + 360 / MapConfig.Plots.Count * (index - 1))
-	return Vector3.new(
-		math.cos(a) * MapConfig.Hub.TeleportRadius,
-		0,
-		math.sin(a) * MapConfig.Hub.TeleportRadius
-	)
+	-- v8.7: пад участка стоит в конце дорожки GateWalk, на луче к его воротам.
+	local half = MapConfig.Plots.Size.X / 2
+	local gate = MapConfig.Plots.localToWorld(index, 0, -half)
+	local dist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
+	local r = MapConfig.Hub.TeleportRadius
+	return Vector3.new(gate.X / dist * r, 0, gate.Z / dist * r)
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1620,13 +1620,9 @@ function MapConfig.validate(): boolean
 		end
 	end
 
-	-- ── 7. хаб v7.3: медальон, пады и фонари — круги; две палатки — OBB
+	-- ── 7. хаб v7.3: медальон и фонари — круги; две палатки — OBB; пады — у ворот (v8.7)
 	local H = MapConfig.Hub
 	local hubItems = { { "медальон", 0, 0, H.MedallionRadius } }
-	for i = 1, P.Count do
-		local a = MapConfig.Plots.angle(i)
-		table.insert(hubItems, { "пад" .. i, math.cos(a) * H.TeleportRadius, math.sin(a) * H.TeleportRadius, H.TeleportDiameter / 2 })
-	end
 	for i = 0, H.LampCount - 1 do
 		local a = math.rad(H.LampStartAngle + 360 / H.LampCount * i)
 		table.insert(hubItems, { "фонарь" .. (i + 1), math.cos(a) * H.LampRadius, math.sin(a) * H.LampRadius, H.LampFootprintRadius })
@@ -1638,6 +1634,41 @@ function MapConfig.validate(): boolean
 		end
 		local it = hubItems[i]
 		chk("хаб: " .. it[1] .. " × край", (math.sqrt(it[2] ^ 2 + it[3] ^ 2) + it[4]) - H.Radius)
+	end
+	-- v8.7: телепорт-пады стоят у ворот своих участков, в конце дорожек GateWalk
+	local padR = H.TeleportDiameter / 2 + 0.5
+	pairs += 1
+	if type(H.TeleportRadius) ~= "number" or H.TeleportRadius <= H.Radius + padR then
+		table.insert(problems, "телепорты: TeleportRadius должен выводить пады за пределы хаба")
+	end
+	local padPositions = {}
+	for i = 1, P.Count do
+		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
+		local gateDist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
+		local dx, dz = gate.X / gateDist, gate.Z / gateDist
+		local pos = MapConfig.Plots.padPosition(i)
+		padPositions[i] = { x = pos.X, z = pos.Z }
+		pairs += 1
+		if math.abs(pos.X - dx * H.TeleportRadius) > EPS or math.abs(pos.Z - dz * H.TeleportRadius) > EPS then
+			table.insert(problems, string.format("телепорт %d: пад не на луче к воротам участка", i))
+		end
+		pairs += 1
+		if H.TeleportRadius - padR < H.Radius - EPS then
+			table.insert(problems, string.format("телепорт %d: пад заходит на хаб", i))
+		end
+		pairs += 1
+		if H.TeleportRadius + padR > gateDist - EPS then
+			table.insert(problems, string.format("телепорт %d: пад выходит за ворота участка (%.1f > %.1f)", i, H.TeleportRadius + padR, gateDist))
+		end
+		pairs += 1
+		if math.abs(pos.X) + padR > courtHalf + EPS or math.abs(pos.Z) + padR > courtHalf + EPS then
+			table.insert(problems, string.format("телепорт %d: пад выходит за кромку двора", i))
+		end
+	end
+	for i = 1, P.Count do
+		for j = i + 1, P.Count do
+			chk(string.format("телепорт %d × телепорт %d", i, j), penCircleCircle(padPositions[i].x, padPositions[i].z, padR, padPositions[j].x, padPositions[j].z, padR))
+		end
 	end
 	-- две центральные палатки (225° — покупка яиц, 45° — продажа питомцев):
 	-- OBB палатки против кругов хаба, края песочной площади и осей авеню
