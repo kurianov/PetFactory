@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.3-interior-renaissance"
+MapConfig.Version = "6.4-interior-elegance"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -240,8 +240,8 @@ MapConfig.Beauty = {
 	},
 	Lights = {
 		Enabled = true,
-		Range = 16,          -- радиус PointLight, studs (v6.3: шире и мягче)
-		Brightness = 1.15,
+		Range = 18,          -- радиус PointLight, studs (v6.4: ещё мягче и шире)
+		Brightness = 1.3,
 		Shadows = false,     -- мягкий свет без теней
 		MaxPerShop = 8,      -- v6.3: 4 лампы + до 4 цветных акцентов арт-декора
 	},
@@ -304,13 +304,14 @@ MapConfig.InteriorStyle = {
 			-- база сметы до декора (факт v6.2.6 после чистки CashPack): 9847 − 90.
 			BaseServerParts = 9757,
 		},
-		-- v6.3 «interior renaissance»: авторский арт-декор цехов
-		-- (люстры, колонны, атом-голограммы, спираль ДНК, сады). Каждый
-		-- ансамбль проходит AABB-сито PlotBuilder.buildMakeover; бюджет —
-		-- MaxPartsPerShop на цех, смета — в пределах HardLimit.
+		-- v6.3 «interior renaissance» + v6.4 «elegance pass»: авторский арт-декор
+		-- цехов (люстры, колонны, атом-голограммы, спираль ДНК, сады, арки,
+		-- карнизы, балки, филёнки, порталы, дорожки, панно). Каждый ансамбль
+		-- проходит AABB-сито PlotBuilder.buildMakeover; бюджет — MaxPartsPerShop
+		-- на цех, смета — в пределах HardLimit.
 		Makeover = {
 			Enabled         = true,
-			MaxPartsPerShop = 190,
+			MaxPartsPerShop = 260,
 			BaseServerParts = 9757,
 		},
 }
@@ -983,7 +984,7 @@ MapConfig.Slots = {
 --  сервер держит только данные и ростер в ReplicatedStorage.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v6.3-interior-renaissance",
+	Version = "v6.4-interior-elegance",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -1065,11 +1066,11 @@ MapConfig.LOD = {
 }
 
 MapConfig.Budgets = {
-	ServerParts      = 15550,  -- цель v6.3: 30 фабрик + арт-декор «interior renaissance»
-					  -- v6.2.6 факт: 9847; v6.3: до 190 деталей арт-декора на цех
-					  -- (3 цеха × 10 участков) = до +5700 → предел сметы 15547
-	HardLimit        = 15600,  -- жёсткий предел с запасом для 3D-декора и эффектов
-	PerPlot          = 1500,   -- v6.3: 892 база + 3 × (3 DecoKit + 190 Makeover)
+	ServerParts      = 17750,  -- цель v6.4: 30 фабрик + арт-декор «renaissance + elegance»
+					  -- v6.2.6 факт: 9847; v6.4: до 260 деталей арт-декора на цех
+					  -- (3 цеха × 10 участков) = до +7890 → предел сметы 17647
+	HardLimit        = 17800,  -- жёсткий предел с запасом для 3D-декора и эффектов
+	PerPlot          = 1700,   -- v6.4: 883 база + 3 × (3 DecoKit + 260 Makeover)
 	DecorPerPlotMax  = 6,
 	MaxPointLights   = 240,    -- v6.3: MaxPerShop 8 × 3 цеха × 10 участков;
 					  -- мягкий свет ламп (LampLight), BasePart-бюджеты не трогает
@@ -2038,8 +2039,8 @@ function MapConfig.validate(): boolean
 				table.insert(problems, "InteriorStyle.Makeover.Enabled: должен быть true")
 			end
 			pairs += 1
-			if not (type(Mkk.MaxPartsPerShop) == "number" and Mkk.MaxPartsPerShop >= 1 and Mkk.MaxPartsPerShop <= 200) then
-				table.insert(problems, "InteriorStyle.Makeover.MaxPartsPerShop: 1..200")
+			if not (type(Mkk.MaxPartsPerShop) == "number" and Mkk.MaxPartsPerShop >= 1 and Mkk.MaxPartsPerShop <= 260) then
+				table.insert(problems, "InteriorStyle.Makeover.MaxPartsPerShop: 1..260")
 			end
 			pairs += 1
 			if type(Mkk.BaseServerParts) ~= "number" or Mkk.BaseServerParts < 0 then
