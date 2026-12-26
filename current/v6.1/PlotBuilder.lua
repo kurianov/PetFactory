@@ -738,8 +738,9 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 		end
 		-- Внешняя ступень (верх 1.16 → ковёр 1.20), внутренняя (1.32 → 1.36),
 		-- порог (1.52 → 1.56) и ровный настил в проёме (1.36, до пола цеха).
-		carpetSlab("EntryCarpetOuter", 1.17, Vector3.new(7.2, 0.06, stepOuterDepth - 0.04), -(hz + stepOuterOffset), false)
-		carpetPiping(1.21, stepOuterDepth - 0.16, -(hz + stepOuterOffset))
+		-- Внешний ковёр — во всю глубину ступени, встык с уличным ковром.
+		carpetSlab("EntryCarpetOuter", 1.17, Vector3.new(7.2, 0.06, stepOuterDepth), -(hz + stepOuterOffset), false)
+		carpetPiping(1.21, stepOuterDepth - 0.14, -(hz + stepOuterOffset))
 		carpetSlab("EntryCarpetInner", 1.33, Vector3.new(7.2, 0.06, 1.21), -(hz + 1.36), false)
 		carpetPiping(1.36, 1.13, -(hz + 1.36))
 		carpetSlab("EntryCarpetThreshold", 1.53, Vector3.new(7.2, 0.06, 0.96), -(hz + 0.72), false)
@@ -4363,6 +4364,26 @@ function PlotBuilder.build(index: number, config): Model
 	local cream = config.color("Hub")
 
 	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
+	-- v7.8: фабрики сдвинуты на FACTORY_SHIFT студов к площади (геометрия
+	-- участка; MapConfig не меняется, аудит опирается на InteriorReferenceFrame):
+	-- расстояние между противоположными фабриками 100 → 88 студов по центрам
+	-- и 66 → 54 между фасадами, а входные ковры становятся компактнее.
+	local FACTORY_SHIFT = 6
+	local labFrames = {}
+	for _, key in { "Money", "Research", "Upgrade" } do
+		local L = P.Labs[key]
+		local dir = Vector3.new(-L.offset.X, 0, -L.offset.Z)
+		if dir.Magnitude > 0.001 then dir = dir.Unit end
+		local shiftedOffset = L.offset + dir * FACTORY_SHIFT
+		labFrames[key] = frame * CFrame.new(shiftedOffset) * CFrame.Angles(0, math.rad(L.rotY), 0)
+	end
+	-- Координата внешней кромки входной ступени фабрики в системе участка.
+	local function factoryOuterStep(key: string): Vector3
+		local L = P.Labs[key]
+		local zEdge = -(L.size.Z / 2 + P.EntryStepOuterOffset + P.EntryStepOuterDepth / 2)
+		return (frame:ToObjectSpace(labFrames[key] * CFrame.new(0, 0, zEdge))).Position
+	end
+
 	-- v7.6: каждая дорожка продолжается фартуком на 2.2 студа под безель
 	-- площади (r<20; верх безеля 1.24 выше 1.16/1.08) — прямой торец больше
 	-- не оставляет травяных клиньев между дорожкой и окружностью.
@@ -4373,11 +4394,27 @@ function PlotBuilder.build(index: number, config): Model
 		end
 		return a0, a1 + (if a1 > 0 then -PATH_APRON else PATH_APRON)
 	end
+	local pathLabKey = { PathSideL = "Money", PathSideR = "Research", PathBack = "Upgrade" }
 	for _, path in P.Paths do
-		local dx = math.abs(path.x1 - path.x0)
-		local dz = math.abs(path.z1 - path.z0)
-		local alongX = dx >= dz
+		-- Продольная ось дорожки: боковые идут вдоль X, главная аллея и
+		-- тыловая — вдоль Z (раньше ось угадывалась по длине сторон и
+		-- боковые дорожки ошибочно удлинялись по ширине!).
+		local alongX = (path.name == "PathSideL" or path.name == "PathSideR")
+		if not alongX and path.name ~= "PathMain" and path.name ~= "PathBack" then
+			alongX = math.abs(path.x1 - path.x0) >= math.abs(path.z1 - path.z0)
+		end
 		local bx0, bx1, bz0, bz1 = path.x0, path.x1, path.z0, path.z1
+		-- Внешний торец — точно по кромке ступеней сдвинутой фабрики.
+		local labKey = pathLabKey[path.name]
+		if labKey then
+			local p = factoryOuterStep(labKey)
+			if alongX then
+				if math.abs(bx0) > math.abs(bx1) then bx0 = p.X else bx1 = p.X end
+			else
+				if math.abs(bz0) > math.abs(bz1) then bz0 = p.Z else bz1 = p.Z end
+			end
+		end
+		-- Фартук к площади — строго по продольной оси (ширина и центр не меняются).
 		if alongX then
 			bx0, bx1 = extendTowardPlaza(bx0, bx1)
 		else
@@ -4389,16 +4426,14 @@ function PlotBuilder.build(index: number, config): Model
 		if path.name == "PathMain" then
 			-- Бордюры аллеи тоже доходят до безеля (внутри круга скрыты под ним).
 			if alongX then
-				local ex0, ex1 = extendTowardPlaza(path.x0, path.x1)
 				for _, sz in { -1, 1 } do
 					local zEdge = if sz < 0 then path.z0 - 0.22 else path.z1 + 0.22
-					surfacePart(frame, (ex0 + ex1) / 2, zEdge, Vector3.new(ex1 - ex0, 0.12, 0.32), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
+					surfacePart(frame, cx, zEdge, Vector3.new(bx1 - bx0, 0.12, 0.32), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
 				end
 			else
-				local ez0, ez1 = extendTowardPlaza(path.z0, path.z1)
 				for _, sx in { -1, 1 } do
 					local xEdge = if sx < 0 then path.x0 - 0.22 else path.x1 + 0.22
-					surfacePart(frame, xEdge, (ez0 + ez1) / 2, Vector3.new(0.32, 0.12, ez1 - ez0), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
+					surfacePart(frame, xEdge, cz, Vector3.new(0.32, 0.12, bz1 - bz0), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
 				end
 			end
 		end
@@ -4461,9 +4496,13 @@ function PlotBuilder.build(index: number, config): Model
 			if not alongZ then mdx, mdz = a, 0 end
 			topDisc(frame, mdx, mdz, 0.62, 0.06, 1.35, theme.rail, Enum.Material.Neon, "PathMedalDot", model)
 		end
-		buildCarpet("PathSideL", -29.745, -sideEndInner, false)
-		buildCarpet("PathSideR", 29.745, sideEndInner, false)
-		buildCarpet("PathBack", 29.745, sideEndInner, true)
+		local function carpetOuter(key: string, alongZ: boolean): number
+			local p = factoryOuterStep(key)
+			return if alongZ then p.Z else p.X
+		end
+		buildCarpet("PathSideL", carpetOuter("Money", false), -sideEndInner, false)
+		buildCarpet("PathSideR", carpetOuter("Research", false), sideEndInner, false)
+		buildCarpet("PathBack", carpetOuter("Upgrade", true), sideEndInner, true)
 	end
 
 	-- 6. v7.3 «Сияющий компас»: тёмный безель r=20, слоновая кость r=16,
@@ -4542,11 +4581,10 @@ function PlotBuilder.build(index: number, config): Model
 		end
 	end
 
-	-- 7. Три фабрики на одинаковом фундаментном модуле.
+	-- 7. Три фабрики на одинаковом фундаментном модуле (сдвинуты к площади).
 	for _, key in { "Money", "Research", "Upgrade" } do
 		local L = P.Labs[key]
-		local labFrame = frame * CFrame.new(L.offset) * CFrame.Angles(0, math.rad(L.rotY), 0)
-		local lab = PlotBuilder.buildLab(labFrame, L, config, index)
+		local lab = PlotBuilder.buildLab(labFrames[key], L, config, index)
 		lab.Parent = model
 	end
 
