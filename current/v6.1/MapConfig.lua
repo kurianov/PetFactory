@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.7-pads-at-gates"
+MapConfig.Version = "8.8-themed-bases"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -120,7 +120,7 @@ MapConfig.Hub = {
 	MedallionRadius     = 14,     -- бирюзовый круг медальона
 	MedallionCoreRadius = 9,      -- кремовое ядро медальона
 
-	TeleportRadius      = 134,    -- v8.7: пады у ворот своих участков — на луче к воротам, 134 от центра двора
+	TeleportRadius      = 84,     -- v8.8: пады в кругу хаба (на кольце плитки), на лучах к воротам своих участков
 	TeleportDiameter    = 11,
 
 	LampCount           = 4,      -- фонари площади на диагоналях
@@ -1620,9 +1620,13 @@ function MapConfig.validate(): boolean
 		end
 	end
 
-	-- ── 7. хаб v7.3: медальон и фонари — круги; две палатки — OBB; пады — у ворот (v8.7)
+	-- ── 7. хаб v7.3: медальон, фонари и пады (v8.8 — в кругу хаба) — круги; две палатки — OBB
 	local H = MapConfig.Hub
 	local hubItems = { { "медальон", 0, 0, H.MedallionRadius } }
+	for i = 1, P.Count do
+		local pos = MapConfig.Plots.padPosition(i)
+		table.insert(hubItems, { "пад" .. i, pos.X, pos.Z, H.TeleportDiameter / 2 + 0.5 })
+	end
 	for i = 0, H.LampCount - 1 do
 		local a = math.rad(H.LampStartAngle + 360 / H.LampCount * i)
 		table.insert(hubItems, { "фонарь" .. (i + 1), math.cos(a) * H.LampRadius, math.sin(a) * H.LampRadius, H.LampFootprintRadius })
@@ -1635,39 +1639,32 @@ function MapConfig.validate(): boolean
 		local it = hubItems[i]
 		chk("хаб: " .. it[1] .. " × край", (math.sqrt(it[2] ^ 2 + it[3] ^ 2) + it[4]) - H.Radius)
 	end
-	-- v8.7: телепорт-пады стоят у ворот своих участков, в конце дорожек GateWalk
+	-- v8.8: телепорт-пады — в кругу хаба (на кольце плитки) и на лучах к воротам своих участков
 	local padR = H.TeleportDiameter / 2 + 0.5
 	pairs += 1
-	if type(H.TeleportRadius) ~= "number" or H.TeleportRadius <= H.Radius + padR then
-		table.insert(problems, "телепорты: TeleportRadius должен выводить пады за пределы хаба")
+	if type(H.TeleportRadius) ~= "number" then
+		table.insert(problems, "телепорты: TeleportRadius должен быть числом")
 	end
-	local padPositions = {}
+	if type(H.TeleportRadius) == "number" then
+		if H.TeleportRadius - padR < H.TealRingRadius - EPS then
+			table.insert(problems, string.format("телепорты: пады заходят на бирюзовое кольцо хаба (r=%.1f < %.1f)", H.TeleportRadius - padR, H.TealRingRadius))
+		end
+		if H.TeleportRadius + padR > H.PavedRadius + EPS then
+			table.insert(problems, string.format("телепорты: пады выходят за кольцо плитки хаба (r=%.1f > %.1f)", H.TeleportRadius + padR, H.PavedRadius))
+		end
+	end
 	for i = 1, P.Count do
 		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
 		local gateDist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
 		local dx, dz = gate.X / gateDist, gate.Z / gateDist
 		local pos = MapConfig.Plots.padPosition(i)
-		padPositions[i] = { x = pos.X, z = pos.Z }
 		pairs += 1
 		if math.abs(pos.X - dx * H.TeleportRadius) > EPS or math.abs(pos.Z - dz * H.TeleportRadius) > EPS then
 			table.insert(problems, string.format("телепорт %d: пад не на луче к воротам участка", i))
 		end
 		pairs += 1
-		if H.TeleportRadius - padR < H.Radius - EPS then
-			table.insert(problems, string.format("телепорт %d: пад заходит на хаб", i))
-		end
-		pairs += 1
 		if H.TeleportRadius + padR > gateDist - EPS then
-			table.insert(problems, string.format("телепорт %d: пад выходит за ворота участка (%.1f > %.1f)", i, H.TeleportRadius + padR, gateDist))
-		end
-		pairs += 1
-		if math.abs(pos.X) + padR > courtHalf + EPS or math.abs(pos.Z) + padR > courtHalf + EPS then
-			table.insert(problems, string.format("телепорт %d: пад выходит за кромку двора", i))
-		end
-	end
-	for i = 1, P.Count do
-		for j = i + 1, P.Count do
-			chk(string.format("телепорт %d × телепорт %d", i, j), penCircleCircle(padPositions[i].x, padPositions[i].z, padR, padPositions[j].x, padPositions[j].z, padR))
+			table.insert(problems, string.format("телепорт %d: пад не помещается перед воротами участка", i))
 		end
 	end
 	-- две центральные палатки (225° — покупка яиц, 45° — продажа питомцев):

@@ -3864,9 +3864,476 @@ local function addAnimalMark(parent: Instance, cf: CFrame, accent: Color3)
 	nose.CanCollide = false
 end
 
+-- ═══════════════════════════════════════════════════════════════
+--  v8.8 ТЕМАТИЧЕСКИЕ БАЗЫ: баннер у пульта и забор с воротами в
+--  стиле питомца, в честь которого назван участок (8 образов).
+--  Все детали — процедурные, в локальных осях тотема/участка.
+-- ═══════════════════════════════════════════════════════════════
+local PLOT_THEME_BY_NAME = {
+	["Котик"] = "cat", ["Собачка"] = "dog", ["Попугай"] = "parrot", ["Рыбка"] = "fish",
+	["Панда"] = "panda", ["Лисёнок"] = "fox", ["Кролик"] = "rabbit", ["Лягушка"] = "frog",
+}
+
+local PLOT_THEME_STYLE = {
+	cat = {
+		primary = Color3.fromHex("#FF6B6B"), secondary = Color3.fromHex("#FFF1E6"), glow = Color3.fromHex("#FFB3C6"),
+		dark = Color3.fromHex("#3A2430"), panel = Color3.fromHex("#1A1622"), fence = Color3.fromHex("#FF8585"),
+		post = Color3.fromHex("#C94F5A"), arch = Color3.fromHex("#FFD1DC"), emblem = Color3.fromHex("#2A1620"),
+		frame = Color3.fromHex("#D9A85A"), extra = Color3.fromHex("#FF8FA3"),
+	},
+	dog = {
+		primary = Color3.fromHex("#FFA45C"), secondary = Color3.fromHex("#FFE3C2"), glow = Color3.fromHex("#FFD08A"),
+		dark = Color3.fromHex("#4A2E1E"), panel = Color3.fromHex("#1D1A16"), fence = Color3.fromHex("#FFB574"),
+		post = Color3.fromHex("#B86A38"), arch = Color3.fromHex("#FFE3C2"), emblem = Color3.fromHex("#291B12"),
+		frame = Color3.fromHex("#D9A85A"), extra = Color3.fromHex("#FF8FA3"),
+	},
+	parrot = {
+		primary = Color3.fromHex("#FFD93D"), secondary = Color3.fromHex("#2EC4B6"), glow = Color3.fromHex("#59E0D0"),
+		dark = Color3.fromHex("#1F3B2E"), panel = Color3.fromHex("#12202A"), fence = Color3.fromHex("#FFE066"),
+		post = Color3.fromHex("#2A8F86"), arch = Color3.fromHex("#2EC4B6"), emblem = Color3.fromHex("#132A22"),
+		frame = Color3.fromHex("#E8B94C"), extra = Color3.fromHex("#FF595E"), extra2 = Color3.fromHex("#3A86FF"), extra3 = Color3.fromHex("#B15CFF"),
+	},
+	fish = {
+		primary = Color3.fromHex("#4CC9F0"), secondary = Color3.fromHex("#D6F6FF"), glow = Color3.fromHex("#8BE9FF"),
+		dark = Color3.fromHex("#0B3C5D"), panel = Color3.fromHex("#0C2030"), fence = Color3.fromHex("#63D2F2"),
+		post = Color3.fromHex("#1C7FA8"), arch = Color3.fromHex("#7FE3D2"), emblem = Color3.fromHex("#08202E"),
+		frame = Color3.fromHex("#8FD9EA"), extra = Color3.fromHex("#B8F2FF"),
+	},
+	panda = {
+		primary = Color3.fromHex("#F2F4F7"), secondary = Color3.fromHex("#22262E"), glow = Color3.fromHex("#B8C2CE"),
+		dark = Color3.fromHex("#191C22"), panel = Color3.fromHex("#111419"), fence = Color3.fromHex("#E9ECF2"),
+		post = Color3.fromHex("#2A2F38"), arch = Color3.fromHex("#22262E"), emblem = Color3.fromHex("#12151B"),
+		frame = Color3.fromHex("#D7DCE4"), extra = Color3.fromHex("#6BCB77"),
+	},
+	fox = {
+		primary = Color3.fromHex("#FF8A3D"), secondary = Color3.fromHex("#FFF0D6"), glow = Color3.fromHex("#FFB067"),
+		dark = Color3.fromHex("#4A2A18"), panel = Color3.fromHex("#1E1820"), fence = Color3.fromHex("#FF9D5C"),
+		post = Color3.fromHex("#B5551E"), arch = Color3.fromHex("#FFF0D6"), emblem = Color3.fromHex("#27150D"),
+		frame = Color3.fromHex("#D9A85A"), extra = Color3.fromHex("#6BBF59"),
+	},
+	rabbit = {
+		primary = Color3.fromHex("#FFB3D9"), secondary = Color3.fromHex("#FFFFFF"), glow = Color3.fromHex("#FFD9EC"),
+		dark = Color3.fromHex("#4A2A3A"), panel = Color3.fromHex("#1C1826"), fence = Color3.fromHex("#FFC4E1"),
+		post = Color3.fromHex("#C46B99"), arch = Color3.fromHex("#FFFFFF"), emblem = Color3.fromHex("#2A1B26"),
+		frame = Color3.fromHex("#E6C3D5"), extra = Color3.fromHex("#FF9F43"), extra2 = Color3.fromHex("#6BD968"),
+	},
+	frog = {
+		primary = Color3.fromHex("#6BD968"), secondary = Color3.fromHex("#D8FFB0"), glow = Color3.fromHex("#8CF07A"),
+		dark = Color3.fromHex("#1F4D2B"), panel = Color3.fromHex("#10211A"), fence = Color3.fromHex("#7ADB76"),
+		post = Color3.fromHex("#2F8A4A"), arch = Color3.fromHex("#D8FFB0"), emblem = Color3.fromHex("#10281A"),
+		frame = Color3.fromHex("#8FBF7A"), extra = Color3.fromHex("#4CC9F0"), extra2 = Color3.fromHex("#FF8FB1"),
+	},
+}
+
+local function rotZ(deg: number): CFrame
+	return CFrame.Angles(0, 0, math.rad(deg))
+end
+
+local function plotTheme(accent)
+	local key = PLOT_THEME_BY_NAME[accent.name] or "cat"
+	local s = PLOT_THEME_STYLE[key]
+	return {
+		key = key, primary = s.primary, secondary = s.secondary, glow = s.glow, dark = s.dark,
+		panel = s.panel, fence = s.fence, post = s.post, arch = s.arch, emblem = s.emblem,
+		frame = s.frame, extra = s.extra, extra2 = s.extra2, extra3 = s.extra3,
+	}
+end
+
+local function themeKit(cf: CFrame, parent: Instance)
+	local k = { cf = cf, parent = parent }
+	function k.box(name, x, y, z, sx, sy, sz, color, material, opts)
+		opts = opts or {}
+		local c = cf * CFrame.new(x, y, z)
+		if opts.rot then c = c * opts.rot end
+		local p = part({
+			pos = c, size = Vector3.new(sx, sy, sz), color = color,
+			material = material or Enum.Material.SmoothPlastic, name = name,
+			shadow = opts.shadow ~= false, transparency = opts.transparency or 0,
+			collide = opts.collide == true, parent = parent,
+		})
+		if opts.pulse then
+			MapBuilder.tag(p, "Pulse")
+			p:SetAttribute("PulseAmount", opts.pulse)
+		end
+		return p
+	end
+	function k.ball(name, x, y, z, sx, sy, sz, color, material, opts)
+		opts = opts or {}
+		local c = cf * CFrame.new(x, y, z)
+		if opts.rot then c = c * opts.rot end
+		local p = ball({
+			pos = c, size = Vector3.new(sx, sy, sz), color = color,
+			material = material or Enum.Material.SmoothPlastic, name = name, parent = parent,
+		})
+		p.CanCollide = false
+		p.CastShadow = opts.shadow ~= false
+		p.Transparency = opts.transparency or 0
+		return p
+	end
+	function k.cyl(name, x, y, z, diameter, height, color, material, opts)
+		opts = opts or {}
+		local c = cf * CFrame.new(x, y, z)
+		if opts.rot then c = c * opts.rot end
+		local p = cyl({
+			pos = c, axis = opts.axis or "Y", diameter = diameter, height = height,
+			color = color, material = material or Enum.Material.SmoothPlastic,
+			name = name, parent = parent,
+		})
+		p.CanCollide = false
+		p.CastShadow = opts.shadow ~= false
+		p.Transparency = opts.transparency or 0
+		return p
+	end
+	function k.orb(name, x, y, z, diameter, color, material, opts)
+		return k.ball(name, x, y, z, diameter, diameter, diameter, color, material, opts)
+	end
+	function k.beam(name, x1, y1, z1, x2, y2, z2, w, h, color, material, opts)
+		opts = opts or {}
+		local p = MapBuilder.beam(cf * Vector3.new(x1, y1, z1), cf * Vector3.new(x2, y2, z2), w, h, {
+			color = color, material = material or Enum.Material.SmoothPlastic,
+			name = name, shadow = opts.shadow ~= false, parent = parent,
+		})
+		p.CanCollide = false
+		return p
+	end
+	return k
+end
+
+-- Мелкие тематические иконки в GUI баннера (только Frames, без BasePart).
+local function decorateBannerFace(gui: Instance, theme, accent)
+	local key = theme.key
+	local function dot(x, y, px, color, transparency, rot)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.new(0, px, 0, px)
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = transparency or 0
+		f.BorderSizePixel = 0
+		if rot then f.Rotation = rot end
+		f.Parent = gui
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = f
+		return f
+	end
+	local function gem(x, y, px, color, transparency, rot)
+		dot(x, y, px, color, transparency, rot or 45)
+	end
+	if key == "cat" or key == "dog" then
+		local col = if key == "cat" then theme.glow else theme.primary
+		for _, sx in { -1, 1 } do
+			local bx = 0.5 + sx * 0.385
+			dot(bx, 0.885, 12, col, 0.05)
+			dot(bx - 0.014, 0.835, 6, col, 0.05)
+			dot(bx, 0.82, 6, col, 0.05)
+			dot(bx + 0.014, 0.835, 6, col, 0.05)
+		end
+	elseif key == "parrot" then
+		local cols = { theme.extra, theme.primary, theme.secondary, theme.extra2 }
+		for _, sx in { -1, 1 } do
+			for i = 1, 2 do
+				gem(0.5 + sx * (0.365 + i * 0.022), 0.87 - i * 0.032, 12, cols[((i + (if sx > 0 then 1 else 0)) % #cols) + 1], 0.05, 45 * sx)
+			end
+		end
+	elseif key == "fish" then
+		for _, sx in { -1, 1 } do
+			for i, spec in { { 0.36, 0.875, 14 }, { 0.405, 0.80, 8 } } do
+				local b = dot(0.5 + sx * spec[1], spec[2], spec[3], theme.secondary, 0.55)
+				local st = Instance.new("UIStroke")
+				st.Color = theme.glow
+				st.Thickness = 2
+				st.Transparency = 0.15
+				st.Parent = b
+			end
+		end
+	elseif key == "panda" then
+		for _, sx in { -1, 1 } do
+			dot(0.5 + sx * 0.39, 0.88, 16, theme.secondary, 0.05)
+			dot(0.5 + sx * 0.37, 0.87, 6, theme.primary, 0)
+			dot(0.5 + sx * 0.44, 0.80, 8, theme.extra, 0.05)
+		end
+	elseif key == "fox" then
+		for _, sx in { -1, 1 } do
+			gem(0.5 + sx * 0.39, 0.87, 15, if sx < 0 then theme.extra else theme.primary, 0.05, 45)
+			dot(0.5 + sx * 0.425, 0.805, 7, theme.secondary, 0.05)
+		end
+	elseif key == "rabbit" then
+		for _, sx in { -1, 1 } do
+			local bx, by = 0.5 + sx * 0.39, 0.865
+			dot(bx, by - 0.032, 9, theme.secondary, 0.02)
+			dot(bx, by + 0.032, 9, theme.secondary, 0.02)
+			dot(bx - 0.022, by, 9, theme.secondary, 0.02)
+			dot(bx + 0.022, by, 9, theme.secondary, 0.02)
+			dot(bx, by, 7, theme.extra, 0)
+		end
+	elseif key == "frog" then
+		for _, sx in { -1, 1 } do
+			dot(0.5 + sx * 0.39, 0.875, 18, theme.secondary, 0.05)
+			dot(0.5 + sx * 0.415, 0.805, 8, theme.extra2, 0.05)
+			local b = dot(0.5 + sx * 0.355, 0.81, 7, theme.extra, 0.45)
+			local st = Instance.new("UIStroke")
+			st.Color = theme.extra
+			st.Thickness = 1.5
+			st.Transparency = 0.2
+			st.Parent = b
+		end
+	end
+end
+
+-- Тематические украшения баннера (в локальных осях тотема = plotFrame).
+-- Шары — только k.orb (равные диаметры); вытянутые формы — боксы/цилиндры/цепочки орбов.
+local function buildBannerTheme(theme, plotFrame, m, accent, brass, brassHi)
+	local k = themeKit(plotFrame, m)
+	local key = theme.key
+	local C, S, G, D = theme.primary, theme.secondary, theme.glow, theme.dark
+	local R45 = CFrame.Angles(0, 0, math.rad(45))
+	if key == "cat" then
+		for _, sx in { -1, 1 } do
+			k.box("BannerCatEar", sx * 5.35, 14.55, -3.05, 1.55, 1.55, 0.74, C, Enum.Material.SmoothPlastic, { rot = R45 })
+			k.box("BannerCatEarIn", sx * 5.35, 14.55, -3.05, 0.80, 0.80, 0.82, G, Enum.Material.Neon, { rot = R45 })
+			for _, sy in { -1, 1 } do
+				k.beam("BannerCatWhisker", sx * 6.80, 11.25 + sy * 0.38, -3.05, sx * 9.35, 11.25 + sy * 0.74, -3.05, 0.085, 0.085, S, Enum.Material.Metal)
+			end
+		end
+		k.cyl("BannerCatFace", 0, 14.55, -3.05, 1.75, 0.62, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.box("BannerCatBrow", sx * 0.62, 15.14, -3.05, 0.62, 0.62, 0.70, C, Enum.Material.SmoothPlastic, { rot = R45 })
+			k.orb("BannerCatEye", sx * 0.42, 14.62, -3.40, 0.26, Color3.fromHex("#F6FFF9"), Enum.Material.Neon)
+		end
+		k.orb("BannerCatNose", 0, 14.38, -3.42, 0.24, G)
+	elseif key == "dog" then
+		for _, sx in { -1, 1 } do
+			k.orb("BannerDogEar", sx * 5.95, 14.1, -3.05, 1.2, Color3.fromHex("#C96A34"))
+			k.orb("BannerDogEar", sx * 6.28, 13.15, -3.05, 1.0, Color3.fromHex("#C96A34"))
+			k.cyl("BannerDogTag", sx * 5.9, 7.95, -3.06, 1.0, 0.7, brassHi, Enum.Material.Metal, { axis = "Z" })
+		end
+		k.box("BannerDogBone", 0, 14.5, -3.05, 2.7, 0.58, 0.62, S)
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				k.orb("BannerDogBoneEnd", sx * 1.25, 14.5 + sy * 0.36, -3.05, 0.68, S)
+			end
+		end
+	elseif key == "parrot" then
+		local cols = { theme.extra, theme.extra2, C, S, theme.extra3 }
+		for i, a in { -0.68, -0.34, 0, 0.34, 0.68 } do
+			k.box("BannerParrotFeather", math.sin(a) * 1.15, 13.85 + math.cos(a) * 1.15, -3.05, 0.62, 2.3, 0.5, cols[i], Enum.Material.SmoothPlastic, { rot = rotZ(-math.deg(a)) })
+		end
+		for _, sx in { -1, 1 } do
+			k.box("BannerParrotCorner", sx * 6.35, 14.4, -3.05, 0.46, 1.65, 0.42, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 34) })
+			k.box("BannerParrotCorner", sx * 5.75, 14.4, -3.05, 0.42, 1.45, 0.4, theme.extra2, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 8) })
+		end
+		k.box("BannerParrotBeak", 0, 13.52, -3.45, 0.86, 0.86, 0.6, Color3.fromHex("#FF9F1C"), Enum.Material.SmoothPlastic, { rot = R45 })
+	elseif key == "fish" then
+		k.orb("BannerFishBody", 0, 14.9, -3.05, 1.85, C)
+		k.orb("BannerFishBody", 0.95, 14.9, -3.05, 1.35, C)
+		k.orb("BannerFishBody", -0.8, 14.9, -3.05, 1.35, C)
+		k.box("BannerFishTailU", -2.0, 15.3, -3.05, 0.95, 0.95, 0.64, S, Enum.Material.SmoothPlastic, { rot = rotZ(30) })
+		k.box("BannerFishTailD", -2.0, 14.5, -3.05, 0.95, 0.95, 0.64, S, Enum.Material.SmoothPlastic, { rot = rotZ(-30) })
+		k.box("BannerFishFin", 0, 15.95, -3.05, 0.82, 0.82, 0.64, G, Enum.Material.Neon, { rot = R45 })
+		k.orb("BannerFishEye", 1.02, 15.02, -3.78, 0.4, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
+		k.orb("BannerFishPupil", 1.08, 15.02, -3.96, 0.2, Color3.fromHex("#0A1A24"))
+		for _, b in { { 1.95, 15.65, 0.5 }, { 2.45, 16.35, 0.36 }, { -8.25, 10.3, 0.85 }, { -8.75, 11.6, 0.6 }, { 8.35, 10.95, 0.7 } } do
+			k.orb("BannerFishBubble", b[1], b[2], -3.05, b[3], theme.extra, Enum.Material.Glass, { transparency = 0.15 })
+		end
+	elseif key == "panda" then
+		for _, sx in { -1, 1 } do
+			k.orb("BannerPandaEar", sx * 5.65, 14.35, -3.05, 1.55, S)
+			k.orb("BannerPandaEarIn", sx * 5.65, 14.35, -3.05, 0.72, C)
+			k.cyl("BannerPandaBamboo", sx * 8.15, 11.0, -3.05, 0.42, 5.2, theme.extra)
+			k.box("BannerPandaLeaf", sx * 8.45, 13.55, -3.05, 0.42, 1.2, 0.34, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 40) })
+		end
+		k.cyl("BannerPandaFace", 0, 14.5, -3.05, 1.75, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.orb("BannerPandaCrestEar", sx * 0.62, 15.28, -3.05, 0.62, S)
+			k.box("BannerPandaPatch", sx * 0.38, 14.55, -3.40, 0.34, 0.5, 0.18, S, Enum.Material.SmoothPlastic, { rot = rotZ(-sx * 18) })
+		end
+		k.orb("BannerPandaNose", 0, 14.24, -3.42, 0.22, S)
+	elseif key == "fox" then
+		for _, sx in { -1, 1 } do
+			k.box("BannerFoxEar", sx * 5.25, 14.65, -3.05, 1.5, 1.5, 0.72, C, Enum.Material.SmoothPlastic, { rot = R45 })
+			k.box("BannerFoxEarIn", sx * 5.25, 14.65, -3.05, 0.78, 0.78, 0.8, S, Enum.Material.SmoothPlastic, { rot = R45 })
+		end
+		for _, t in { { 7.55, 9.15, 1.3, C }, { 8.25, 10.1, 1.55, C }, { 8.65, 11.25, 1.5, C }, { 8.6, 12.4, 1.25, C }, { 8.3, 13.4, 0.95, S } } do
+			k.orb("BannerFoxTail", t[1], t[2], -3.05, t[3], t[4])
+		end
+		k.box("BannerFoxCrest", 0, 14.52, -3.05, 1.0, 1.0, 0.66, C, Enum.Material.SmoothPlastic, { rot = R45 })
+		k.box("BannerFoxLeaf", 0.55, 15.15, -3.05, 0.62, 1.3, 0.5, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(-38) })
+	elseif key == "rabbit" then
+		for _, sx in { -1, 1 } do
+			k.box("BannerRabbitEar", sx * 2.7, 15.3, -3.05, 1.05, 3.4, 0.62, C, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 6) })
+			k.box("BannerRabbitEarIn", sx * 2.7, 15.3, -3.05, 0.55, 2.4, 0.68, S, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 6) })
+			k.box("BannerRabbitCarrot", sx * 6.0, 7.6, -3.05, 0.95, 0.95, 0.56, theme.extra, Enum.Material.SmoothPlastic, { rot = R45 })
+			k.orb("BannerRabbitCarrotTop", sx * 6.0, 8.42, -3.3, 0.55, theme.extra2)
+		end
+		k.orb("BannerRabbitTail", 7.85, 9.35, -3.05, 1.15, S)
+		k.orb("BannerRabbitTail", 8.4, 10.2, -3.05, 0.95, S)
+		k.orb("BannerRabbitTail", 7.72, 10.85, -3.05, 0.8, S)
+	elseif key == "frog" then
+		for _, sx in { -1, 1 } do
+			k.orb("BannerFrogDome", sx * 5.6, 14.42, -3.05, 1.55, C)
+			k.orb("BannerFrogEye", sx * 5.6, 14.48, -3.2, 1.05, S)
+			k.orb("BannerFrogPupil", sx * 5.6, 14.52, -3.58, 0.5, Color3.fromHex("#102016"))
+			k.cyl("BannerFrogPad", sx * 5.9, 7.85, -3.3, 2.0, 0.2, S, Enum.Material.SmoothPlastic, { axis = "Z" })
+			k.orb("BannerFrogLotus", sx * 5.9, 8.05, -3.5, 0.55, theme.extra2)
+		end
+		k.beam("BannerFrogSmile", -1.0, 14.25, -3.05, 0, 13.9, -3.05, 0.22, 0.22, D)
+		k.beam("BannerFrogSmile", 0, 13.9, -3.05, 1.0, 14.25, -3.05, 0.22, 0.22, D)
+		k.orb("BannerFrogNostril", -0.25, 14.06, -3.35, 0.18, D)
+		k.orb("BannerFrogNostril", 0.25, 14.06, -3.35, 0.18, D)
+	end
+end
+
+-- Тематические ворота, столбы, фризы и навершия забора (локальные оси участка).
+local function buildGateTheme(theme, frame, model, accent)
+	local k = themeKit(frame, model)
+	local key = theme.key
+	local C, S, G, D = theme.primary, theme.secondary, theme.glow, theme.dark
+	local gateZ = -63.5
+	local R45 = CFrame.Angles(0, 0, math.rad(45))
+	local function cornerBall(color)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				k.orb("FenceFinial", sx * 64.2, 5.72, sz * 64.2, 0.9, color)
+			end
+		end
+	end
+	if key == "cat" then
+		k.cyl("GateCatHead", 0, 13.0, -63.55, 2.9, 0.9, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.box("GateCatEar", sx * 1.0, 14.1, -63.55, 1.15, 1.15, 0.86, C, nil, { rot = R45 })
+			k.box("GateCatEarIn", sx * 1.0, 14.1, -63.55, 0.58, 0.58, 0.92, G, Enum.Material.Neon, { rot = R45 })
+			k.orb("GateCatEye", sx * 0.68, 13.15, -64.06, 0.42, Color3.fromHex("#F4FFFB"), Enum.Material.Neon)
+			k.box("GateCatPostEar", sx * 11.33, 9.45, gateZ, 1.2, 1.2, 0.8, C, nil, { rot = R45 })
+			local px = sx * 30.5
+			k.box("GatePawPad", px, 2.62, -64.93, 1.15, 0.9, 0.14, C)
+			k.box("GatePawToe", px - 0.58, 3.22, -64.93, 0.46, 0.42, 0.14, C)
+			k.box("GatePawToe", px, 3.44, -64.93, 0.48, 0.44, 0.14, C)
+			k.box("GatePawToe", px + 0.58, 3.22, -64.93, 0.46, 0.42, 0.14, C)
+		end
+		k.orb("GateCatNose", 0, 12.72, -64.1, 0.34, G)
+		cornerBall(C)
+	elseif key == "dog" then
+		k.cyl("GateDogHead", 0, 13.0, -63.55, 2.8, 0.9, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.orb("GateDogEar", sx * 1.55, 13.35, -63.55, 1.05, Color3.fromHex("#B86A38"))
+			k.orb("GateDogEar", sx * 1.9, 12.55, -63.55, 0.88, Color3.fromHex("#B86A38"))
+			k.orb("GateDogPostOrb", sx * 11.33, 9.3, gateZ, 0.95, S)
+			local px = sx * 30.5
+			k.box("GateDogBone", px, 2.85, -64.93, 1.55, 0.34, 0.14, S)
+			for _, dx in { -0.78, 0.78 } do
+				for _, dy in { -0.17, 0.17 } do
+					k.box("GateDogBoneEnd", px + dx, 2.85 + dy, -64.93, 0.48, 0.44, 0.14, S)
+				end
+			end
+		end
+		k.orb("GateDogMuzzle", 0, 12.55, -63.92, 1.15, S)
+		k.orb("GateDogNose", 0, 12.66, -64.4, 0.44, D)
+		k.box("GateDogTongue", 0, 12.05, -64.05, 0.38, 0.7, 0.2, theme.extra)
+		for _, sx in { -1, 1 } do
+			k.orb("GateDogEye", sx * 0.72, 13.25, -64.08, 0.34, Color3.fromHex("#1A1410"))
+		end
+		cornerBall(S)
+	elseif key == "parrot" then
+		local cols = { theme.extra, C, S, theme.extra2, theme.extra3 }
+		for i, a in { -0.62, -0.31, 0, 0.31, 0.62 } do
+			k.box("GateParrotFeather", math.sin(a) * 1.2, 13.75 + math.cos(a) * 1.2, -63.55, 0.62, 2.4, 0.5, cols[i], nil, { rot = rotZ(-math.deg(a)) })
+		end
+		k.box("GateParrotBeak", 0, 12.45, -63.8, 0.9, 0.9, 0.75, Color3.fromHex("#FF9F1C"), nil, { rot = R45 })
+		for _, sx in { -1, 1 } do
+			k.orb("GateParrotEye", sx * 0.72, 12.95, -64.0, 0.32, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			k.box("GateParrotPostFeather", sx * 11.33, 9.7, gateZ, 0.5, 1.7, 0.45, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 18) })
+			k.box("GateParrotPostFeather2", sx * 11.95, 9.4, gateZ, 0.42, 1.35, 0.42, S, nil, { rot = rotZ(sx * 42) })
+			local px = sx * 30.5
+			k.box("GateParrotPlaque", px, 2.9, -64.93, 0.62, 2.1, 0.14, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 24) })
+			k.box("GateParrotPlaque2", px + sx * 0.75, 2.65, -64.93, 0.52, 1.75, 0.14, if sx < 0 then S else theme.extra3, nil, { rot = rotZ(sx * 52) })
+		end
+		cornerBall(C)
+	elseif key == "fish" then
+		k.orb("GateFishBody", 0, 13.0, -63.55, 1.9, C)
+		k.orb("GateFishBody", 0.95, 13.0, -63.55, 1.35, C)
+		k.orb("GateFishBody", -0.8, 13.0, -63.55, 1.35, C)
+		k.box("GateFishTailU", -2.0, 13.45, -63.55, 1.0, 1.0, 0.66, S, nil, { rot = R45 })
+		k.box("GateFishTailD", -2.0, 12.62, -63.55, 1.0, 1.0, 0.66, S, nil, { rot = R45 })
+		k.box("GateFishFin", 0, 14.25, -63.55, 0.85, 0.85, 0.66, G, Enum.Material.Neon, { rot = R45 })
+		k.orb("GateFishEye", 1.05, 13.3, -64.2, 0.42, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
+		k.orb("GateFishPupil", 1.1, 13.3, -64.45, 0.22, Color3.fromHex("#0A1A24"))
+		for _, sx in { -1, 1 } do
+			k.box("GateFishPostFin", sx * 11.33, 9.3, gateZ, 0.95, 1.2, 0.62, G, Enum.Material.Neon, { rot = rotZ(sx * 22) })
+			local px = sx * 30.5
+			for _, b in { { -0.2, 2.5, 0.95 }, { 0.55, 3.15, 0.62 }, { -0.1, 3.7, 0.42 } } do
+				k.cyl("GateFishBubble", px + b[1], b[2], -64.93, b[3], 0.12, theme.extra, Enum.Material.Glass, { axis = "Z", transparency = 0.25 })
+			end
+		end
+		cornerBall(G)
+	elseif key == "panda" then
+		k.cyl("GatePandaHead", 0, 13.0, -63.55, 2.85, 0.9, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.orb("GatePandaEar", sx * 1.15, 14.05, -63.55, 0.98, S)
+			k.box("GatePandaPatch", sx * 0.72, 13.18, -63.96, 0.5, 0.72, 0.3, S, nil, { rot = rotZ(sx * 20) })
+			k.orb("GatePandaEye", sx * 0.72, 13.24, -64.16, 0.22, C, Enum.Material.Neon)
+			k.cyl("GatePandaBamboo", sx * 11.9, 10.9, -64.2, 0.42, 5.9, theme.extra)
+			k.box("GatePandaLeaf", sx * 12.35, 13.6, -64.2, 0.42, 1.25, 0.32, theme.extra, nil, { rot = rotZ(-sx * 38) })
+			k.box("GatePandaLeaf", sx * 12.15, 12.8, -64.2, 0.38, 1.05, 0.3, theme.extra, nil, { rot = rotZ(sx * 42) })
+			local px = sx * 30.5
+			k.box("GatePandaPlaque", px, 2.9, -64.93, 1.75, 0.6, 0.14, theme.extra, nil, { rot = rotZ(sx * 28) })
+		end
+		k.orb("GatePandaNose", 0, 12.62, -64.08, 0.36, S)
+		cornerBall(theme.extra)
+	elseif key == "fox" then
+		k.cyl("GateFoxHead", 0, 12.95, -63.55, 2.8, 0.92, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.box("GateFoxEar", sx * 1.22, 14.18, -63.55, 1.3, 1.3, 0.82, C, nil, { rot = R45 })
+			k.box("GateFoxEarIn", sx * 1.22, 14.18, -63.55, 0.68, 0.68, 0.88, S, nil, { rot = R45 })
+			k.orb("GateFoxCheek", sx * 0.8, 12.42, -64.05, 0.98, S)
+			k.orb("GateFoxEye", sx * 0.75, 13.15, -64.18, 0.32, Color3.fromHex("#1A0F09"))
+			k.orb("GateFoxPostOrb", sx * 11.33, 9.3, gateZ, 0.9, S)
+			local px = sx * 30.5
+			k.box("GateFoxLeaf", px, 2.9, -64.93, 1.05, 1.75, 0.14, if sx < 0 then theme.extra else C, nil, { rot = rotZ(sx * 34) })
+			k.box("GateFoxLeafRib", px, 2.9, -64.99, 0.18, 1.6, 0.12, S, nil, { rot = rotZ(sx * 34) })
+		end
+		k.orb("GateFoxNose", 0, 12.68, -64.35, 0.42, Color3.fromHex("#2B1710"))
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				k.box("FenceFinial", sx * 64.2, 5.9, sz * 64.2, 0.95, 0.95, 0.8, C, nil, { rot = R45 })
+			end
+		end
+	elseif key == "rabbit" then
+		k.cyl("GateRabbitHead", 0, 12.7, -63.55, 2.6, 0.88, Color3.fromHex("#FFF4FA"), Enum.Material.SmoothPlastic, { axis = "Z" })
+		for _, sx in { -1, 1 } do
+			k.box("GateRabbitEar", sx * 0.92, 14.85, -63.55, 0.85, 3.05, 0.56, C, nil, { rot = rotZ(-sx * 8) })
+			k.box("GateRabbitEarIn", sx * 0.92, 14.85, -63.55, 0.45, 2.15, 0.62, G, nil, { rot = rotZ(-sx * 8) })
+			k.orb("GateRabbitEye", sx * 0.72, 12.98, -64.02, 0.3, Color3.fromHex("#3A1E2E"))
+			k.orb("GateRabbitCheek", sx * 1.02, 12.58, -64.0, 0.42, Color3.fromHex("#FF9AC2"))
+			k.box("GateRabbitCarrot", sx * 11.33, 9.2, gateZ, 1.05, 1.05, 0.6, theme.extra, nil, { rot = rotZ(sx * 14) })
+			k.orb("GateRabbitCarrotTop", sx * 11.33, 10.12, gateZ, 0.58, theme.extra2)
+			local px = sx * 30.5
+			k.box("GateRabbitMiniCarrot", px, 2.7, -64.93, 0.9, 0.9, 0.14, theme.extra, nil, { rot = rotZ(sx * 24 + 45) })
+			k.box("GateRabbitMiniTop", px + sx * 0.28, 3.42, -64.93, 0.5, 0.38, 0.14, theme.extra2, nil, { rot = rotZ(sx * 24) })
+		end
+		k.orb("GateRabbitNose", 0, 12.68, -64.1, 0.34, Color3.fromHex("#FF7DAE"))
+		cornerBall(C)
+	elseif key == "frog" then
+		k.cyl("GateFrogHead", 0, 12.75, -63.55, 3.0, 0.92, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		k.box("GateFrogMouth", 0, 12.28, -64.04, 1.7, 0.2, 0.18, D)
+		for _, sx in { -1, 1 } do
+			k.orb("GateFrogLid", sx * 1.05, 13.95, -63.55, 1.0, C)
+			k.orb("GateFrogEye", sx * 1.05, 14.0, -63.82, 0.72, S)
+			k.orb("GateFrogPupil", sx * 1.05, 14.0, -64.14, 0.36, Color3.fromHex("#102016"))
+			k.cyl("GateFrogLily", sx * 11.33, 8.72, gateZ, 1.9, 0.24, S)
+			k.orb("GateFrogLotus", sx * 11.33, 9.02, gateZ, 0.6, theme.extra2)
+			local px = sx * 30.5
+			k.cyl("GateFrogPadPlaque", px, 2.85, -64.93, 1.75, 0.12, theme.secondary, Enum.Material.SmoothPlastic, { axis = "Z" })
+			k.cyl("GateFrogPadBubble", px + sx * 0.45, 3.35, -64.98, 0.5, 0.1, theme.extra, Enum.Material.Glass, { axis = "Z", transparency = 0.25 })
+		end
+		cornerBall(C)
+	end
+end
+
 function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Instance): Model
 	local m = MapBuilder.model("Totem", parent)
 	local accent = config.Plots.accent(index)
+	local theme = plotTheme(accent)
 	local brass = Color3.fromHex("#D9A85A")
 	local brassHi = Color3.fromHex("#F0C878")
 	local deep = Color3.fromHex("#1A2233")
@@ -3937,9 +4404,9 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 	--  подкосами. Табло («TotemBoard») — прямой потомок Totem: его
 	--  обновляет PlotBuilder.setSign (OwnerName/PlotLabel/ProdLabel).
 	-- ═══════════════════════════════════════════════════════════
-	local frameC = darken(accent.color, 0.45)
+	local frameC = darken(theme.post, 0.25)
 	local boardC = Color3.fromHex("#0C1424")
-	local panelC = Color3.fromHex("#17233A")
+	local panelC = theme.panel
 	local canvas = Vector2.new(768, 300)
 
 	-- Несущая шея (мостит колонну и нижнюю перекладину) и латунный воротник.
@@ -3968,54 +4435,23 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 	local boardW, boardH = 12.8, 5.0
 	part({
 		pos = plotFrame * CFrame.new(0, 13.70, -3.05), size = Vector3.new(13.64, railT, railD),
-		color = brass, material = Enum.Material.Metal,
+		color = theme.frame, material = Enum.Material.Metal,
 		name = "BannerRailTop", shadow = true, parent = m,
 	})
 	part({
 		pos = plotFrame * CFrame.new(0, 8.40, -3.05), size = Vector3.new(13.64, railT, railD),
-		color = brass, material = Enum.Material.Metal,
+		color = theme.frame, material = Enum.Material.Metal,
 		name = "BannerRailBottom", shadow = true, parent = m,
 	})
 	for _, sx in { -1, 1 } do
 		part({
 			pos = plotFrame * CFrame.new(sx * 6.61, frameY, -3.05), size = Vector3.new(railT, 4.88, railD),
-			color = brass, material = Enum.Material.Metal,
+			color = theme.frame, material = Enum.Material.Metal,
 			name = "BannerRailSide", shadow = true, parent = m,
 		})
 	end
-	-- Бриллиантовые накладки на углах рамы (сквозные, на обе стороны).
-	for _, sx in { -1, 1 } do
-		for _, sy in { -1, 1 } do
-			part({
-				pos = plotFrame * CFrame.new(sx * 6.61, frameY + sy * 2.65, -3.05) * CFrame.Angles(0, 0, math.rad(45)),
-				size = Vector3.new(0.74, 0.74, 1.0),
-				color = brassHi, material = Enum.Material.Metal,
-				name = "BannerCornerJewel", shadow = true, parent = m,
-			})
-		end
-	end
-	-- Корона-самоцвет над верхней перекладиной.
-	part({
-		pos = plotFrame * CFrame.new(0, 14.48, -3.05) * CFrame.Angles(0, 0, math.rad(45)),
-		size = Vector3.new(1.36, 1.36, 0.62),
-		color = brassHi, material = Enum.Material.Metal,
-		name = "BannerCrest", shadow = true, parent = m,
-	})
-	local crestGem = part({
-		pos = plotFrame * CFrame.new(0, 14.48, -3.05) * CFrame.Angles(0, 0, math.rad(45)),
-		size = Vector3.new(0.74, 0.74, 0.72),
-		color = accent.color, material = Enum.Material.Neon,
-		name = "BannerCrestGem", parent = m,
-	})
-	MapBuilder.tag(crestGem, "Pulse")
-	crestGem:SetAttribute("PulseAmount", 0.12)
-	for _, sx in { -1, 1 } do
-		ball({
-			pos = plotFrame * CFrame.new(sx * 1.72, 14.02, -3.05), diameter = 0.44,
-			color = brassHi, material = Enum.Material.Metal,
-			name = "BannerCrestOrb", shadow = true, parent = m,
-		})
-	end
+	-- v8.8: тематические украшения баннера (в стиле питомца-покровителя базы).
+	buildBannerTheme(theme, plotFrame, m, accent, brass, brassHi)
 
 	-- Тёмное табло (лицевая и тыльная стороны) с неоновыми линиями по краям.
 	local board = part({
@@ -4028,7 +4464,7 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 		for _, gy in { 13.36, 8.74 } do
 			local glow = part({
 				pos = plotFrame * CFrame.new(0, gy, zEdge), size = Vector3.new(11.9, 0.08, 0.10),
-				color = accent.color, material = Enum.Material.Neon,
+				color = theme.glow, material = Enum.Material.Neon,
 				name = "BannerGlow", parent = m,
 			})
 			glow.CanCollide = false
@@ -4137,6 +4573,8 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 		prod.TextColor3 = Color3.fromHex("#E8ECF7")
 		prod.Text = "0 / мин"
 		prod.Parent = pill
+
+		decorateBannerFace(gui, theme, accent)
 	end
 	bannerFace(Enum.NormalId.Front, "OwnerName")
 	bannerFace(Enum.NormalId.Back, "OwnerNameBack")
@@ -4395,6 +4833,7 @@ function PlotBuilder.build(index: number, config): Model
 	local P = config.Plots
 	local frame = P.frame(index)
 	local accent = P.accent(index)
+	local theme = plotTheme(accent)
 	local model = MapBuilder.model(string.format("Plot_%02d", index), nil, Enum.ModelStreamingMode.Atomic)
 	model:SetAttribute("PlotIndex", index)
 	model:SetAttribute("Accent", accent.color)
@@ -4436,7 +4875,7 @@ function PlotBuilder.build(index: number, config): Model
 	local fenceBottom = floorTop
 	local fenceH = P.FenceHeight
 	local fenceY = fenceBottom + fenceH / 2
-	local fenceColor = darken(accent.color, 0.08)
+	local fenceColor = theme.fence
 	local function fence(x: number, z: number, size: Vector3, name: string?)
 		return part({
 			pos = frame * CFrame.new(x, fenceY, z), size = size,
@@ -4465,7 +4904,7 @@ function PlotBuilder.build(index: number, config): Model
 			part({
 				pos = frame * CFrame.new(x, fenceBottom + (fenceH + 0.55) / 2, z),
 				size = Vector3.new(postW, fenceH + 0.55, postW),
-				color = darken(accent.color, 0.22), material = Enum.Material.SmoothPlastic,
+				color = theme.post, material = Enum.Material.SmoothPlastic,
 				name = "FencePost", collide = true, shadow = true, parent = model,
 			})
 			-- v8.4: колпак 1.6×1.6 заподлицо с постом (было 1.9 — выступ 0.15):
@@ -4473,7 +4912,7 @@ function PlotBuilder.build(index: number, config): Model
 			part({
 				pos = frame * CFrame.new(x, fenceBottom + fenceH + 0.72, z),
 				size = Vector3.new(1.6, 0.30, 1.6),
-				color = accent.color, material = Enum.Material.Metal,
+				color = theme.primary, material = Enum.Material.Metal,
 				name = "FenceCap", shadow = true, parent = model,
 			})
 		end
@@ -4485,28 +4924,29 @@ function PlotBuilder.build(index: number, config): Model
 		local gx = sx * gatePostCenter
 		part({
 			pos = frame * CFrame.new(gx, 4.20, gateZ), size = Vector3.new(2.5, 6.4, 2.5),
-			color = darken(accent.color, 0.24), material = Enum.Material.SmoothPlastic,
+			color = theme.post, material = Enum.Material.SmoothPlastic,
 			name = "GatePost", collide = true, shadow = true, parent = model,
 		})
 		part({
 			pos = frame * CFrame.new(gx, 7.57, gateZ), size = Vector3.new(3.0, 0.34, 3.0),
-			color = accent.color, material = Enum.Material.Metal,
+			color = theme.primary, material = Enum.Material.Metal,
 			name = "GatePostCap", shadow = true, parent = model,
 		})
 	end
 	part({
 		pos = frame * CFrame.new(0, 8.0, gateZ), size = Vector3.new(P.GateWidth + 5.0, 1.0, 1.2),
-		color = accent.color, material = Enum.Material.Metal,
+		color = theme.arch, material = Enum.Material.Metal,
 		name = "GateArch", shadow = true, parent = model,
 	})
 	local emblem = part({
 		pos = frame * CFrame.new(0, 10.15, gateZ - 0.15), size = Vector3.new(18.0, 3.0, 0.62),
-		color = Color3.fromHex("#0E131E"), material = Enum.Material.SmoothPlastic,
+		color = theme.emblem, material = Enum.Material.SmoothPlastic,
 		name = "GateEmblem", shadow = true, parent = model,
 	})
 	local signText = string.format("УЧАСТОК №%02d · %s", index, accent.name:upper())
 	doubleSidedText(emblem, signText, accent.color, "EmblemText")
-	addAnimalMark(model, frame * CFrame.new(0, 10.15, gateZ - 0.48), accent.color)
+	-- v8.8: ворота и забор в стиле питомца-покровителя участка.
+	buildGateTheme(theme, frame, model, accent)
 
 	-- Вспомогательная плита-инкрустация в локальных координатах участка:
 	-- верх на topY, низ утоплен в основание (без парящих пластин).
