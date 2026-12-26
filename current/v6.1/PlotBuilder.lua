@@ -1233,9 +1233,8 @@ local function buildDeco(m: Model, cf: CFrame, L, config)
 	local Dk = MapConfig.InteriorStyle and MapConfig.InteriorStyle.DecoKit
 	local style = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
 	if not Dk or not Dk.Enabled or not style then return end
-	-- v7.0: в синем и фиолетовом цехах старый декор-набор убран целиком —
-	-- их интерьеры строятся заново в buildMakeover (новые концепции).
-	if L.key ~= "Money" then return end
+	-- v7.1: старые декор-наборы убраны во всех цехах — весь декор строит buildMakeover.
+	if true then return end
 
 	-- бюджет: уже собранного декора на цех достаточно — пропускаем.
 	local built = 0
@@ -1726,157 +1725,6 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 	end
 
 	-- ═══════════════════════════════════════════════════════════════
-	--  БАНК (Money): золотая сокровищница ар-деко
-	-- ═══════════════════════════════════════════════════════════════
-	if L.key == "Money" then
-		local gold = accent
-		local brass = Color3.fromHex("#C08A1E")
-		local brassD = Color3.fromHex("#7E5A16")
-		local cream = Color3.fromHex("#F0E2C0")
-		local emerald = Color3.fromHex("#1F6B50")
-		local emeraldD = Color3.fromHex("#11382B")
-		local burgundy = Color3.fromHex("#7C2038")
-		local warm = Color3.fromHex("#FFE3A8")
-		local walnut = Color3.fromHex("#5A3F2A")
-		local roseTop = ceilY - 0.08
-
-		local function chandelier(cx, cy, cz, r, segs, rich: boolean, lightOn: boolean)
-			local plan = {}
-			ringP(plan, Vector3.new(cx, cy, cz), r, segs, 0.2, brass, Enum.Material.Metal, "MkChandelierRing", { shadow = true })
-			if rich then
-				ringP(plan, Vector3.new(cx, cy - 0.62, cz), r * 0.55, 6, 0.13, brassD, Enum.Material.Metal, "MkChandelierInner")
-			end
-			for k = 0, 3 do
-				local ang = (k / 4) * 2 * math.pi + math.pi / 4
-				beamP(plan,
-					Vector3.new(cx, cy + 0.14, cz),
-					Vector3.new(cx + math.cos(ang) * r, cy + 0.14, cz + math.sin(ang) * r),
-					0.11, 0.11, brass, Enum.Material.Metal, "MkChandelierSpoke")
-			end
-			local hub = ballP(plan, Vector3.new(cx, cy + 0.18, cz), Vector3.new(0.9, 0.62, 0.9), gold, Enum.Material.Metal, "MkChandelierHub", { shadow = true })
-			if lightOn then
-				hub.light = { color = warm, range = 17, brightness = 1.15 }
-			end
-			for k = 0, 3 do
-				local ang = (k / 4) * 2 * math.pi
-				local px, pz = cx + math.cos(ang) * r, cz + math.sin(ang) * r
-				cylP(plan, Vector3.new(px, cy + 0.34, pz), 0.16, 0.44, "Y", cream, Enum.Material.SmoothPlastic, "MkChandelierCandle")
-				ballP(plan, Vector3.new(px, cy + 0.7, pz), Vector3.new(0.38, 0.46, 0.38), warm, Enum.Material.Neon, "MkChandelierBulb", { pulse = 0.14 })
-			end
-			if rich then
-				for k = 0, 3 do
-					local ang = (k / 4) * 2 * math.pi + math.pi / 4
-					local px, pz = cx + math.cos(ang) * r * 0.92, cz + math.sin(ang) * r * 0.92
-					ballP(plan, Vector3.new(px, cy - 0.66, pz), Vector3.new(0.2, 0.66, 0.2), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, "MkChandelierCrystal", { transparency = 0.2, pulse = 0.22 })
-				end
-			end
-			local rodBottom = cy + 0.18
-			cylP(plan, Vector3.new(cx, (roseTop + rodBottom) / 2, cz), 0.12, roseTop - rodBottom, "Y", brassD, Enum.Material.Metal, "MkChandelierChain")
-			cylP(plan, Vector3.new(cx, roseTop - 0.06, cz), 0.95, 0.14, "Y", brass, Enum.Material.Metal, "MkChandelierRose", { shadow = true })
-			return commit(plan)
-		end
-		chandelier(0, 11.95, -5.6, 2.35, 12, true, true)
-		chandelier(0, 12.75, 12.0, 1.9, 8, false, true)
-
-		local function column(x, z, baseC, shaftC, capC)
-			local plan = {}
-			cylP(plan, Vector3.new(x, floorY + 0.28, z), 1.1, 0.56, "Y", baseC, Enum.Material.Marble, "MkColumnBase", { shadow = true })
-			local shaftBottom = floorY + 0.56
-			local shaftTop = ceilY - 0.5
-			cylP(plan, Vector3.new(x, (shaftBottom + shaftTop) / 2, z), 0.8, shaftTop - shaftBottom, "Y", shaftC, Enum.Material.Marble, "MkColumnShaft", { shadow = true })
-			cylP(plan, Vector3.new(x, floorY + 1.08, z), 0.9, 0.22, "Y", gold, Enum.Material.Metal, "MkColumnBand")
-			cylP(plan, Vector3.new(x, ceilY - 0.27, z), 1.25, 0.5, "Y", capC, Enum.Material.Metal, "MkColumnCapital", { shadow = true })
-			return commit(plan)
-		end
-		column(-20.75, -15.0, brass, cream, brass)
-		column(-20.75, 15.0, brass, cream, brass)
-		column(20.75, 15.0, brass, cream, brass)
-
-		-- Пилястры: ствол вынесен вперёд старых настенных полос (v6.2.5).
-		local function pilaster(sx, z, shaftC, capC, trimC)
-			local plan = {}
-			local xShaft = sx * (innerX - 0.41)
-			local bottom, top = floorY + 0.42, ceilY - 0.52
-			-- Ствол обходит кабельный лоток (y 14.6..15.0) двумя частями.
-			block(plan, Vector3.new(xShaft, (bottom + 14.5) / 2, z), Vector3.new(0.18, 14.5 - bottom, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
-			block(plan, Vector3.new(xShaft, (15.1 + top) / 2, z), Vector3.new(0.18, top - 15.1, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
-			local xb = sx * (innerX - 0.13)
-			block(plan, Vector3.new(xb, floorY + 0.21, z), Vector3.new(0.26, 0.42, 1.16), capC, Enum.Material.Marble, "MkPilasterBase")
-			block(plan, Vector3.new(sx * (innerX - 0.14), top + 0.21, z), Vector3.new(0.28, 0.42, 1.2), capC, Enum.Material.Metal, "MkPilasterCap")
-			block(plan, Vector3.new(sx * (innerX - 0.53), (2.94 + 14.5) / 2, z), Vector3.new(0.06, 14.5 - 2.94, 0.16), trimC, Enum.Material.Metal, "MkPilasterTrim")
-			return commit(plan)
-		end
-		for _, z in ipairs({ -13.0, -6.4, 8.4 }) do
-			pilaster(-1, z, walnut, brass, gold)
-		end
-		for _, z in ipairs({ -12.3, -6.4, 7.9 }) do
-			pilaster(1, z, walnut, brass, gold)
-		end
-
-		-- Очередь к кассе: латунные столбики с бархатными канатами.
-		do
-			local plan = {}
-			local px = 5.95
-			local pz = { -10.6, -5.6, -0.6 }
-			for _, z in ipairs(pz) do
-				cylP(plan, Vector3.new(px, floorY + 0.07, z), 1.0, 0.14, "Y", brassD, Enum.Material.Metal, "MkStanchionBase", { shadow = true })
-				cylP(plan, Vector3.new(px, floorY + 1.12, z), 0.15, 2.1, "Y", brass, Enum.Material.Metal, "MkStanchionPost")
-				ballP(plan, Vector3.new(px, floorY + 2.12, z), Vector3.new(0.3, 0.3, 0.3), gold, Enum.Material.Metal, "MkStanchionCollar")
-				ballP(plan, Vector3.new(px, floorY + 2.36, z), Vector3.new(0.46, 0.46, 0.46), gold, Enum.Material.Metal, "MkStanchionTop", { shadow = true })
-			end
-			local ropeY = floorY + 2.3
-			for i = 1, #pz - 1 do
-				local z1, z2 = pz[i], pz[i + 1]
-				local mid = (z1 + z2) / 2
-				beamP(plan, Vector3.new(px, ropeY, z1 + 0.18), Vector3.new(px, ropeY - 0.38, mid), 0.11, 0.11, burgundy, Enum.Material.Fabric, "MkVelvetRope")
-				beamP(plan, Vector3.new(px, ropeY - 0.38, mid), Vector3.new(px, ropeY, z2 - 0.18), 0.11, 0.11, burgundy, Enum.Material.Fabric, "MkVelvetRope")
-			end
-			commit(plan)
-		end
-
-		-- Бархатные знамёна с золотым подбоем на верхней части задней стены.
-		local function banner(x, y, z, clothC, fringeC, emblemC)
-			local plan = {}
-			local w, h = 2.5, 2.5
-			cylP(plan, Vector3.new(x, y + h / 2 + 0.1, z), 0.16, w + 0.5, "X", brass, Enum.Material.Metal, "MkBannerRod", { shadow = true })
-			block(plan, Vector3.new(x, y, z - 0.08), Vector3.new(w, h, 0.08), clothC, Enum.Material.Fabric, "MkBannerCloth", { shadow = true })
-			block(plan, Vector3.new(x, y - h / 2 - 0.08, z - 0.08), Vector3.new(w, 0.2, 0.1), fringeC, Enum.Material.Metal, "MkBannerFringe")
-			ballP(plan, Vector3.new(x, y + 0.15, z - 0.16), Vector3.new(0.62, 0.62, 0.2), emblemC, Enum.Material.Metal, "MkBannerEmblem")
-			return commit(plan)
-		end
-		banner(-2.0, 14.15, 15.95, emerald, gold, gold)
-		banner(5.6, 14.15, 15.95, burgundy, gold, gold)
-
-		-- Банкирские лампы с зелёными абажурами на кассе.
-		local function bankerLamp(x, z, withLight: boolean)
-			local plan = {}
-			local baseY = 3.56
-			cylP(plan, Vector3.new(x, baseY + 0.05, z), 0.52, 0.1, "Y", gold, Enum.Material.Metal, "MkBankerLampBase")
-			cylP(plan, Vector3.new(x, baseY + 0.36, z), 0.09, 0.56, "Y", brass, Enum.Material.Metal, "MkBankerLampStem")
-			ballP(plan, Vector3.new(x, baseY + 0.72, z), Vector3.new(0.78, 0.4, 0.46), Color3.fromHex("#2E9E6B"), Enum.Material.Glass, "MkBankerLampShade", { transparency = 0.2, shadow = true })
-			local glow = ballP(plan, Vector3.new(x, baseY + 0.55, z), Vector3.new(0.62, 0.12, 0.34), warm, Enum.Material.Neon, "MkBankerLampGlow", { pulse = 0.08 })
-			if withLight then glow.light = { color = Color3.fromHex("#FFE9B8"), range = 9, brightness = 0.9 } end
-			return commit(plan)
-		end
-		bankerLamp(16.9, -2.85, true)
-		bankerLamp(17.55, 2.85, true)
-
-		-- Ореховые филёнки с латунным поясом по бокам зала.
-		do
-			local plan = {}
-			for _, sx in ipairs({ -1, 1 }) do
-				for _, span in ipairs({ { -15.4, -4.4 }, { 4.4, 15.4 } }) do
-					local z0, z1 = span[1], span[2]
-					block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), walnut, Enum.Material.WoodPlanks, "MkWainscot", { shadow = true })
-					block(plan, Vector3.new(sx * (innerX - 0.08), 5.4, (z0 + z1) / 2), Vector3.new(0.16, 0.16, z1 - z0), brass, Enum.Material.Metal, "MkWainscotRail")
-				end
-			end
-			commit(plan)
-		end
-
-	end
-
-	-- ═══════════════════════════════════════════════════════════════
 	--  v6.4 «ELEGANCE PASS»: архитектурная отделка и вторая волна
 	--  декора — карнизы, потолочные балки, филёнки, порталы входа,
 	--  ковровые дорожки, медальоны на полу, панно, кристаллические
@@ -1906,45 +1754,130 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		return commit(plan)
 	end
 
-	-- ── БАНК: тёмный орех, латунь, бархат и золото ───────────────
+	-- ── БАНК: «Золотая ротонда» — ар-деко сокровищница ────────────
 	if L.key == "Money" then
 		local gold = accent
 		local brass = Color3.fromHex("#C08A1E")
 		local brassD = Color3.fromHex("#7E5A16")
 		local warm = Color3.fromHex("#FFE3A8")
-		local walnut = Color3.fromHex("#5A3F2A")
-		local deep = Color3.fromHex("#10141F")
-		local burgD = Color3.fromHex("#4E1424")
+		local deep = Color3.fromHex("#2A1E12")
 
-		-- Потолочные балки из тёмного ореха (кессоны над залом).
-		do
-			local plan = {}
-			local y = ceilY - 0.28
-			for _, x in ipairs({ -14.5, -7.2, 7.2, 14.5 }) do
-				block(plan, Vector3.new(x, y, 0), Vector3.new(0.34, 0.34, 2 * innerZ - 0.5), walnut, Enum.Material.WoodPlanks, "MkCeilBeam", { shadow = true })
-			end
-			-- Поперечины — между пилястрами и подальше от подвесов.
-			for _, z in ipairs({ -9.6, 6.2 }) do
-				block(plan, Vector3.new(0, y + 0.02, z), Vector3.new(2 * innerX - 0.5, 0.3, 0.3), walnut, Enum.Material.WoodPlanks, "MkCeilBeam", { shadow = true })
-			end
-			commit(plan)
-		end
 		crown(brass, Enum.Material.Metal)
+		portal(brass, gold, Enum.Material.Metal)
 
-		-- Панно на задней стене в латунных рамах.
+		-- 1. Потолочная ротонда над ядром: два золотых кольца и спицы.
 		do
 			local plan = {}
-			local function backArt(cx, cy, w, h, text)
-				block(plan, Vector3.new(cx, cy, 15.93), Vector3.new(w + 0.36, h + 0.36, 0.14), brass, Enum.Material.Metal, "MkArtFrame", { shadow = true })
-				local face = block(plan, Vector3.new(cx, cy, 15.83), Vector3.new(w, h, 0.08), deep, Enum.Material.SmoothPlastic, "MkArtFace")
-				face.text = text
-				face.textFace = Enum.NormalId.Front
-				face.textColor = gold
+			local cy = ceilY - 0.52
+			ringP(plan, Vector3.new(0, cy, 7), 7.2, 20, 0.2, gold, Enum.Material.Neon, "MkRotundaRing", { pulse = 0.06 })
+			ringP(plan, Vector3.new(0, cy, 7), 4.9, 14, 0.14, warm, Enum.Material.Neon, "MkRotundaRing", { pulse = 0.08 })
+			for k = 0, 7 do
+				local ang = (k / 8) * 2 * math.pi + math.pi / 8
+				beamP(plan, Vector3.new(math.cos(ang) * 3.0, cy, 7 + math.sin(ang) * 3.0), Vector3.new(math.cos(ang) * 7.2, cy, 7 + math.sin(ang) * 7.2), 0.14, 0.14, brass, Enum.Material.Metal, "MkRotundaSpoke")
 			end
-			backArt(-14.5, 14.0, 5.2, 2.3, "ЗОЛОТО · ВАЛЮТА · КАПИТАЛ")
-			backArt(19.3, 14.0, 3.8, 2.3, "ДОВЕРИЕ\nи ВЫГОДА")
 			commit(plan)
 		end
+
+		-- 2. Большая люстра над входом: латунь, свечи и хрусталь.
+		do
+			local plan = {}
+			local cx, cy, cz, r = 0, 11.9, -8.6, 2.5
+			ringP(plan, Vector3.new(cx, cy, cz), r, 12, 0.2, brass, Enum.Material.Metal, "MkChandelierRing", { shadow = true })
+			ringP(plan, Vector3.new(cx, cy - 0.62, cz), r * 0.55, 8, 0.13, brassD, Enum.Material.Metal, "MkChandelierInner")
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi + math.pi / 4
+				beamP(plan, Vector3.new(cx, cy + 0.14, cz), Vector3.new(cx + math.cos(ang) * r, cy + 0.14, cz + math.sin(ang) * r), 0.11, 0.11, brass, Enum.Material.Metal, "MkChandelierSpoke")
+			end
+			local hub = ballP(plan, Vector3.new(cx, cy + 0.18, cz), Vector3.new(0.9, 0.62, 0.9), gold, Enum.Material.Metal, "MkChandelierHub", { shadow = true })
+			hub.light = { color = warm, range = 21, brightness = 1.4 }
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi
+				local px, pz = cx + math.cos(ang) * r, cz + math.sin(ang) * r
+				cylP(plan, Vector3.new(px, cy + 0.34, pz), 0.16, 0.44, "Y", Color3.fromHex("#F0E2C0"), Enum.Material.SmoothPlastic, "MkChandelierCandle")
+				ballP(plan, Vector3.new(px, cy + 0.7, pz), Vector3.new(0.38, 0.46, 0.38), warm, Enum.Material.Neon, "MkChandelierBulb", { pulse = 0.14 })
+			end
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi + math.pi / 4
+				local px, pz = cx + math.cos(ang) * r * 0.92, cz + math.sin(ang) * r * 0.92
+				ballP(plan, Vector3.new(px, cy - 0.66, pz), Vector3.new(0.2, 0.66, 0.2), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, "MkChandelierCrystal", { transparency = 0.2, pulse = 0.22 })
+			end
+			local roseY = ceilY - 0.08
+			cylP(plan, Vector3.new(cx, (roseY - 0.07 + cy + 0.18) / 2, cz), 0.12, roseY - 0.07 - cy - 0.18, "Y", brassD, Enum.Material.Metal, "MkChandelierChain")
+			cylP(plan, Vector3.new(cx, roseY, cz), 0.95, 0.14, "Y", brass, Enum.Material.Metal, "MkChandelierRose", { shadow = true })
+			commit(plan)
+		end
+
+		-- 3. Гигантский золотой медальон «$» на задней стене.
+		local function wallRing(plan, cx, cy, cz, r, n, thick, color, name, pulse)
+			local chord = 2 * r * math.sin(math.pi / n) + 0.05
+			for i = 0, n - 1 do
+				local a = (i / n) * 2 * math.pi + math.pi / n
+				block(plan, Vector3.new(cx + math.cos(a) * r, cy + math.sin(a) * r, cz), Vector3.new(chord, thick, 0.1), color, Enum.Material.Neon, name, { rot = CFrame.Angles(0, 0, a + math.pi / 2), pulse = pulse })
+			end
+		end
+		do
+			local plan = {}
+			local cy = 12.9
+			cylP(plan, Vector3.new(0, cy, 16.02), 6.0, 0.12, "Z", Color3.fromHex("#1A1420"), Enum.Material.Slate, "MkCoinBackdrop", { shadow = true })
+			cylP(plan, Vector3.new(0, cy, 15.92), 5.2, 0.1, "Z", Color3.fromHex("#E0A92E"), Enum.Material.Metal, "MkCoinDisc", { shadow = true })
+			wallRing(plan, 0, cy, 15.84, 2.45, 16, 0.16, warm, "MkCoinRing", 0.06)
+			wallRing(plan, 0, cy, 15.84, 1.85, 12, 0.1, gold, "MkCoinRing", 0.08)
+			local plate = block(plan, Vector3.new(0, cy, 15.80), Vector3.new(2.5, 2.5, 0.08), deep, Enum.Material.SmoothPlastic, "MkCoinFace", { shadow = true })
+			plate.text = "$"
+			plate.textFace = Enum.NormalId.Front
+			plate.textColor = gold
+			plate.light = { color = Color3.fromHex("#FFE3A8"), range = 19, brightness = 1.3 }
+			commit(plan)
+		end
+
+		-- 4. Четыре мраморные колонны с тёплыми шарами-лампами.
+		local function column(x, z)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.3, z), 1.6, 0.6, "Y", Color3.fromHex("#D9C7A3"), Enum.Material.Marble, "MkColumnBase", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 6.8, z), 0.96, 12.4, "Y", Color3.fromHex("#E7D8B8"), Enum.Material.Marble, "MkColumnShaft", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 2.6, z), 1.08, 0.18, "Y", gold, Enum.Material.Metal, "MkColumnBand")
+			cylP(plan, Vector3.new(x, floorY + 10.8, z), 1.08, 0.18, "Y", gold, Enum.Material.Metal, "MkColumnBand")
+			cylP(plan, Vector3.new(x, floorY + 12.9, z), 1.58, 0.6, "Y", brass, Enum.Material.Metal, "MkColumnCapital", { shadow = true })
+			local orb = ballP(plan, Vector3.new(x, floorY + 13.72, z), Vector3.new(0.9, 0.9, 0.9), warm, Enum.Material.Neon, "MkColumnOrb", { pulse = 0.14 })
+			orb.light = { color = Color3.fromHex("#FFE8B8"), range = 16, brightness = 1.05 }
+			return commit(plan)
+		end
+		column(-15.2, -10.5)
+		column(15.2, -10.5)
+		column(-15.2, 3.0)
+		column(15.2, 3.0)
+
+		-- 5. Сокровищницы-пьедесталы с башнями из золотых монет.
+		local function treasure(x, z, withLight)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.45, z), 2.2, 0.9, "Y", Color3.fromHex("#3A2C1E"), Enum.Material.Marble, "MkTreasureBase", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 0.98, z), 2.4, 0.16, "Y", Color3.fromHex("#20293C"), Enum.Material.Marble, "MkTreasureTop", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.1, z), 2.5, 0.08, "Y", gold, Enum.Material.Neon, "MkTreasureRing", { pulse = 0.08 })
+			cylP(plan, Vector3.new(x, floorY + 1.24, z), 1.6, 0.2, "Y", gold, Enum.Material.Metal, "MkCoinStack", { shadow = true })
+			cylP(plan, Vector3.new(x + 0.08, floorY + 1.44, z - 0.05), 1.38, 0.2, "Y", Color3.fromHex("#E0A92E"), Enum.Material.Metal, "MkCoinStack", { shadow = true })
+			cylP(plan, Vector3.new(x - 0.05, floorY + 1.64, z + 0.04), 1.14, 0.2, "Y", gold, Enum.Material.Metal, "MkCoinStack", { shadow = true })
+			local gem = ballP(plan, Vector3.new(x, floorY + 2.0, z), Vector3.new(0.5, 0.56, 0.5), Color3.fromHex("#FFF1C4"), Enum.Material.Neon, "MkCoinSpark", { pulse = 0.22 })
+			if withLight then gem.light = { color = Color3.fromHex("#FFDFA0"), range = 14, brightness = 1.0 } end
+			return commit(plan)
+		end
+		treasure(-18.6, -11.6, true)
+		treasure(18.6, -11.6, true)
+		treasure(-18.6, 11.4, false)
+		treasure(18.6, 11.4, false)
+
+		-- 6. Латунно-золотые бра с тёплыми шарами на боковых стенах.
+		local function sconce(sx, z)
+			local plan = {}
+			block(plan, Vector3.new(sx * (innerX - 0.05), 8.6, z), Vector3.new(0.1, 0.9, 0.42), brass, Enum.Material.Metal, "MkSconcePlate", { shadow = true })
+			block(plan, Vector3.new(sx * (innerX - 0.26), 8.24, z), Vector3.new(0.44, 0.1, 0.1), gold, Enum.Material.Metal, "MkSconceArm")
+			ballP(plan, Vector3.new(sx * (innerX - 0.56), 8.62, z), Vector3.new(0.62, 0.72, 0.62), warm, Enum.Material.Neon, "MkSconceGlobe", { pulse = 0.12 })
+			return commit(plan)
+		end
+		sconce(-1, -8.0)
+		sconce(-1, 12.0)
+		sconce(1, -8.0)
+		sconce(1, 12.0)
+
 	-- ═══════════════════════════════════════════════════════════════
 	--  v7.0 «DEEP BLUE» (Research): подводная станция «Голубая бездна».
 	--  В цехе остались только центральная колба, экраны и аллея —
