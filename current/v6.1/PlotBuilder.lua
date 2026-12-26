@@ -4442,7 +4442,7 @@ function PlotBuilder.build(index: number, config): Model
 	-- v7.6: мраморный ковёр и канты доведены до окружности площади (z −19.05)
 	-- и уходят под безель — стык с кругом без разрыва.
 	do
-		local z0, z1 = -(half - 0.35), -19.05
+		local z0, z1 = -(half - 0.35), (P.PlazaOffsetZ or 0) - 19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
 		local navy = Color3.fromHex("#161E2E")
@@ -4469,6 +4469,7 @@ function PlotBuilder.build(index: number, config): Model
 	}
 	do
 		local sideEndInner = 19.05
+		local plazaZ = P.PlazaOffsetZ or 0
 		local function buildCarpet(pathName: string, a0: number, a1: number, alongZ: boolean)
 			local theme = pathThemes[pathName]
 			if not theme then return end
@@ -4476,7 +4477,7 @@ function PlotBuilder.build(index: number, config): Model
 				if alongZ then
 					return plotSlab(partName, latC, alongC, latW, alongLen, topY, thick, color, material, opts)
 				end
-				return plotSlab(partName, alongC, latC, alongLen, latW, topY, thick, color, material, opts)
+				return plotSlab(partName, alongC, plazaZ + latC, alongLen, latW, topY, thick, color, material, opts)
 			end
 			local mid = (a0 + a1) / 2
 			local len = math.abs(a1 - a0)
@@ -4491,7 +4492,7 @@ function PlotBuilder.build(index: number, config): Model
 			strip("PathMedalRim", a, 0, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
 			strip("PathMedal", a, 0, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
 			local mdx, mdz = 0, a
-			if not alongZ then mdx, mdz = a, 0 end
+			if not alongZ then mdx, mdz = a, plazaZ end
 			topDisc(frame, mdx, mdz, 0.62, 0.06, 1.35, theme.rail, Enum.Material.Neon, "PathMedalDot", model)
 		end
 		local function carpetOuter(key: string, alongZ: boolean): number
@@ -4500,14 +4501,16 @@ function PlotBuilder.build(index: number, config): Model
 		end
 		buildCarpet("PathSideL", carpetOuter("Money", false), -sideEndInner, false)
 		buildCarpet("PathSideR", carpetOuter("Research", false), sideEndInner, false)
-		buildCarpet("PathBack", carpetOuter("Upgrade", true), sideEndInner, true)
+		buildCarpet("PathBack", carpetOuter("Upgrade", true), plazaZ + sideEndInner, true)
 	end
 
 	-- 6. v7.3 «Сияющий компас»: тёмный безель r=20, слоновая кость r=16,
 	-- полночный центральный диск r=10 и четыре луча-стрелки к фабрикам и воротам.
-	topDisc(frame, 0, 0, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, Color3.fromHex("#232D40"), Enum.Material.Concrete, "PlazaTrim", model)
-	topDisc(frame, 0, 0, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
-	topDisc(frame, 0, 0, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, Color3.fromHex("#182133"), Enum.Material.Marble, "PlazaInlay", model)
+	-- v8.5: центр площади/пульта сдвинут к воротам на P.PlazaOffsetZ (-18).
+	local PZ = P.PlazaOffsetZ or 0
+	topDisc(frame, 0, PZ, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, Color3.fromHex("#232D40"), Enum.Material.Concrete, "PlazaTrim", model)
+	topDisc(frame, 0, PZ, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
+	topDisc(frame, 0, PZ, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, Color3.fromHex("#182133"), Enum.Material.Marble, "PlazaInlay", model)
 
 	local axes = {
 		{ a = 0,            rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF"), base = Color3.fromHex("#14324A") }, -- Research (+X)
@@ -4521,7 +4524,7 @@ function PlotBuilder.build(index: number, config): Model
 	do
 		for k = 2, 30, 4 do
 			local a = k * (2 * math.pi / 32)
-			plotSlab("PlazaBezelTick", math.cos(a) * 19.2, math.sin(a) * 19.2, 1.05, 0.24, 1.28, 0.06, brass, Enum.Material.Metal, { yaw = -a })
+			plotSlab("PlazaBezelTick", math.cos(a) * 19.2, PZ + math.sin(a) * 19.2, 1.05, 0.24, 1.28, 0.06, brass, Enum.Material.Metal, { yaw = -a })
 		end
 	end
 
@@ -4532,23 +4535,23 @@ function PlotBuilder.build(index: number, config): Model
 			local ux, uz = math.cos(ax.a), math.sin(ax.a)
 			-- Луч через безель: река цеха пересекает тёмное кольцо площади.
 			local rayMid, rayLen = (20.35 + 15.60) / 2, 20.35 - 15.60
-			plotSlab("PlazaBezelRay", ux * rayMid, uz * rayMid, rayLen, 0.34, 1.29, 0.10, ax.rail, Enum.Material.Neon, { yaw = -ax.a, pulse = 0.06 })
+			plotSlab("PlazaBezelRay", ux * rayMid, PZ + uz * rayMid, rayLen, 0.34, 1.29, 0.10, ax.rail, Enum.Material.Neon, { yaw = -ax.a, pulse = 0.06 })
 			-- Трёхслойная стрелка-ромб: латунь → тёмный мрамор → цветное ядро.
-			plotSlab("PlazaArmRim", ux * rc, uz * rc, 5.02, 5.02, 1.44, 0.16, brass, Enum.Material.Metal, { yaw = math.rad(45) })
-			plotSlab("PlazaArmBase", ux * rc, uz * rc, 4.58, 4.58, 1.46, 0.16, ax.base, Enum.Material.Marble, { yaw = math.rad(45) })
-			plotSlab("PlazaArmCore", ux * rc, uz * rc, 3.06, 3.06, 1.48, 0.16, ax.rail, Enum.Material.SmoothPlastic, { yaw = math.rad(45) })
+			plotSlab("PlazaArmRim", ux * rc, PZ + uz * rc, 5.02, 5.02, 1.44, 0.16, brass, Enum.Material.Metal, { yaw = math.rad(45) })
+			plotSlab("PlazaArmBase", ux * rc, PZ + uz * rc, 4.58, 4.58, 1.46, 0.16, ax.base, Enum.Material.Marble, { yaw = math.rad(45) })
+			plotSlab("PlazaArmCore", ux * rc, PZ + uz * rc, 3.06, 3.06, 1.48, 0.16, ax.rail, Enum.Material.SmoothPlastic, { yaw = math.rad(45) })
 			local rs0, rs1 = 8.75, 15.60
-			plotSlab("PlazaArmSpine", ux * ((rs0 + rs1) / 2), uz * ((rs0 + rs1) / 2), rs1 - rs0, 0.26, 1.54, 0.12, ax.inner, Enum.Material.Neon, { yaw = -ax.a, pulse = 0.06 })
-			topDisc(frame, ux * rc, uz * rc, 1.9, 0.14, 1.51, brassHi, Enum.Material.Metal, "PlazaArmSealRim", model)
-			topDisc(frame, ux * rc, uz * rc, 1.4, 0.14, 1.56, cream, Enum.Material.Marble, "PlazaArmSeal", model)
-			topDisc(frame, ux * rc, uz * rc, 0.6, 0.12, 1.60, ax.rail, Enum.Material.Neon, "PlazaArmSealDot", model)
+			plotSlab("PlazaArmSpine", ux * ((rs0 + rs1) / 2), PZ + uz * ((rs0 + rs1) / 2), rs1 - rs0, 0.26, 1.54, 0.12, ax.inner, Enum.Material.Neon, { yaw = -ax.a, pulse = 0.06 })
+			topDisc(frame, ux * rc, PZ + uz * rc, 1.9, 0.14, 1.51, brassHi, Enum.Material.Metal, "PlazaArmSealRim", model)
+			topDisc(frame, ux * rc, PZ + uz * rc, 1.4, 0.14, 1.56, cream, Enum.Material.Marble, "PlazaArmSeal", model)
+			topDisc(frame, ux * rc, PZ + uz * rc, 0.6, 0.12, 1.60, ax.rail, Enum.Material.Neon, "PlazaArmSealDot", model)
 		end
 	end
 
 	-- 6в. Розетки на диагоналях — бирюзовые печати на слоновой кости.
 	do
 		for _, a in { math.rad(45), math.rad(135), math.rad(225), math.rad(315) } do
-			local rx, rz = math.cos(a) * 12.6, math.sin(a) * 12.6
+			local rx, rz = math.cos(a) * 12.6, PZ + math.sin(a) * 12.6
 			topDisc(frame, rx, rz, 2.9, 0.14, 1.38, brass, Enum.Material.Metal, "PlazaRosetteRim", model)
 			topDisc(frame, rx, rz, 2.3, 0.14, 1.42, Color3.fromHex("#1B2434"), Enum.Material.Marble, "PlazaRosetteMid", model)
 			topDisc(frame, rx, rz, 1.4, 0.12, 1.46, config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaRosetteCore", model)
@@ -4560,7 +4563,7 @@ function PlotBuilder.build(index: number, config): Model
 	do
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
-				local px, pz = sx * 15.7, sz * 15.7
+				local px, pz = sx * 15.7, PZ + sz * 15.7
 				local pm = MapBuilder.model("CompassPylon", model)
 				part({
 					pos = frame * CFrame.new(px, 2.91, pz), size = Vector3.new(0.62, 3.82, 0.62),
@@ -4587,7 +4590,7 @@ function PlotBuilder.build(index: number, config): Model
 	end
 
 	-- 8. Тотем, указатели, процедурные деревья и фонари.
-	local totem = PlotBuilder.totem(frame, index, config, model)
+	local totem = PlotBuilder.totem(frame * CFrame.new(0, 0, PZ), index, config, model)
 	totem.Parent = model
 	for i, dpos in P.Decor do
 		local origin = frame * CFrame.new(dpos.X, LEVELS.PlotFloorTop, dpos.Y)

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.4-flush-fences-compact"
+MapConfig.Version = "8.5-console-near-exit"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -335,6 +335,7 @@ MapConfig.Plots = {
 	EntryPathWidth       = 14,
 	PlazaRadius    = 16,
 	PlazaTrim      = 20,      -- окаймление площади (дорожки заканчиваются на r=20)
+	PlazaOffsetZ   = -18,     -- v8.5: площадь, пульт и цеха сдвинуты к воротам (центр площади z = -18)
 	BorderWidth    = 3,       -- отмостка по периметру
 	AuditEpsilon   = 0.2,     -- допуск аудита границ участка, studs
 	RingRadius     = nil,     -- считается ниже (= 367.7)
@@ -365,7 +366,7 @@ MapConfig.Plots = {
 
 	Money = {
 		key = "Money",
-		offset = Vector3.new(-43, 0, 0),
+		offset = Vector3.new(-43, 0, -18),
 		size   = Vector3.new(46, 16, 34),
 		rotY   = -90,
 		label  = "БАНК",
@@ -528,7 +529,7 @@ MapConfig.Plots = {
 
 	Research = {
 		key = "Research",
-		offset = Vector3.new(43, 0, 0),
+		offset = Vector3.new(43, 0, -18),
 		size   = Vector3.new(46, 15, 34),
 		rotY   = 90,
 		label  = "ЛАБОРАТОРИЯ",
@@ -620,7 +621,7 @@ MapConfig.Plots = {
 
 	Upgrade = {
 		key = "Upgrade",
-		offset = Vector3.new(0, 0, 43),
+		offset = Vector3.new(0, 0, 25),
 		size   = Vector3.new(44, 16, 34),
 		rotY   = 0,
 		label  = "БАШНЯ ДНК",
@@ -695,13 +696,13 @@ MapConfig.Plots = {
 	-- Дорожки подходят к ступеням, не заходя под них и под корпус.
 	-- Границы x/z рассчитаны по наружной кромке внешней ступени.
 	Paths = {
-		{ name = "PathMain",  x0 = -5,      z0 = -65,    x1 = 5,       z1 = -20 },
-		{ name = "PathSideL", x0 = -22.745, z0 = -7,     x1 = -20,     z1 = 7 },
-		{ name = "PathSideR", x0 = 20,      z0 = -7,     x1 = 22.745,  z1 = 7 },
-		{ name = "PathBack",  x0 = -8,      z0 = 20,     x1 = 8,       z1 = 22.745 },
+		{ name = "PathMain",  x0 = -5,      z0 = -65,    x1 = 5,       z1 = -38 },
+		{ name = "PathSideL", x0 = -22.745, z0 = -25,    x1 = -20,     z1 = -11 },
+		{ name = "PathSideR", x0 = 20,      z0 = -25,    x1 = 22.745,  z1 = -11 },
+		{ name = "PathBack",  x0 = -8,      z0 = 2,      x1 = 8,       z1 = 4.745 },
 	},
 
-	Decor   = { Vector2.new(-60, -54), Vector2.new(60, -54), Vector2.new(-60, 51), Vector2.new(60, 51) },
+	Decor   = { Vector2.new(-54, -54), Vector2.new(54, -54), Vector2.new(-54, 54), Vector2.new(54, 54) },
 	Lamps   = { Vector2.new(-18, -58), Vector2.new(18, -58) },
 	SpawnPos = Vector3.new(0, 1.5, -57), -- нижняя грань ровно на PlotFloorTop
 	TotemSize = Vector2.new(8, 8),
@@ -951,6 +952,8 @@ end
 -- v8.4 «ЗАБОРЫ ВПРИТЫК»: 8 участков 130×130 стоят вплотную (Gap = 0)
 -- квадратом вокруг двора 260×260; на каждой стороне два участка
 -- соприкасаются заборами, входы всех восьми смотрят в центр.
+-- v8.5 «ПУЛЬТ БЛИЖЕ К ВЫХОДУ»: площадь, пульт и три цеха сдвинуты
+-- на 18 студов к воротам (PlazaOffsetZ = -18); заборы и ворота на месте.
 do
 	local P = MapConfig.Plots
 	P.WalkWidth = 12                                 -- 12: ширина дорожек к воротам (не зависит от Gap)
@@ -1164,7 +1167,7 @@ function MapConfig.validate(): boolean
 				penOBB(plotOBB2(idx, table.unpack(boxes[key])), plotOBB2(idx, fr[2], fr[3], fr[4], fr[5])))
 		end
 		-- цех × площадь
-		local w = MapConfig.Plots.localToWorld(idx, 0, 0)
+		local w = MapConfig.Plots.localToWorld(idx, 0, P.PlazaOffsetZ or 0)
 		chk(string.format("%s × площадь", key), penCircleOBB(w.X, w.Z, P.PlazaTrim, plotOBB2(idx, table.unpack(boxes[key]))))
 	end
 	-- дорожки
@@ -1173,7 +1176,7 @@ function MapConfig.validate(): boolean
 		for _, key in keys do
 			chk(string.format("%s × %s", path.name, key), penOBB(po, plotOBB2(idx, table.unpack(boxes[key]))))
 		end
-		local w = MapConfig.Plots.localToWorld(idx, 0, 0)
+		local w = MapConfig.Plots.localToWorld(idx, 0, P.PlazaOffsetZ or 0)
 		chk(string.format("%s × площадь", path.name), penCircleOBB(w.X, w.Z, P.PlazaTrim, po))
 		for _, fr in fences do
 			chk(string.format("%s × %s", path.name, fr[1]), penOBB(po, plotOBB2(idx, fr[2], fr[3], fr[4], fr[5])))
@@ -1196,7 +1199,7 @@ function MapConfig.validate(): boolean
 		for _, path in P.Paths do
 			chk(string.format("декор%d × %s", i, path.name), penCircleOBB(wd.X, wd.Z, 4.5, plotOBB2(idx, path.x0, path.z0, path.x1, path.z1)))
 		end
-		local w0 = MapConfig.Plots.localToWorld(idx, 0, 0)
+		local w0 = MapConfig.Plots.localToWorld(idx, 0, P.PlazaOffsetZ or 0)
 		chk(string.format("декор%d × площадь", i), penCircleCircle(wd.X, wd.Z, 4.5, w0.X, w0.Z, P.PlazaTrim))
 		for j, d2 in P.Decor do
 			if j > i then
@@ -1487,6 +1490,10 @@ function MapConfig.validate(): boolean
 		or math.abs(P.BlockHalf - blockHalf) > EPS then
 		table.insert(problems, string.format("квадрат 2×2×2: поля геометрии (WalkWidth=%.1f RowOffset=%.1f CourtHalf=%.1f BlockHalf=%.1f) не сходятся с Size/Gap",
 			P.WalkWidth, P.RowOffset, P.CourtHalf, P.BlockHalf))
+	end
+	pairs += 1
+	if type(P.PlazaOffsetZ) ~= "number" or math.abs(P.PlazaOffsetZ) + P.PlazaTrim >= half - P.BorderWidth then
+		table.insert(problems, "площадь участка: PlazaOffsetZ выводит площадь за отмостку")
 	end
 	if math.abs(MapConfig.RingRoad.InnerHalf - roadInner) > EPS or math.abs(MapConfig.RingRoad.OuterHalf - roadOuter) > EPS then
 		table.insert(problems, string.format("кольцевая: края %.1f..%.1f не совпадают с квадратом баз %.1f..%.1f",
