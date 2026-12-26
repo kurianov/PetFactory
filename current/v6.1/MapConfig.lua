@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.5-console-near-exit"
+MapConfig.Version = "8.6-rebuilt-banner"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════

@@ -3930,52 +3930,216 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 		color = darken(accent.color, 0.16), material = Enum.Material.SmoothPlastic,
 		name = "TotemPillar", collide = true, shadow = true, parent = m,
 	})
+	-- ═══════════════════════════════════════════════════════════
+	--  v8.6 БАННЕР УЧАСТКА: двусторонняя латунная рама-шкатулка с
+	--  тёмным табло, неоновыми линиями, самоцветом-короной и
+	--  бриллиантами на углах; крепится к колонне тотема шеей и двумя
+	--  подкосами. Табло («TotemBoard») — прямой потомок Totem: его
+	--  обновляет PlotBuilder.setSign (OwnerName/PlotLabel/ProdLabel).
+	-- ═══════════════════════════════════════════════════════════
+	local frameC = darken(accent.color, 0.45)
+	local boardC = Color3.fromHex("#0C1424")
+	local panelC = Color3.fromHex("#17233A")
+	local canvas = Vector2.new(768, 300)
+
+	-- Несущая шея (мостит колонну и нижнюю перекладину) и латунный воротник.
 	part({
-		pos = plotFrame * CFrame.new(0, 8.4, -1.8), size = Vector3.new(17.2, 1.0, 4.8),
-		color = darken(accent.color, 0.28), material = Enum.Material.Metal,
-		name = "TotemShoulder", shadow = true, parent = m,
+		pos = plotFrame * CFrame.new(0, 7.72, -1.45), size = Vector3.new(2.6, 1.25, 3.6),
+		color = frameC, material = Enum.Material.Metal,
+		name = "BannerNeck", shadow = true, parent = m,
 	})
 	part({
-		pos = plotFrame * CFrame.new(0, 10.9, -2.8), size = Vector3.new(16.5, 8.0, 0.62),
-		color = darken(accent.color, 0.28), material = Enum.Material.SmoothPlastic,
-		name = "TotemFrame", shadow = true, parent = m,
+		pos = plotFrame * CFrame.new(0, 7.36, -0.35), size = Vector3.new(3.1, 0.28, 2.6),
+		color = brass, material = Enum.Material.Metal,
+		name = "BannerCollar", shadow = true, parent = m,
 	})
+	-- Два латунных подкоса от колонны к нижней перекладине рамы.
+	for _, sx in { -1, 1 } do
+		MapBuilder.beam(
+			(plotFrame * Vector3.new(sx * 1.95, 6.95, -0.5)),
+			(plotFrame * Vector3.new(sx * 4.55, 8.35, -2.85)),
+			0.32, 0.32,
+			{ color = brass, material = Enum.Material.Metal, name = "BannerStay", shadow = true, parent = m }
+		)
+	end
+
+	-- Рама-шкатулка: 4 латунных бруса вокруг табло (сквозная, видна с обеих сторон).
+	local frameY, railT, railD = 11.05, 0.42, 0.86
+	local boardW, boardH = 12.8, 5.0
+	part({
+		pos = plotFrame * CFrame.new(0, 13.70, -3.05), size = Vector3.new(13.64, railT, railD),
+		color = brass, material = Enum.Material.Metal,
+		name = "BannerRailTop", shadow = true, parent = m,
+	})
+	part({
+		pos = plotFrame * CFrame.new(0, 8.40, -3.05), size = Vector3.new(13.64, railT, railD),
+		color = brass, material = Enum.Material.Metal,
+		name = "BannerRailBottom", shadow = true, parent = m,
+	})
+	for _, sx in { -1, 1 } do
+		part({
+			pos = plotFrame * CFrame.new(sx * 6.61, frameY, -3.05), size = Vector3.new(railT, 4.88, railD),
+			color = brass, material = Enum.Material.Metal,
+			name = "BannerRailSide", shadow = true, parent = m,
+		})
+	end
+	-- Бриллиантовые накладки на углах рамы (сквозные, на обе стороны).
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			part({
+				pos = plotFrame * CFrame.new(sx * 6.61, frameY + sy * 2.65, -3.05) * CFrame.Angles(0, 0, math.rad(45)),
+				size = Vector3.new(0.74, 0.74, 1.0),
+				color = brassHi, material = Enum.Material.Metal,
+				name = "BannerCornerJewel", shadow = true, parent = m,
+			})
+		end
+	end
+	-- Корона-самоцвет над верхней перекладиной.
+	part({
+		pos = plotFrame * CFrame.new(0, 14.48, -3.05) * CFrame.Angles(0, 0, math.rad(45)),
+		size = Vector3.new(1.36, 1.36, 0.62),
+		color = brassHi, material = Enum.Material.Metal,
+		name = "BannerCrest", shadow = true, parent = m,
+	})
+	local crestGem = part({
+		pos = plotFrame * CFrame.new(0, 14.48, -3.05) * CFrame.Angles(0, 0, math.rad(45)),
+		size = Vector3.new(0.74, 0.74, 0.72),
+		color = accent.color, material = Enum.Material.Neon,
+		name = "BannerCrestGem", parent = m,
+	})
+	MapBuilder.tag(crestGem, "Pulse")
+	crestGem:SetAttribute("PulseAmount", 0.12)
+	for _, sx in { -1, 1 } do
+		ball({
+			pos = plotFrame * CFrame.new(sx * 1.72, 14.02, -3.05), diameter = 0.44,
+			color = brassHi, material = Enum.Material.Metal,
+			name = "BannerCrestOrb", shadow = true, parent = m,
+		})
+	end
+
+	-- Тёмное табло (лицевая и тыльная стороны) с неоновыми линиями по краям.
 	local board = part({
-		pos = plotFrame * CFrame.new(0, 10.9, -3.18), size = Vector3.new(15.6, 7.15, 0.28),
-		color = Color3.fromHex("#0E131E"), material = Enum.Material.SmoothPlastic,
+		pos = plotFrame * CFrame.new(0, frameY, -3.05), size = Vector3.new(boardW, boardH, 0.46),
+		color = boardC, material = Enum.Material.SmoothPlastic,
 		name = "TotemBoard", parent = m,
 	})
-	local title, gui = addTextFace(board, Enum.NormalId.Front, "СВОБОДНЫЙ УЧАСТОК", Color3.new(1, 1, 1), "OwnerName")
-	title.Position = UDim2.fromScale(0.18, 0.06)
-	title.Size = UDim2.fromScale(0.80, 0.35)
-	local backTitle = addTextFace(board, Enum.NormalId.Back, "СВОБОДНЫЙ УЧАСТОК", Color3.new(1, 1, 1), "OwnerNameBack")
-	backTitle.Position = UDim2.fromScale(0.02, 0.06)
-	backTitle.Size = UDim2.fromScale(0.96, 0.35)
+	for _, sz in { -1, 1 } do
+		local zEdge = -3.05 + sz * 0.27
+		for _, gy in { 13.36, 8.74 } do
+			local glow = part({
+				pos = plotFrame * CFrame.new(0, gy, zEdge), size = Vector3.new(11.9, 0.08, 0.10),
+				color = accent.color, material = Enum.Material.Neon,
+				name = "BannerGlow", parent = m,
+			})
+			glow.CanCollide = false
+			MapBuilder.tag(glow, "Pulse")
+			glow:SetAttribute("PulseAmount", 0.08)
+		end
+	end
 
-	local sub = Instance.new("TextLabel")
-	sub.Name = "PlotLabel"
-	sub.Size = UDim2.fromScale(0.82, 0.25)
-	sub.Position = UDim2.fromScale(0.16, 0.45)
-	sub.BackgroundTransparency = 1
-	sub.Font = Enum.Font.FredokaOne
-	sub.TextScaled = true
-	sub.TextColor3 = accent.color
-	sub.TextStrokeColor3 = Color3.fromHex("#0A0D15")
-	sub.TextStrokeTransparency = 0.35
-	sub.Text = string.format("%s · №%02d", accent.name, index)
-	sub.Parent = gui
+	-- Двусторонняя лицевая часть: имя владельца, питомец/номер, выработка.
+	local function bannerFace(face: Enum.NormalId, titleName: string)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = titleName .. "Gui"
+		gui.Face = face
+		gui.CanvasSize = canvas
+		gui.LightInfluence = 0
+		gui.Parent = board
 
-	local prod = Instance.new("TextLabel")
-	prod.Name = "ProdLabel"
-	prod.Size = UDim2.fromScale(0.82, 0.2)
-	prod.Position = UDim2.fromScale(0.16, 0.73)
-	prod.BackgroundTransparency = 1
-	prod.Font = Enum.Font.FredokaOne
-	prod.TextScaled = true
-	prod.TextColor3 = Color3.fromHex("#CFD4E8")
-	prod.Text = "0 / мин"
-	prod.Parent = gui
-	addAnimalMark(m, plotFrame * CFrame.new(0, 10.9, -3.38), accent.color)
+		local panel = Instance.new("Frame")
+		panel.Name = "BannerPanel"
+		panel.Position = UDim2.fromScale(0.028, 0.05)
+		panel.Size = UDim2.fromScale(0.944, 0.90)
+		panel.BackgroundColor3 = panelC
+		panel.BackgroundTransparency = 0.55
+		panel.BorderSizePixel = 0
+		panel.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 16)
+		corner.Parent = panel
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = accent.color
+		stroke.Thickness = 1.5
+		stroke.Transparency = 0.45
+		stroke.Parent = panel
+
+		local title = Instance.new("TextLabel")
+		title.Name = titleName
+		title.Position = UDim2.fromScale(0.06, 0.085)
+		title.Size = UDim2.fromScale(0.88, 0.34)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.FredokaOne
+		title.TextScaled = true
+		title.TextWrapped = true
+		title.TextColor3 = Color3.new(1, 1, 1)
+		title.TextStrokeColor3 = Color3.fromHex("#050912")
+		title.TextStrokeTransparency = 0.25
+		title.Text = "СВОБОДНЫЙ УЧАСТОК"
+		title.Parent = gui
+
+		local line = Instance.new("Frame")
+		line.Name = "BannerRule"
+		line.Position = UDim2.fromScale(0.16, 0.445)
+		line.Size = UDim2.fromScale(0.68, 0.012)
+		line.BackgroundColor3 = accent.color
+		line.BackgroundTransparency = 0.1
+		line.BorderSizePixel = 0
+		line.Parent = gui
+		for _, sx in { -1, 1 } do
+			local dot = Instance.new("Frame")
+			dot.Name = "BannerRuleGem"
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.fromScale(0.5 + sx * 0.355, 0.451)
+			dot.Size = UDim2.new(0, 12, 0, 12)
+			dot.BackgroundColor3 = accent.color
+			dot.BorderSizePixel = 0
+			dot.Rotation = 45
+			dot.Parent = gui
+		end
+
+		local sub = Instance.new("TextLabel")
+		sub.Name = "PlotLabel"
+		sub.Position = UDim2.fromScale(0.06, 0.485)
+		sub.Size = UDim2.fromScale(0.88, 0.25)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.FredokaOne
+		sub.TextScaled = true
+		sub.TextColor3 = accent.color
+		sub.TextStrokeColor3 = Color3.fromHex("#050912")
+		sub.TextStrokeTransparency = 0.35
+		sub.Text = string.format("%s · №%02d", accent.name, index)
+		sub.Parent = gui
+
+		local pill = Instance.new("Frame")
+		pill.Name = "ProdPill"
+		pill.Position = UDim2.fromScale(0.30, 0.775)
+		pill.Size = UDim2.fromScale(0.40, 0.17)
+		pill.BackgroundColor3 = panelC
+		pill.BackgroundTransparency = 0.05
+		pill.BorderSizePixel = 0
+		pill.Parent = gui
+		local pillCorner = Instance.new("UICorner")
+		pillCorner.CornerRadius = UDim.new(0, 18)
+		pillCorner.Parent = pill
+		local pillStroke = Instance.new("UIStroke")
+		pillStroke.Color = accent.color
+		pillStroke.Thickness = 1.5
+		pillStroke.Transparency = 0.15
+		pillStroke.Parent = pill
+
+		local prod = Instance.new("TextLabel")
+		prod.Name = "ProdLabel"
+		prod.Position = UDim2.fromScale(0.04, 0.04)
+		prod.Size = UDim2.fromScale(0.92, 0.92)
+		prod.BackgroundTransparency = 1
+		prod.Font = Enum.Font.GothamBold
+		prod.TextScaled = true
+		prod.TextColor3 = Color3.fromHex("#E8ECF7")
+		prod.Text = "0 / мин"
+		prod.Parent = pill
+	end
+	bannerFace(Enum.NormalId.Front, "OwnerName")
+	bannerFace(Enum.NormalId.Back, "OwnerNameBack")
 
 	-- Луч-маяк только косметический и не блокирует камеру.
 	local beacon = part({
