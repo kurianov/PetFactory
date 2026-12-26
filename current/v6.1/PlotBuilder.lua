@@ -5078,9 +5078,19 @@ function PlotBuilder.build(index: number, config): Model
 	local brass = Color3.fromHex("#D9A85A")
 	local brassHi = Color3.fromHex("#F0C878")
 	local cream = config.color("Hub")
-	-- v8.12: единый стиль всех дорожек базы — как у жёлтой фабрики (банка):
-	-- мрамор #3B2C1E с золотыми кантами #FFE3A8 и жилой #FFC642.
-	local PATH_BANK = { base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") }
+	-- v8.13: форма дорожек едина (плита 14 + мрамор 7.2 + канты/жила/печати),
+	-- а цвета — фабрик: банк (жёлтая) — золото/коричневый мрамор, лаборатория —
+	-- синий/голубой, башня ДНК — фиолетовый; аллея от ворот — в акцентном цвете участка.
+	local PATH_BANK = { slab = Color3.fromHex("#C9B896"), base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") }
+	local PATH_RESEARCH = { slab = Color3.fromHex("#A3BFD4"), base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") }
+	local PATH_UPGRADE = { slab = Color3.fromHex("#B7A9D6"), base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE") }
+	local PATH_GATE = {
+		slab = accent.color:Lerp(Color3.fromHex("#C9B896"), 0.72),
+		base = Color3.fromHex("#161E2E"),
+		rail = accent.color,
+		inner = lighten(accent.color, 0.6),
+	}
+	local pathSlabC = { PathMain = PATH_GATE.slab, PathSideL = PATH_BANK.slab, PathSideR = PATH_RESEARCH.slab, PathBack = PATH_UPGRADE.slab }
 
 	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
 	-- v7.9: фабрики остаются на штатных местах из MapConfig (расстояние между
@@ -5136,36 +5146,35 @@ function PlotBuilder.build(index: number, config): Model
 		end
 		local cx = (bx0 + bx1) / 2
 		local cz = (bz0 + bz1) / 2
-		surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathC, Enum.Material.SmoothPlastic, path.name, model, true)
+		surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathSlabC[path.name] or pathC, Enum.Material.SmoothPlastic, path.name, model, true)
 	end
 
-	-- 5а. v8.12: аллея от ворот — в едином стиле жёлтой фабрики (банка):
-	-- мраморная дорожка #3B2C1E (7.2) с золотыми кантами #FFE3A8 и жилой #FFC642,
-	-- звёздами-медальонами; доведена до окружности площади (z −19.05) под безель.
+	-- 5а. v8.13: аллея от ворот — та же форма 7.2, но в акцентном цвете участка:
+	-- тёмный мрамор #161E2E, неоновые канты lighten(accent, 0.6) и жила accent.color,
+	-- звёзды-медальоны; доведена до окружности площади (z −19.05) под безель.
 	do
 		local z0, z1 = -(half - 0.35), (P.PlazaOffsetZ or 0) - 19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
-		plotSlab("PathMainRunner", 0, cz, 7.2, len, 1.20, 0.10, PATH_BANK.base, Enum.Material.Marble)
+		plotSlab("PathMainRunner", 0, cz, 7.2, len, 1.20, 0.10, PATH_GATE.base, Enum.Material.Marble)
 		for _, sx in { -1, 1 } do
-			plotSlab("PathMainPiping", sx * 3.49, cz, 0.22, len, 1.225, 0.06, PATH_BANK.inner, Enum.Material.Neon)
+			plotSlab("PathMainPiping", sx * 3.49, cz, 0.22, len, 1.225, 0.06, PATH_GATE.inner, Enum.Material.Neon)
 		end
-		plotSlab("PathMainSpine", 0, cz, 0.16, len, 1.27, 0.08, PATH_BANK.rail, Enum.Material.Neon, { pulse = 0.06 })
+		plotSlab("PathMainSpine", 0, cz, 0.16, len, 1.27, 0.08, PATH_GATE.rail, Enum.Material.Neon, { pulse = 0.06 })
 		for _, mz in { z0 + len * 0.223, z0 + len * 0.777 } do
 			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
 			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
-			topDisc(frame, 0, mz, 0.62, 0.06, 1.35, PATH_BANK.rail, Enum.Material.Neon, "PathMainMedalDot", model)
+			topDisc(frame, 0, mz, 0.62, 0.06, 1.35, PATH_GATE.rail, Enum.Material.Neon, "PathMainMedalDot", model)
 		end
 	end
 
 	-- 5б. v7.3 «Ковры трёх цехов»: цветные дорожки от ступеней фабрик до
 	-- безеля площади — продолжение внутренних аллей (те же мраморы и неон).
-	-- v8.12: все дорожки базы (банк, лаборатория, башня ДНК) — одинаковые,
-	-- как у жёлтой фабрики: тот же мрамор #3B2C1E и золотые канты/жила.
+	-- v8.13: те же форма и материалы, а цвета — своих фабрик.
 	local pathThemes = {
 		PathSideL = PATH_BANK,
-		PathSideR = PATH_BANK,
-		PathBack  = PATH_BANK,
+		PathSideR = PATH_RESEARCH,
+		PathBack  = PATH_UPGRADE,
 	}
 	do
 		local sideEndInner = 19.05
@@ -5212,12 +5221,12 @@ function PlotBuilder.build(index: number, config): Model
 	topDisc(frame, 0, PZ, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
 	topDisc(frame, 0, PZ, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, Color3.fromHex("#182133"), Enum.Material.Marble, "PlazaInlay", model)
 
-	-- v8.12: лучи-стрелки компаса на площади — в едином стиле дорожек (золото/мрамор банка).
+	-- v8.13: лучи-стрелки компаса — в цветах дорожек своих фабрик (и акцента у ворот).
 	local axes = {
-		{ a = 0,            rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Research (+X)
-		{ a = math.pi / 2,  rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Upgrade (+Z)
-		{ a = math.pi,      rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Money (−X)
-		{ a = -math.pi / 2, rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Gate (−Z)
+		{ a = 0,            rail = PATH_RESEARCH.rail, inner = PATH_RESEARCH.inner, base = PATH_RESEARCH.base }, -- Research (+X)
+		{ a = math.pi / 2,  rail = PATH_UPGRADE.rail,  inner = PATH_UPGRADE.inner,  base = PATH_UPGRADE.base },  -- Upgrade (+Z)
+		{ a = math.pi,      rail = PATH_BANK.rail,     inner = PATH_BANK.inner,     base = PATH_BANK.base },     -- Money (−X)
+		{ a = -math.pi / 2, rail = PATH_GATE.rail,     inner = PATH_GATE.inner,     base = Color3.fromHex("#1A2233") }, -- Gate (−Z)
 	}
 
 	-- 6а. Безель: 8 латунных рисок (через 45°); оси свободны для дорожек-рек,
