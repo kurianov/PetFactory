@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.4-interior-elegance"
+MapConfig.Version = "7.3-two-tents"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -104,41 +104,45 @@ MapConfig.Palette = {
 }
 
 -- ═══════════════════════════════════════════════════════════════
---  ХАБ  (r = 96)
---  Всё, что стоит на земле, укладывается в концентрические пояса:
---  0–21 фонтан · 45–59 яйца · 60 табло/награда · 74.5–85.5 телепорты · 86.8–89.2 фонари
+--  ХАБ v7.3 «ДВЕ ПАЛАТКИ»  (r = 96)
+--  Центральная зона по концепции: покупка яиц и продажа питомцев.
+--  Площадь — вложенные круги: брусчатка 90–96 · крем 70–90 ·
+--  бирюзовое кольцо 63–70 · крем 46–63 · песок 0–46 (медальон и палатки).
+--  Две палатки на диагоналях (225° — «ПОКУПКА ЯИЦ», 45° — «ПРОДАЖА
+--  ПИТОМЦЕВ»), лицом к медальону; оси авеню свободны.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Hub = {
-	Radius            = 96,
-	PavedRadius       = 90,     -- внутренний круг плитки, 90–96 — брусчатка
-	InlayRadius       = 56,     -- мозаичное кольцо на полу
+	Radius              = 92,
+	PavedRadius         = 86,     -- внутренний круг плитки, 86–92 — брусчатка
+	TealRingRadius      = 68,     -- бирюзовое кольцо на HubInlayTop
+	CreamRingRadius     = 61,     -- светлый круг на HubMosaicTop
+	PlazaRadius         = 46,     -- песочная площадь под палатками
+	MedallionRadius     = 14,     -- бирюзовый круг медальона
+	MedallionCoreRadius = 9,      -- кремовое ядро медальона
 
-	FountainRadius    = 14,
-	FountainBase      = 21,
-	FountainTiers     = { 14, 10, 6, 3 },   -- радиусы ярусов-«торта»
-	FountainHeight    = 17,
+	TeleportRadius      = 76,     -- 8 телепорт-падов к участкам
+	TeleportDiameter    = 11,
 
-	EggPodiumRadius   = 52,
-	EggPodiumAngles   = { 45, 135, 225, 315 },
-	EggPodiumDiameter = 14,
+	LampCount           = 4,      -- фонари площади на диагоналях
+	LampRadius          = 56,
+	LampStartAngle      = 45,     -- 45°, 135°, 225°, 315°
+	LampFootprintRadius = 1.3,    -- круг для SAT-проверки фонаря
 
-	TeleportRadius    = 80,
-	TeleportDiameter  = 11,
+	-- Две центральные палатки (порядок = порядок сборки)
+	Tents = {
+		{ key = "Eggs", title = "ПОКУПКА ЯИЦ",      tagline = "ОБЫЧНОЕ · РЕДКОЕ · ПРЕМИУМ · VIP", angle = 225, radius = 29, color = "#F2B436", accent = "#FFE9A8" },
+		{ key = "Pets", title = "ПРОДАЖА ПИТОМЦЕВ", tagline = "ПРОДАЙ ПИТОМЦА · ПОЛУЧИ МОНЕТЫ",  angle = 45,  radius = 29, color = "#FF6FA5", accent = "#FFD9E8" },
+	},
+	TentWidth           = 24,     -- ширина палатки (X)
+	TentDepth           = 14,     -- глубина палатки (Z)
+	TentHalfX           = 14.5,   -- полугабарит для SAT-проверки (крыша, плинтус, бочка/ящик)
+	TentHalfZ           = 8.8,    -- с учётом приступки с фронта
+	Lantern             = { color = "#FFC98A", brightness = 0.6, range = 12 },
 
-	DailyShrineRadius = 64,
-	DailyShrineAngle  = 90,
-
-	BoardRadius       = 60,
-	BoardAngle        = 270,
-
-	LampCount         = 6,
-	LampRadius        = 88,
-	LampStartAngle    = 30,
-
-	ArchRadius        = 104,    -- арка «PET FACTORY» на северном авеню
-	ArchAngle         = 270,
-	ArchWidth         = 26,
-	ArchHeight        = 19,
+	ArchRadius          = 258,    -- арка «PET FACTORY» на северной стороне кольцевой
+	ArchAngle           = 270,
+	ArchWidth           = 26,
+	ArchHeight          = 19,
 }
 
 -- ═══════════════════════════════════════════════════════════════
@@ -146,11 +150,13 @@ MapConfig.Hub = {
 --  Внутренний край 229 = авеню касается кольца. Внешний 247 = ворота участков.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.RingRoad = {
-	Radius   = 238,
+	Radius   = 258,  -- половина стороны квадратной кольцевой (центр полотна)
 	Width    = 18,
-	Segments = 28,       -- сегменты стыкуются встык, без положительного нахлёста
+	InnerHalf = 249, -- внутренний край квадратной кольцевой = BlockHalf
+	OuterHalf = 267, -- внешний край квадратной кольцевой
+	Segments = 28,
 	SegmentOverlap = 0,
-	SegmentGap = 0.08, -- шаг визуальных стыков/разметки; само полотно в v4 — единая плита
+	SegmentGap = 0.08,
 }
 
 -- ═══════════════════════════════════════════════════════════════
@@ -158,8 +164,8 @@ MapConfig.RingRoad = {
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Avenues = {
 	angles      = { 0, 90, 180, 270 },
-	innerRadius = 96,     -- = Hub.Radius (дорога начинается у края хаба)
-	outerRadius = 229,    -- = RingRoad.Radius − Width/2 (внутренний край кольцевой)
+	innerRadius = 92,     -- = Hub.Radius
+	outerRadius = 249,    -- = внешняя кромка квадрата баз
 	width       = 18,
 }
 
@@ -168,10 +174,10 @@ MapConfig.Avenues = {
 --  Углы проверены: внутренний ≤ 118 (> 96), внешний ≤ 206 (< 229)
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.PublicBuildings = {
-	{ key = "Museum",  name = "МУЗЕЙ",    angle = 45,  radius = 160, size = Vector2.new(68, 48), colorKey = "Museum",  height = 22, style = "colonnade" },
-	{ key = "Trading", name = "ОБМЕН",    angle = 135, radius = 160, size = Vector2.new(54, 54), colorKey = "Trading", height = 14, style = "stall" },
-	{ key = "Park",    name = "PET PARK", angle = 225, radius = 160, size = Vector2.new(72, 56), colorKey = "Park",    height = 10, style = "pergola" },
-	{ key = "Event",   name = "СЦЕНА",    angle = 315, radius = 160, size = Vector2.new(64, 48), colorKey = "Event",   height = 16, style = "stage" },
+	{ key = "Museum",  name = "МУЗЕЙ",    angle = 270, radius = 318, size = Vector2.new(68, 48), colorKey = "Museum",  height = 22, style = "colonnade" },
+	{ key = "Trading", name = "ОБМЕН",    angle = 0,   radius = 318, size = Vector2.new(54, 54), colorKey = "Trading", height = 14, style = "stall" },
+	{ key = "Park",    name = "PET PARK", angle = 90,  radius = 320, size = Vector2.new(72, 56), colorKey = "Park",    height = 10, style = "pergola" },
+	{ key = "Event",   name = "СЦЕНА",    angle = 180, radius = 310, size = Vector2.new(64, 48), colorKey = "Event",   height = 16, style = "stage" },
 	{ key = "Grotto",  name = "КРИСТАЛЛ", angle = 180, radius = 415, size = Vector2.new(46, 46), colorKey = "Grotto",  height = 20, style = "crystal" },
 }
 
@@ -317,7 +323,7 @@ MapConfig.InteriorStyle = {
 }
 
 MapConfig.Plots = {
-	Count          = 10,
+	Count          = 8,
 	StartAngle     = -90,
 	Size           = Vector2.new(158, 158),
 	Gap            = 12,      -- требуемый просвет между участками (по нормали к стороне)
@@ -833,8 +839,9 @@ MapConfig.Budgets = {
 	HardLimit        = 17800,  -- жёсткий предел с запасом для 3D-декора и эффектов
 	PerPlot          = 1700,   -- v6.4: 883 база + 3 × (3 DecoKit + 260 Makeover)
 	DecorPerPlotMax  = 6,
-	MaxPointLights   = 240,    -- v6.3: MaxPerShop 8 × 3 цеха × 10 участков;
-					  -- мягкий свет ламп (LampLight), BasePart-бюджеты не трогает
+	MaxPointLights   = 248,    -- v6.3: MaxPerShop 8 × 3 цеха × 10 участков = 240;
+					  -- v7.3: + 8 огней площади (4 фонаря + 4 фонарика палаток, LampLight);
+					  -- мягкий свет ламп не BasePart — смету деталей не трогает
 	MaxEmitters      = 8,
 	MaxHighlights    = 2,
 	YieldEveryNParts = 150,
@@ -916,6 +923,8 @@ MapConfig.SurfaceLevels = {
 	HubInlayTop = 0.92,
 	HubMosaicTop = 1.00,
 	HubMosaicAccentTop = 1.08,
+	HubMedallionTop = 1.16,
+	HubMedallionCoreTop = 1.24,
 	PlotFloorTop = 1.00,
 	PlotBorderTop = 1.08,
 	PlotPathTop = 1.16,
@@ -928,7 +937,7 @@ MapConfig.SurfaceLevels = {
 	SlotLockBottom = 1.72,
 	SlotLockTop = 2.62,
 	Stacks = {
-		{ name = "земля → хаб", levels = { "GroundTop", "HubCobbleTop", "HubFloorTop", "HubInlayTop", "HubMosaicTop", "HubMosaicAccentTop" } },
+		{ name = "земля → хаб", levels = { "GroundTop", "HubCobbleTop", "HubFloorTop", "HubInlayTop", "HubMosaicTop", "HubMosaicAccentTop", "HubMedallionTop", "HubMedallionCoreTop" } },
 		{ name = "земля → участок", levels = { "GroundTop", "PlotFloorTop", "PlotBorderTop", "PlotPathTop", "PlotPlazaTrimTop", "PlotPlazaTop", "PlotPlazaInlayTop" } },
 		{ name = "земля → кольцевая, внутренний грунт и разметка", levels = { "GroundTop", "RingRoadTop", "RingInteriorTop", "RingStripeTop" } },
 		{ name = "земля → авеню и разметка", levels = { "GroundTop", "AvenueTop", "AvenueLineTop" } },
@@ -944,11 +953,29 @@ function MapConfig.color(key: string): Color3
 	return MapConfig.Palette[key] or Color3.new(1, 1, 1)
 end
 
-function MapConfig.Plots.computeRingRadius(): number
+-- v8.0 «КВАДРАТ ИЗ 8 БАЗ»: участки стоят квадратом 3×3 вокруг двора с
+-- двумя палатками (центр свободен); шаг сетки = 158 + 12 = 170.
+do
 	local P = MapConfig.Plots
-	return MapConfig.RingRoad.Radius + MapConfig.RingRoad.Width / 2 + P.Size.X / 2
+	P.GridStep = P.Size.X + P.Gap                    -- 170
+	P.CourtHalf = P.Size.X / 2 + P.Gap               -- 91 (открытый двор)
+	P.BlockHalf = P.GridStep + P.Size.X / 2          -- 249 (внешняя кромка квадрата баз)
+	P.Layout = {
+		{ x = -P.GridStep, z = -P.GridStep, rotY = 90 },   -- 1: СЗ угол, вход на западную кольцевую
+		{ x = 0,           z = -P.GridStep, rotY = 180 },  -- 2: север, вход во двор (+Z)
+		{ x = P.GridStep,  z = -P.GridStep, rotY = 0 },    -- 3: СВ угол, вход на северную кольцевую
+		{ x = P.GridStep,  z = 0,           rotY = 90 },   -- 4: восток, вход во двор (−X)
+		{ x = P.GridStep,  z = P.GridStep,  rotY = 270 },  -- 5: ЮВ угол, вход на восточную кольцевую
+		{ x = 0,           z = P.GridStep,  rotY = 0 },    -- 6: юг, вход во двор (−Z)
+		{ x = -P.GridStep, z = P.GridStep,  rotY = 180 },  -- 7: ЮЗ угол, вход на южную кольцевую
+		{ x = -P.GridStep, z = 0,           rotY = 270 },  -- 8: запад, вход во двор (+X)
+	}
 end
-MapConfig.Plots.RingRadius = MapConfig.Plots.computeRingRadius()   -- ≈ 326
+
+function MapConfig.Plots.computeRingRadius(): number
+	return math.sqrt(2) * MapConfig.Plots.BlockHalf
+end
+MapConfig.Plots.RingRadius = MapConfig.Plots.computeRingRadius()   -- ≈ 352.1 (радиус угла квадрата)
 
 function MapConfig.Plots.angle(index: number): number
 	local P = MapConfig.Plots
@@ -957,9 +984,8 @@ end
 
 function MapConfig.Plots.frame(index: number): CFrame
 	local P = MapConfig.Plots
-	local a = MapConfig.Plots.angle(index)
-	local pos = Vector3.new(math.cos(a), 0, math.sin(a)) * P.RingRadius
-	return CFrame.lookAt(pos, Vector3.zero)   -- local −Z → к центру карты
+	local item = P.Layout[(index - 1) % P.Count + 1]
+	return CFrame.new(item.x, 0, item.z) * CFrame.Angles(0, math.rad(item.rotY), 0)
 end
 
 function MapConfig.Plots.accent(index: number)
@@ -1439,63 +1465,96 @@ function MapConfig.validate(): boolean
 		table.insert(problems, "слот: VisibleLocked должен быть не меньше 1 (иначе не видно, что покупать)")
 	end
 
-	-- ── 4. участок × кольцевая: ворота должны касаться внешнего края дороги
-	local roadOuter = MapConfig.RingRoad.Radius + MapConfig.RingRoad.Width / 2
-	local plotInner = P.RingRadius - half
-	if math.abs(plotInner - roadOuter) > 0.5 then
-		table.insert(problems, string.format("ворота (R=%.1f) не на краю кольцевой (R=%.1f)", plotInner, roadOuter))
+	-- ── 4. квадратная планировка v8.0: 8 баз кольцом 3×3, двор и кольцевая
+	local step = P.Size.X + P.Gap
+	local courtHalf = half + P.Gap
+	local blockHalf = step + half
+	local roadInner = blockHalf
+	local roadOuter = blockHalf + MapConfig.RingRoad.Width
+	pairs += 1
+	if P.Count ~= 8 then
+		table.insert(problems, string.format("квадрат баз: участков %d, нужно 8", P.Count))
 	end
-	-- авеню × участки и × кольцевая
-	if MapConfig.Avenues.outerRadius > MapConfig.RingRoad.Radius - MapConfig.RingRoad.Width / 2 + EPS then
-		table.insert(problems, "авеню наезжает на кольцевую дорогу")
+	pairs += 1
+	if #P.Layout ~= P.Count then
+		table.insert(problems, string.format("квадрат баз: в Layout %d записей вместо %d", #P.Layout, P.Count))
 	end
-	if MapConfig.Avenues.outerRadius > plotInner - EPS then
-		table.insert(problems, "авеню наезжает на участки")
+	if math.abs(MapConfig.RingRoad.InnerHalf - roadInner) > EPS or math.abs(MapConfig.RingRoad.OuterHalf - roadOuter) > EPS then
+		table.insert(problems, string.format("кольцевая: края %.1f..%.1f не совпадают с квадратом баз %.1f..%.1f",
+			MapConfig.RingRoad.InnerHalf, MapConfig.RingRoad.OuterHalf, roadInner, roadOuter))
 	end
-	if MapConfig.Avenues.innerRadius < MapConfig.Hub.Radius - EPS then
-		table.insert(problems, "авеню наезжает на хаб")
+	if math.abs(MapConfig.RingRoad.Radius - (roadInner + roadOuter) / 2) > EPS then
+		table.insert(problems, "кольцевая: Radius не равен середине квадратного полотна")
+	end
+	-- 8 клеток вокруг центра: все комбинации ±step/0, кроме (0,0), без повторов
+	local seen, cellsOk = {}, true
+	for i = 1, #P.Layout do
+		local it = P.Layout[i]
+		local key = math.floor(it.x / step + 0.5) .. ":" .. math.floor(it.z / step + 0.5)
+		local onGrid = (math.abs(it.x) < EPS or math.abs(math.abs(it.x) - step) < EPS)
+			and (math.abs(it.z) < EPS or math.abs(math.abs(it.z) - step) < EPS)
+		if not onGrid or (math.abs(it.x) < EPS and math.abs(it.z) < EPS) or seen[key] then
+			cellsOk = false
+		end
+		seen[key] = true
+	end
+	for ix = -1, 1 do
+		for iz = -1, 1 do
+			if not (ix == 0 and iz == 0) then
+				if not seen[ix .. ":" .. iz] then cellsOk = false end
+			end
+		end
+	end
+	pairs += 1
+	if not cellsOk then
+		table.insert(problems, "квадрат баз: Layout должен занимать 8 клеток 3×3 вокруг свободного центра")
+	end
+	-- ворота каждого участка выходят либо во двор (±CourtHalf), либо на кольцевую (±BlockHalf)
+	for i = 1, P.Count do
+		local p = MapConfig.Plots.localToWorld(i, 0, -half)
+		local x, z = math.abs(p.X), math.abs(p.Z)
+		local toCourt = math.abs(math.max(x, z) - courtHalf) <= EPS and math.min(x, z) <= courtHalf + EPS
+		local toRoad = math.abs(math.max(x, z) - blockHalf) <= EPS and math.min(x, z) <= blockHalf + EPS
+		pairs += 1
+		if not (toCourt or toRoad) then
+			table.insert(problems, string.format("участок %d: ворота (%.1f, %.1f) не выходят во двор или на кольцевую", i, p.X, p.Z))
+		end
+	end
+	if MapConfig.RingRoad.Width <= 0 then
+		table.insert(problems, "кольцевая: ширина должна быть положительной")
+	end
+	-- палатки в центре не должны пересекать кольцевую (они внутри двора)
+	if courtHalf * 2 >= roadInner * 2 - EPS then
+		table.insert(problems, "двор: сторона двора не меньше внутреннего квадрата кольцевой")
 	end
 
-	-- ── 5. кольцо участков: формула повёрнутых квадратов
-	local theta = math.rad(360 / P.Count)
-	local chord = 2 * P.RingRadius * math.sin(theta / 2)
-	local need = half * (1 + math.cos(theta) + math.sin(theta)) + P.Gap
-	if chord < need - EPS then
-		table.insert(problems, string.format("участки соседей близко: хорда %.1f < нужно %.1f", chord, need))
-	end
-
-	-- ── 6. общественные здания: углы не должны лезть в хаб/кольцо/участки
+	-- ── 5. общественные здания: снаружи квадратной кольцевой, внутри мира
 	for _, b in MapConfig.PublicBuildings do
+		local a = math.rad(b.angle)
+		local cx, cz = math.cos(a) * b.radius, math.sin(a) * b.radius
+		local ob = makeOBB(cx, cz, b.size.X / 2, b.size.Y / 2, -math.sin(a), math.cos(a))
 		if b.key ~= "Grotto" then
-			local a = math.rad(b.angle)
-			local cx, cz = math.cos(a) * b.radius, math.sin(a) * b.radius
-			local ob = makeOBB(cx, cz, b.size.X / 2, b.size.Y / 2, -math.sin(a), math.cos(a))
-			chk(b.name .. " × хаб", penCircleOBB(0, 0, MapConfig.Hub.Radius, ob))
-			-- внешние углы
-			local maxR = 0
+			chk(string.format("%s × хаб", b.name), penCircleOBB(0, 0, MapConfig.Hub.Radius, ob))
+			local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 			for sx = -1, 1, 2 do
 				for sz = -1, 1, 2 do
-					local x = cx + ob.ux * sx * b.size.X / 2 + ob.vx * sz * b.size.Y / 2
-					local z = cz + ob.uz * sx * b.size.X / 2 + ob.vz * sz * b.size.Y / 2
-					maxR = math.max(maxR, math.sqrt(x * x + z * z))
+					local px = cx + ob.ux * sx * b.size.X / 2 + ob.vx * sz * b.size.Y / 2
+					local pz = cz + ob.uz * sx * b.size.X / 2 + ob.vz * sz * b.size.Y / 2
+					minX = math.min(minX, px); maxX = math.max(maxX, px)
+					minZ = math.min(minZ, pz); maxZ = math.max(maxZ, pz)
 				end
 			end
-			chk(b.name .. " × кольцевая", maxR - (MapConfig.RingRoad.Radius - MapConfig.RingRoad.Width / 2))
-			chk(b.name .. " × участки", maxR - plotInner)
-			-- авеню
-			for _, deg in MapConfig.Avenues.angles do
-				local ar = math.rad(deg)
-				local proj = cx * math.cos(ar) + cz * math.sin(ar)
-				if proj > MapConfig.Avenues.innerRadius - 10 and proj < MapConfig.Avenues.outerRadius + 10 then
-					local perp = math.abs(-cx * math.sin(ar) + cz * math.cos(ar))
-					chk(string.format("%s × авеню %d°", b.name, deg),
-						(MapConfig.Avenues.width / 2 + b.size.X / 2) - perp)
-				end
+			local ox = math.min(maxX, roadOuter) - math.max(minX, -roadOuter)
+			local oz = math.min(maxZ, roadOuter) - math.max(minZ, -roadOuter)
+			chk(string.format("%s × квадратная кольцевая", b.name), math.min(ox, oz))
+			local maxR = math.max(
+				math.sqrt(minX * minX + minZ * minZ), math.sqrt(minX * minX + maxZ * maxZ),
+				math.sqrt(maxX * maxX + minZ * minZ), math.sqrt(maxX * maxX + maxZ * maxZ))
+			pairs += 1
+			if maxR > MapConfig.World.PlayRadius then
+				table.insert(problems, string.format("%s выходит за PlayRadius (%.1f > %.1f)", b.name, maxR, MapConfig.World.PlayRadius))
 			end
 		else
-			-- грот: снаружи кольца, проверяем участки и границу мира
-			local a = math.rad(b.angle)
-			local cx, cz = math.cos(a) * b.radius, math.sin(a) * b.radius
 			for i = 1, P.Count do
 				local po = plotOBB2(i, -half, -half, half, half)
 				chk(string.format("грот × участок %d", i), penCircleOBB(cx, cz, b.size.X * 0.62, po))
@@ -1505,25 +1564,28 @@ function MapConfig.validate(): boolean
 			end
 		end
 	end
-
-	-- ── 7. хаб: всё по концентрическим поясам
-	local H = MapConfig.Hub
-	local hubItems = { { "фонтан", 0, 0, H.FountainBase } }
-	for i, deg in H.EggPodiumAngles do
-		local a = math.rad(deg)
-		table.insert(hubItems, { "яйцо" .. i, math.cos(a) * H.EggPodiumRadius, math.sin(a) * H.EggPodiumRadius, H.EggPodiumDiameter / 2 })
+	local pbl = {}
+	for _, b in MapConfig.PublicBuildings do
+		local a = math.rad(b.angle)
+		local cx, cz = math.cos(a) * b.radius, math.sin(a) * b.radius
+		pbl[#pbl + 1] = { name = b.name, ob = makeOBB(cx, cz, b.size.X / 2, b.size.Y / 2, -math.sin(a), math.cos(a)) }
 	end
+	for i = 1, #pbl do
+		for j = i + 1, #pbl do
+			chk(pbl[i].name .. " × " .. pbl[j].name, penOBB(pbl[i].ob, pbl[j].ob))
+		end
+	end
+
+	-- ── 7. хаб v7.3: медальон, пады и фонари — круги; две палатки — OBB
+	local H = MapConfig.Hub
+	local hubItems = { { "медальон", 0, 0, H.MedallionRadius } }
 	for i = 1, P.Count do
 		local a = MapConfig.Plots.angle(i)
 		table.insert(hubItems, { "пад" .. i, math.cos(a) * H.TeleportRadius, math.sin(a) * H.TeleportRadius, H.TeleportDiameter / 2 })
 	end
-	local sa = math.rad(H.DailyShrineAngle)
-	table.insert(hubItems, { "награда", math.cos(sa) * H.DailyShrineRadius, math.sin(sa) * H.DailyShrineRadius, 5 })
-	local ba = math.rad(H.BoardAngle)
-	table.insert(hubItems, { "табло", math.cos(ba) * H.BoardRadius, math.sin(ba) * H.BoardRadius, H.ArchWidth / 2 - 4 })
 	for i = 0, H.LampCount - 1 do
 		local a = math.rad(H.LampStartAngle + 360 / H.LampCount * i)
-		table.insert(hubItems, { "фонарь" .. (i + 1), math.cos(a) * H.LampRadius, math.sin(a) * H.LampRadius, 1.2 })
+		table.insert(hubItems, { "фонарь" .. (i + 1), math.cos(a) * H.LampRadius, math.sin(a) * H.LampRadius, H.LampFootprintRadius })
 	end
 	for i = 1, #hubItems do
 		for j = i + 1, #hubItems do
@@ -1532,6 +1594,37 @@ function MapConfig.validate(): boolean
 		end
 		local it = hubItems[i]
 		chk("хаб: " .. it[1] .. " × край", (math.sqrt(it[2] ^ 2 + it[3] ^ 2) + it[4]) - H.Radius)
+	end
+	-- две центральные палатки (225° — покупка яиц, 45° — продажа питомцев):
+	-- OBB палатки против кругов хаба, края песочной площади и осей авеню
+	if #H.Tents ~= 2 then
+		table.insert(problems, string.format("хаб: палаток в конфиге %d, нужно ровно 2 (покупка яиц и продажа питомцев)", #H.Tents))
+	end
+	local tentOBBs = {}
+	for i, t in H.Tents do
+		local a = math.rad(t.angle)
+		local cx, cz = math.cos(a) * t.radius, math.sin(a) * t.radius
+		-- локальный X палатки — касательная (sin a, −cos a), локальный Z — радиус наружу (cos a, sin a)
+		local ob = makeOBB(cx, cz, H.TentHalfX, H.TentHalfZ, math.sin(a), -math.cos(a))
+		tentOBBs[i] = ob
+		local maxR = math.sqrt((t.radius + H.TentHalfZ) ^ 2 + H.TentHalfX ^ 2)
+		chk(string.format("хаб: палатка %d × песочная площадь", i), maxR - H.PlazaRadius)
+		for _, other in hubItems do
+			chk(string.format("хаб: палатка %d × %s", i, other[1]), penCircleOBB(other[2], other[3], other[4], ob))
+		end
+		-- оси авеню (0°/90°/180°/270°) свободны: проекция OBB на нормаль к оси меньше расстояния до оси
+		for _, axis in MapConfig.Avenues.angles do
+			local aa = math.rad(axis)
+			local nx, nz = -math.sin(aa), math.cos(aa) -- нормаль к оси авеню
+			local reach = ob.hx * math.abs(ob.ux * nx + ob.uz * nz) + ob.hz * math.abs(ob.vx * nx + ob.vz * nz)
+			local centerDist = math.abs(ob.cx * nx + ob.cz * nz)
+			chk(string.format("хаб: палатка %d × ось авеню %d°", i, axis), reach - centerDist)
+		end
+	end
+	for i = 1, #tentOBBs do
+		for j = i + 1, #tentOBBs do
+			chk(string.format("хаб: палатка %d × палатка %d", i, j), penOBB(tentOBBs[i], tentOBBs[j]))
+		end
 	end
 
 	-- арка на авеню: столбы вне дороги и вне хаба
@@ -1929,7 +2022,7 @@ end
 
 -- ═══════════════════════════════════════════════════════════════
 --  ГОРЯЧИЕ ФУНКЦИИ ДЛЯ СБОРКИ
--- ═══════════════════════════════════════════════════════════════
+-- ═════════════════════════════════════════════════════════════
 function MapConfig.hubItemPosition(radius: number, angleDeg: number): Vector3
 	local a = math.rad(angleDeg)
 	return Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
