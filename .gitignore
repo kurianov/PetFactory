@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+build/
+# Local Luau toolchain used only for offline verification.
+.tools/
