@@ -1710,7 +1710,7 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 					localPoint(cf, sx * (hx + 0.26), 14.35, bz),
 					localPoint(cf, sx * (hx + 0.16), 16.2, bz * 0.62),
 					0.26, 0.26,
-					{ color = Color3.fromHex("#3A2D5C"), material = Enum.Material.Metal, name = "FlyingStrut", parent = m }
+					{ color = violet, material = Enum.Material.Metal, name = "FlyingStrut", parent = m }
 				)
 			end
 			for _, lz in { -5.7, 5.7 } do
