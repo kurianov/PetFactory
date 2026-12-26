@@ -685,41 +685,43 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 		FLOOR_TOP, config.color("Stone"), Enum.Material.Cobblestone, "EntryStepInner", m, true
 	)
 
-	-- v7.2: парадная дорожка в цвете цеха продолжается по ступеням, порогу
-	-- и мостику в проём — соединяя внутреннюю аллею с уличной дорожкой.
+	-- v7.3: ковровая дорожка в цвете цеха продолжает внутреннюю аллею
+	-- по ступеням, порогу и проёму до уличного ковра (без неоновых «перил»):
+	-- тёмный мрамор PromBase + тонкая неоновая окантовка.
 	do
-		local walkBase = if L.key == "Money" then Color3.fromHex("#3B2C1E")
-			elseif L.key == "Research" then Color3.fromHex("#14324A")
-			else Color3.fromHex("#241638")
-		local function walkSlab(name: string, yCenter: number, size: Vector3, zCenter: number, collide: boolean)
+		local carpetTheme = ({
+			Money    = { base = Color3.fromHex("#3B2C1E"), line = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") },
+			Research = { base = Color3.fromHex("#14324A"), line = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") },
+			Upgrade  = { base = Color3.fromHex("#241638"), line = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#5FF2D0") },
+		})[L.key]
+		local function carpetSlab(name: string, yCenter: number, size: Vector3, zCenter: number, collide: boolean, castShadow: boolean?)
 			return part({
 				pos = cf * CFrame.new(0, yCenter, zCenter),
-				size = size,
-				color = walkBase, material = Enum.Material.Marble,
-				name = name, collide = collide, shadow = false, parent = m,
+				size = size, color = carpetTheme.base, material = Enum.Material.Marble,
+				name = name, collide = collide, shadow = castShadow == true, parent = m,
 			})
 		end
-		local function walkRails(yCenter: number, len: number, zCenter: number)
+		local function carpetPiping(yCenter: number, len: number, zCenter: number)
 			for _, sx in { -1, 1 } do
 				part({
-					pos = cf * CFrame.new(sx * 3.75, yCenter, zCenter),
-					size = Vector3.new(0.5, 0.05, len),
-					color = accent, material = Enum.Material.Neon,
-					name = "EntryWalkRail", collide = false, shadow = false, parent = m,
+					pos = cf * CFrame.new(sx * 3.49, yCenter, zCenter),
+					size = Vector3.new(0.22, 0.03, len),
+					color = carpetTheme.line, material = Enum.Material.Neon,
+					name = "EntryCarpetPipe", collide = false, shadow = false, parent = m,
 				})
 			end
 		end
-		-- Внешняя ступень (верх 1.16), внутренняя (1.32), порог (1.52).
-		walkSlab("EntryWalkOuter", 1.17, Vector3.new(7.2, 0.02, stepOuterDepth), -(hz + stepOuterOffset), false)
-		walkRails(1.195, stepOuterDepth, -(hz + stepOuterOffset))
-		walkSlab("EntryWalkInner", 1.33, Vector3.new(7.2, 0.02, 1.25), -(hz + 1.36), false)
-		walkRails(1.355, 1.25, -(hz + 1.36))
-		walkSlab("EntryWalkThreshold", 1.53, Vector3.new(7.2, 0.02, 1.0), -(hz + 0.72), false)
-		walkRails(1.555, 1.0, -(hz + 0.72))
-		-- Мостик от порога (z −(hz+0.22)) до начала аллеи (z −16.1).
-		local bridgeZ = -(hz - 0.39)
-		walkSlab("EntryWalkBridge", 1.34, Vector3.new(7.2, 0.36, 1.22), bridgeZ, true)
-		walkRails(1.545, 1.22, bridgeZ)
+		-- Внешняя ступень (верх 1.16 → ковёр 1.20), внутренняя (1.32 → 1.36),
+		-- порог (1.52 → 1.56) и ровный настил в проёме (1.36, до пола цеха).
+		carpetSlab("EntryCarpetOuter", 1.17, Vector3.new(7.2, 0.06, stepOuterDepth - 0.04), -(hz + stepOuterOffset), false)
+		carpetPiping(1.21, stepOuterDepth - 0.16, -(hz + stepOuterOffset))
+		carpetSlab("EntryCarpetInner", 1.33, Vector3.new(7.2, 0.06, 1.21), -(hz + 1.36), false)
+		carpetPiping(1.36, 1.13, -(hz + 1.36))
+		carpetSlab("EntryCarpetThreshold", 1.53, Vector3.new(7.2, 0.06, 0.96), -(hz + 0.72), false)
+		carpetPiping(1.56, 0.88, -(hz + 0.72))
+		local doorwayZ = -(hz - 0.35)
+		carpetSlab("EntryDoorway", 1.26, Vector3.new(7.2, 0.20, 1.14), doorwayZ, true, true)
+		carpetPiping(1.36, 1.06, doorwayZ)
 	end
 
 	-- Навес над дверью.
@@ -3084,12 +3086,76 @@ end
 function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Instance): Model
 	local m = MapBuilder.model("Totem", parent)
 	local accent = config.Plots.accent(index)
+	local brass = Color3.fromHex("#D9A85A")
+	local brassHi = Color3.fromHex("#F0C878")
+	local deep = Color3.fromHex("#1A2233")
+	local deepC = Color3.fromHex("#141C2C")
+	local midC = Color3.fromHex("#243048")
+	local pedestalC = Color3.fromHex("#1B2436")
 
-	topDisc(plotFrame, 0, 0, 17, 0.34, 1.52, config.color("Stone"), Enum.Material.Cobblestone, "TotemBase", m)
-	local ring = topDisc(plotFrame, 0, 0, 12, 0.16, 1.68, accent.color, Enum.Material.Neon, "TotemRing", m)
-	ring.CanCollide = false
-	MapBuilder.tag(ring, "Pulse")
-	ring:SetAttribute("PulseAmount", 0.12)
+	-- Сегментное кольцо-лента (неон, латунь, гало) из балок по окружности.
+	local function ringBand(parent: Instance, name: string, cx: number, cz: number, radius: number, segs: number, width: number, height: number, centerY: number, color: Color3, material: Enum.Material, overlap: number?): { BasePart }
+		local ov = overlap or 1.06
+		local out = {}
+		for i = 0, segs - 1 do
+			local a0 = (i - ov / 2) * 2 * math.pi / segs
+			local a1 = (i + ov / 2) * 2 * math.pi / segs
+			local p0 = (plotFrame * CFrame.new(cx + math.cos(a0) * radius, centerY, cz + math.sin(a0) * radius)).Position
+			local p1 = (plotFrame * CFrame.new(cx + math.cos(a1) * radius, centerY, cz + math.sin(a1) * radius)).Position
+			local seg = MapBuilder.beam(p0, p1, width, height, { color = color, material = material, name = name, parent = parent })
+			seg.CanCollide = false
+			out[#out + 1] = seg
+		end
+		return out
+	end
+
+	-- v7.3 «Сияющий компас»: тёмный мраморный подиум вместо светлой брусчатки.
+	topDisc(plotFrame, 0, 0, 17, 0.34, 1.52, deep, Enum.Material.Marble, "TotemBase", m)
+
+	-- Неоновая лента-обруч (вместо сплошного диска): внутри — открытая сцена.
+	do
+		local segs = ringBand(m, "TotemRingSeg", 0, 0, 5.2, 20, 0.46, 0.06, 1.54, accent.color, Enum.Material.Neon)
+		for _, s in segs do
+			MapBuilder.tag(s, "Pulse")
+			s:SetAttribute("PulseAmount", 0.12)
+		end
+	end
+
+	-- Восемь латунных спиц между обручем и внешним ободом сцены.
+	for k = 0, 7 do
+		local a = math.rad(22.5 + k * 45)
+		local rMid, span = 6.86, 2.23
+		part({
+			pos = plotFrame * CFrame.new(math.cos(a) * rMid, 1.535, math.sin(a) * rMid) * CFrame.Angles(0, -a, 0),
+			size = Vector3.new(span, 0.05, 0.2),
+			color = brass, material = Enum.Material.Metal,
+			name = "StageSpoke", collide = false, shadow = false, parent = m,
+		})
+	end
+	ringBand(m, "StageRimSeg", 0, 0, 8.15, 24, 0.3, 0.06, 1.55, brassHi, Enum.Material.Metal, 1.05)
+
+	-- Реки трёх цехов стекаются по сцене к пульту: слева (банк), справа
+	-- (лаборатория) и с тыла (башня); колонна тотема стоит над их руслом.
+	local function riverSeg(x0: number, z0: number, x1: number, z1: number, color: Color3, pulse: number?)
+		local dx, dz = x1 - x0, z1 - z0
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < 0.01 then return end
+		local ex, ez = dx / d * 0.1, dz / d * 0.1
+		local p0 = (plotFrame * CFrame.new(x0 - ex, 1.55, z0 - ez)).Position
+		local p1 = (plotFrame * CFrame.new(x1 + ex, 1.55, z1 + ez)).Position
+		local seg = MapBuilder.beam(p0, p1, 0.26, 0.10, { color = color, material = Enum.Material.Neon, name = "StageRiver", parent = m })
+		seg.CanCollide = false
+		if pulse then
+			MapBuilder.tag(seg, "Pulse")
+			seg:SetAttribute("PulseAmount", pulse)
+		end
+	end
+	riverSeg(0, 8.38, 0, 2.15, Color3.fromHex("#A855F7"), 0.06)
+	local riverCurve = { { -8.45, 0 }, { -7.55, -2.45 }, { -6.05, -4.25 }, { -4.55, -5.15 }, { -3.25, -5.4 } }
+	for i = 1, #riverCurve - 1 do
+		riverSeg(riverCurve[i][1], riverCurve[i][2], riverCurve[i + 1][1], riverCurve[i + 1][2], Color3.fromHex("#FFC642"), 0.06)
+		riverSeg(-riverCurve[i][1], riverCurve[i][2], -riverCurve[i + 1][1], riverCurve[i + 1][2], Color3.fromHex("#35C9F2"), 0.06)
+	end
 
 	part({
 		pos = plotFrame * CFrame.new(0, 4.48, 0), size = Vector3.new(4.2, 5.6, 4.2),
@@ -3152,13 +3218,201 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 	beacon.CanCollide = false
 	beacon.CanQuery = false
 
-	local pad = part({
-		pos = plotFrame * CFrame.new(0, 1.66, -5.4), size = Vector3.new(5.5, 0.28, 5.5),
-		color = accent.color, material = Enum.Material.Neon, name = "CollectPad", parent = m,
+	-- ═══════════════════════════════════════════════════════════════
+	--  v7.3: НОВЫЙ «ПУЛЬТ УЧАСТКА» — «Сердце участка»
+	--  Двухъярусный подиум с неоновым гало, колонна с латунными
+	--  обоймами, парящее ядро в трёх фабричных орбитах (SpinModel),
+	--  четыре гнезда-приёмника рек и наклонный экран-консоль.
+	-- ═══════════════════════════════════════════════════════════════
+	local console = MapBuilder.model("PlotConsole", m)
+	local CZ = -5.4
+	local coreY = 4.38
+
+	-- Ступени подиума (верх 1.62 → 1.74).
+	local step1 = topDisc(plotFrame, 0, CZ, 7.0, 0.10, 1.62, deepC, Enum.Material.Marble, "ConsoleStep1", console)
+	step1.CanCollide = true; step1.CanQuery = true; step1.CanTouch = true; step1.CastShadow = true
+	local step2 = topDisc(plotFrame, 0, CZ, 5.6, 0.12, 1.74, midC, Enum.Material.SmoothPlastic, "ConsoleStep2", console)
+	step2.CanCollide = true; step2.CanQuery = true; step2.CanTouch = true; step2.CastShadow = true
+
+	-- Светящееся гало по первой ступени.
+	do
+		local halo = ringBand(console, "ConsoleHalo", 0, CZ, 3.22, 20, 0.16, 0.06, 1.63, accent.color, Enum.Material.Neon, 1.05)
+		for _, s in halo do
+			MapBuilder.tag(s, "Pulse")
+			s:SetAttribute("PulseAmount", 0.10)
+		end
+	end
+
+	-- Колонна с латунными обоймами.
+	local ped = cyl({
+		pos = plotFrame * CFrame.new(0, 2.45, CZ), diameter = 1.55, height = 1.42,
+		color = pedestalC, material = Enum.Material.Metal,
+		name = "ConsolePedestal", parent = console,
 	})
-	local prompt = MapBuilder.prompt(pad, "Собрать всё", "Пульт участка", Enum.KeyCode.R, 0.1)
+	ped.CanCollide = true; ped.CanQuery = true; ped.CanTouch = true; ped.CastShadow = true
+	topDisc(plotFrame, 0, CZ, 2.15, 0.14, 1.88, brass, Enum.Material.Metal, "ConsoleCollar", console)
+	topDisc(plotFrame, 0, CZ, 2.55, 0.18, 3.34, brassHi, Enum.Material.Metal, "ConsoleCapital", console)
+
+	-- Штырь и парящее ядро в стеклянной сфере.
+	cyl({
+		pos = plotFrame * CFrame.new(0, 3.52, CZ), diameter = 0.2, height = 0.36,
+		color = brassHi, material = Enum.Material.Metal,
+		name = "ConsoleStem", parent = console,
+	})
+	local glass = ball({
+		pos = plotFrame * CFrame.new(0, coreY, CZ), diameter = 1.95,
+		color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.68,
+		name = "ConsoleCoreGlass", parent = console,
+	})
+	glass.CanCollide = false
+	local core = ball({
+		pos = plotFrame * CFrame.new(0, coreY, CZ), diameter = 1.12,
+		color = accent.color, material = Enum.Material.Neon,
+		name = "ConsoleCore", parent = console,
+	})
+	core.CanCollide = false
+	MapBuilder.tag(core, "Pulse")
+	core:SetAttribute("PulseAmount", 0.16)
+
+	-- Три фабричные орбиты: кольца из неоновых сегментов вращаются на
+	-- клиенте (тег SpinModel), наклонённые в разные стороны вокруг ядра.
+	local function orbitRing(name: string, radius: number, tiltX: number, tiltZ: number, speed: number, color: Color3)
+		local orbit = MapBuilder.model(name, console)
+		local pivot = plotFrame * CFrame.new(0, coreY, CZ)
+		local rot = CFrame.Angles(math.rad(tiltX), 0, math.rad(tiltZ))
+		local function pointAt(ang: number): Vector3
+			local localV = rot:VectorToWorldSpace(Vector3.new(math.cos(ang) * radius, 0, math.sin(ang) * radius))
+			return (pivot * CFrame.new(localV)).Position
+		end
+		local n = 14
+		for i = 0, n - 1 do
+			local a0 = (i - 0.55) * 2 * math.pi / n
+			local a1 = (i + 0.55) * 2 * math.pi / n
+			local seg = MapBuilder.beam(pointAt(a0), pointAt(a1), 0.11, 0.11, {
+				color = color, material = Enum.Material.Neon, name = name .. "Seg", parent = orbit,
+			})
+			seg.CanCollide = false
+		end
+		orbit.WorldPivot = pivot
+		MapBuilder.tag(orbit, "SpinModel")
+		orbit:SetAttribute("SpinSpeed", speed)
+		orbit:SetAttribute("SpinAxis", Vector3.new(0, 1, 0))
+		return orbit
+	end
+	orbitRing("ConsoleOrbitGold", 1.72, 28, 0, 0.55, Color3.fromHex("#FFC642"))
+	orbitRing("ConsoleOrbitCyan", 1.84, -20, 28, -0.42, Color3.fromHex("#35C9F2"))
+	orbitRing("ConsoleOrbitViolet", 1.94, 8, -52, 0.33, Color3.fromHex("#A855F7"))
+
+	-- Четыре гнезда-приёмника рек (слева, справа, с тыла и со стороны ворот).
+	do
+		local docks = {
+			{ x = 0, z = CZ - 3.15, color = accent.color },
+			{ x = 3.15, z = CZ, color = Color3.fromHex("#35C9F2") },
+			{ x = 0, z = -2.42, color = Color3.fromHex("#A855F7") },
+			{ x = -3.15, z = CZ, color = Color3.fromHex("#FFC642") },
+		}
+		for _, d in docks do
+			topDisc(plotFrame, d.x, d.z, 0.82, 0.16, 1.78, brassHi, Enum.Material.Metal, "ConsoleDockBase", console)
+			local orb = ball({
+				pos = plotFrame * CFrame.new(d.x, 2.06, d.z), diameter = 0.46,
+				color = d.color, material = Enum.Material.Neon, name = "ConsoleDockOrb", parent = console,
+			})
+			orb.CanCollide = false
+			MapBuilder.tag(orb, "Pulse")
+			orb:SetAttribute("PulseAmount", 0.14)
+		end
+	end
+
+	-- Наклонный экран-консоль «ПУЛЬТ УЧАСТКА» — интерактивная часть (CollectAll).
+	local foot = part({
+		pos = plotFrame * CFrame.new(0, 2.02, -7.78), size = Vector3.new(1.2, 0.56, 0.62),
+		color = Color3.fromHex("#202B40"), material = Enum.Material.Metal,
+		name = "ConsoleFoot", collide = true, shadow = true, parent = console,
+	})
+	local neck = part({
+		pos = plotFrame * CFrame.new(0, 2.48, -7.80), size = Vector3.new(0.44, 0.62, 0.34),
+		color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal,
+		name = "ConsoleNeck", collide = true, shadow = true, parent = console,
+	})
+	local tabletCF = plotFrame * CFrame.new(0, 2.82, -7.88) * CFrame.Angles(math.rad(42), 0, 0)
+	part({
+		pos = tabletCF * CFrame.new(0, 0, 0.11), size = Vector3.new(3.4, 1.9, 0.10),
+		color = brassHi, material = Enum.Material.Metal,
+		name = "ConsoleBezel", collide = false, shadow = true, parent = console,
+	})
+	local tablet = part({
+		pos = tabletCF, size = Vector3.new(3.0, 1.5, 0.16),
+		color = Color3.fromHex("#0A1220"), material = Enum.Material.SmoothPlastic,
+		name = "ConsoleTablet", collide = true, shadow = true, parent = console,
+	})
+	local prompt = MapBuilder.prompt(tablet, "Собрать всё", "Пульт участка", Enum.KeyCode.R, 0.1)
 	prompt.MaxActivationDistance = 11
-	MapBuilder.tag(pad, "CollectAll")
+	MapBuilder.tag(tablet, "CollectAll")
+
+	-- Экран консоли: заголовок, разделитель и подпись в цвете участка.
+	do
+		local sg = Instance.new("SurfaceGui")
+		sg.Name = "ConsoleGui"
+		sg.Face = Enum.NormalId.Front
+		sg.CanvasSize = Vector2.new(640, 320)
+		sg.LightInfluence = 0
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 48
+		sg.Parent = tablet
+
+		local screen = Instance.new("Frame")
+		screen.Name = "ConsoleScreen"
+		screen.Size = UDim2.fromScale(0.94, 0.90)
+		screen.Position = UDim2.fromScale(0.03, 0.05)
+		screen.BackgroundColor3 = Color3.fromHex("#071120")
+		screen.BackgroundTransparency = 0.08
+		screen.BorderSizePixel = 0
+		screen.Parent = sg
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.08, 0)
+		corner.Parent = screen
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = accent.color
+		stroke.Thickness = 3
+		stroke.Transparency = 0.1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = screen
+
+		local title = Instance.new("TextLabel")
+		title.Name = "ConsoleTitle"
+		title.BackgroundTransparency = 1
+		title.Size = UDim2.fromScale(0.88, 0.34)
+		title.Position = UDim2.fromScale(0.06, 0.10)
+		title.Font = Enum.Font.FredokaOne
+		title.TextScaled = true
+		title.TextColor3 = accent.color
+		title.TextStrokeColor3 = Color3.fromHex("#0A0D15")
+		title.TextStrokeTransparency = 0.35
+		title.Text = "ПУЛЬТ УЧАСТКА"
+		title.Parent = screen
+
+		local divider = Instance.new("Frame")
+		divider.Name = "ConsoleDivider"
+		divider.Size = UDim2.fromScale(0.74, 0.022)
+		divider.Position = UDim2.fromScale(0.13, 0.50)
+		divider.BackgroundColor3 = accent.color
+		divider.BackgroundTransparency = 0.25
+		divider.BorderSizePixel = 0
+		divider.Parent = screen
+
+		local sub = Instance.new("TextLabel")
+		sub.Name = "ConsoleSub"
+		sub.BackgroundTransparency = 1
+		sub.Size = UDim2.fromScale(0.88, 0.24)
+		sub.Position = UDim2.fromScale(0.06, 0.58)
+		sub.Font = Enum.Font.FredokaOne
+		sub.TextScaled = true
+		sub.TextColor3 = config.color("Hub")
+		sub.TextStrokeColor3 = Color3.fromHex("#0A0D15")
+		sub.TextStrokeTransparency = 0.35
+		sub.Text = "СОБРАТЬ ВСЁ"
+		sub.Parent = screen
+	end
 
 	m:SetAttribute("PlotIndex", index)
 	return m
@@ -3321,6 +3575,28 @@ function PlotBuilder.build(index: number, config): Model
 	doubleSidedText(emblem, signText, accent.color, "EmblemText")
 	addAnimalMark(model, frame * CFrame.new(0, 10.15, gateZ - 0.48), accent.color)
 
+	-- Вспомогательная плита-инкрустация в локальных координатах участка:
+	-- верх на topY, низ утоплен в основание (без парящих пластин).
+	local function plotSlab(name: string, x: number, z: number, sx: number, sz: number, topY: number, thick: number, color: Color3, material: Enum.Material, opts: { [string]: any }?)
+		opts = opts or {}
+		local cf2 = frame * CFrame.new(x, topY - thick / 2, z)
+		if opts.yaw then cf2 = cf2 * CFrame.Angles(0, opts.yaw, 0) end
+		local p = part({
+			pos = cf2, size = Vector3.new(sx, thick, sz),
+			color = color, material = material, name = name,
+			collide = opts.collide == true, shadow = opts.shadow == true, parent = model,
+		})
+		if opts.pulse then
+			MapBuilder.tag(p, "Pulse")
+			p:SetAttribute("PulseAmount", opts.pulse)
+		end
+		return p
+	end
+
+	local brass = Color3.fromHex("#D9A85A")
+	local brassHi = Color3.fromHex("#F0C878")
+	local cream = config.color("Hub")
+
 	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
 	for _, path in P.Paths do
 		local cx = (path.x0 + path.x1) / 2
@@ -3342,62 +3618,176 @@ function PlotBuilder.build(index: number, config): Model
 		end
 	end
 
-	-- 6. Площадь: уровни 1.24 → 1.32 → 1.40 (по 0.08 студа между верхами).
-	topDisc(frame, 0, 0, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, pathC, Enum.Material.Concrete, "PlazaTrim", model)
-	topDisc(frame, 0, 0, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
-	topDisc(frame, 0, 0, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, config.color("HubMosaic"), Enum.Material.Cobblestone, "PlazaInlay", model)
-	for i = 0, 3 do
-		local a = math.rad(i * 90)
-		local x, z = math.cos(a) * 8.4, math.sin(a) * 8.4
-		local tile = surfacePart(frame, x, z, Vector3.new(3.0, 0.10, 0.8), 1.48, if i % 2 == 0 then accent.color else config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaMosaicRay", model)
-		tile.CanCollide = false
-		tile.CFrame = frame * CFrame.new(x, 1.43, z) * CFrame.Angles(0, -a, 0)
-	end
-
-	-- 6б. v7.2: дорожки по площади, ведущие к «пульту участка» (CollectPad).
+	-- 5а. v7.3 «Парадная аллея»: тёмный мраморный ковёр с латунными кантами,
+	-- звёздами-медальонами и мягкой световой жилой от ворот к площади.
 	do
-		local function walkStrip(x0: number, z0: number, x1: number, z1: number, width: number, topY: number, bottomY: number)
-			local a = Vector3.new(x0, 0, z0)
-			local b = Vector3.new(x1, 0, z1)
-			local dir = b - a
-			local len = dir.Magnitude
-			if len < 0.1 then return end
-			local look = CFrame.lookAt((a + b) / 2, b)
-			local thick = topY - bottomY
-			part({
-				pos = frame * look * CFrame.new(0, bottomY + thick / 2, 0),
-				size = Vector3.new(width, thick, len),
-				color = pathC, material = Enum.Material.SmoothPlastic,
-				name = "PlazaWalk", collide = false, shadow = false, parent = model,
-			})
-			local perp = Vector3.new(-dir.Unit.Z, 0, dir.Unit.X)
-			for _, sgn in { -1, 1 } do
-				part({
-					pos = frame * (look + perp * (sgn * (width / 2 - 0.16)) + Vector3.new(0, topY + 0.025, 0)),
-					size = Vector3.new(0.22, 0.05, len - 0.2),
-					color = accent.color, material = Enum.Material.Neon,
-					name = "PlazaWalkEdge", collide = false, shadow = false, parent = model,
-				})
-			end
-			local n = math.floor((len - 1.0) / 4.0)
-			for k = 1, n do
-				local p = a:Lerp(b, k / (n + 1))
-				part({
-					pos = frame * CFrame.lookAt(p, b) * CFrame.new(0, topY + 0.02, 0),
-					size = Vector3.new(0.26, 0.04, 1.8),
-					color = accent.color, material = Enum.Material.Neon,
-					name = "PlazaWalkDash", collide = false, shadow = false, parent = model,
-				})
+		local z0, z1 = -78.65, -20.35
+		local len = z1 - z0
+		local cz = (z0 + z1) / 2
+		local navy = Color3.fromHex("#161E2E")
+		plotSlab("PathMainRunner", 0, cz, 4.7, len, 1.20, 0.10, navy, Enum.Material.Marble)
+		for _, sx in { -1, 1 } do
+			plotSlab("PathMainBrass", sx * 2.23, cz, 0.2, len, 1.225, 0.06, brass, Enum.Material.Metal)
+			plotSlab("PathMainBrassThin", sx * 4.55, cz, 0.12, len, 1.185, 0.05, brass, Enum.Material.Metal)
+		end
+		plotSlab("PathMainSpine", 0, cz, 0.16, len - 0.5, 1.25, 0.08, accent.color, Enum.Material.Neon, { pulse = 0.07 })
+		local jointC = darken(pathC, 0.24)
+		for _, sx in { -1, 1 } do
+			for k = 0, 8 do
+				local jz = z0 + 3.1 + k * 6.5
+				if jz < z1 - 1.2 then
+					plotSlab("PathMainJoint", sx * 3.46, jz, 2.2, 0.09, 1.175, 0.03, jointC, Enum.Material.SmoothPlastic)
+				end
 			end
 		end
-		-- От ворот и трёх фабрик — к кругу тотема; по кругу — к краям пульта.
-		walkStrip(0, -20.0, 0, -7.9, 5.5, 1.50, 1.24)
-		walkStrip(0, 20.0, 0, 8.3, 5.5, 1.50, 1.24)
-		walkStrip(-20.0, 0, -7.9, 0, 5.5, 1.50, 1.24)
-		walkStrip(20.0, 0, 7.9, 0, 5.5, 1.50, 1.24)
-		walkStrip(0, 8.0, 0, -2.65, 5.5, 1.70, 1.52)
-		walkStrip(-7.8, 0, -2.75, -5.4, 3.6, 1.70, 1.52)
-		walkStrip(7.8, 0, 2.75, -5.4, 3.6, 1.70, 1.52)
+		for k = 0, 5 do
+			local mz = -71.5 + k * 8.2
+			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.27, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
+			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.30, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
+			topDisc(frame, 0, mz, 0.62, 0.06, 1.33, accent.color, Enum.Material.Neon, "PathMainMedalDot", model)
+		end
+		for _, lz in { -60.5, -47.0, -33.5 } do
+			for _, sx in { -1, 1 } do
+				MapBuilder.lamp((frame * CFrame.new(sx * 6.75, LEVELS.PlotFloorTop, lz)).Position, accent.color, model, 5.0)
+			end
+		end
+	end
+
+	-- 5б. v7.3 «Ковры трёх цехов»: цветные дорожки от ступеней фабрик до
+	-- безеля площади — продолжение внутренних аллей (те же мраморы и неон).
+	local pathThemes = {
+		PathSideL = { base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") },
+		PathSideR = { base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") },
+		PathBack  = { base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#5FF2D0") },
+	}
+	do
+		local sideEndInner = 19.05
+		local function buildCarpet(pathName: string, a0: number, a1: number, alongZ: boolean)
+			local theme = pathThemes[pathName]
+			if not theme then return end
+			local function strip(partName: string, alongC: number, latC: number, alongLen: number, latW: number, topY: number, thick: number, color: Color3, material: Enum.Material, opts: { [string]: any }?)
+				if alongZ then
+					return plotSlab(partName, latC, alongC, latW, alongLen, topY, thick, color, material, opts)
+				end
+				return plotSlab(partName, alongC, latC, alongLen, latW, topY, thick, color, material, opts)
+			end
+			local mid = (a0 + a1) / 2
+			local len = math.abs(a1 - a0)
+			local dir = if a1 > a0 then 1 else -1
+			strip("PathRunner", mid, 0, len, 7.2, 1.20, 0.10, theme.base, Enum.Material.Marble)
+			for _, s in { -1, 1 } do
+				strip("PathPiping", mid, s * 3.49, len, 0.22, 1.225, 0.06, theme.inner, Enum.Material.Neon)
+			end
+			strip("PathSpine", mid, 0, len, 0.16, 1.27, 0.08, theme.rail, Enum.Material.Neon, { pulse = 0.06 })
+			for _, dist in { 2.45, 7.25 } do
+				local a = a0 + dir * dist
+				strip("PathMedalRim", a, 0, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
+				strip("PathMedal", a, 0, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
+				local dx, dz = 0, a
+				if not alongZ then dx, dz = a, 0 end
+				topDisc(frame, dx, dz, 0.62, 0.06, 1.35, theme.rail, Enum.Material.Neon, "PathMedalDot", model)
+			end
+		end
+		buildCarpet("PathSideL", -29.745, -sideEndInner, false)
+		buildCarpet("PathSideR", 29.745, sideEndInner, false)
+		buildCarpet("PathBack", 29.745, sideEndInner, true)
+	end
+
+	-- 6. v7.3 «Сияющий компас»: тёмный безель r=20, слоновая кость r=16,
+	-- полночный центральный диск r=10 и четыре луча-стрелки к фабрикам и воротам.
+	topDisc(frame, 0, 0, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, Color3.fromHex("#232D40"), Enum.Material.Concrete, "PlazaTrim", model)
+	topDisc(frame, 0, 0, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
+	topDisc(frame, 0, 0, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, Color3.fromHex("#182133"), Enum.Material.Marble, "PlazaInlay", model)
+
+	local axes = {
+		{ a = 0,            rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF"), base = Color3.fromHex("#14324A") }, -- Research (+X)
+		{ a = math.pi / 2,  rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#5FF2D0"), base = Color3.fromHex("#241638") }, -- Upgrade (+Z)
+		{ a = math.pi,      rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8"), base = Color3.fromHex("#3B2C1E") }, -- Money (−X)
+		{ a = -math.pi / 2, rail = accent.color,             inner = lighten(accent.color, 0.6), base = Color3.fromHex("#1A2233") }, -- Gate (−Z)
+	}
+
+	-- 6а. Безель: 28 латунных рисок компаса (оси свободны для дорожек-рек).
+	do
+		for k = 1, 31 do
+			if k % 8 ~= 0 then
+				local a = k * (2 * math.pi / 32)
+				local big = (k % 8 == 4)
+				local rMid = if big then 18.9 else 19.2
+				local radLen = if big then 1.75 else 1.05
+				local tang = if big then 0.46 else 0.24
+				local topY = if big then 1.30 else 1.28
+				local thick = if big then 0.07 else 0.06
+				local tickName = if big then "PlazaBezelPoint" else "PlazaBezelTick"
+				local tickColor = if big then brassHi else brass
+				plotSlab(tickName, math.cos(a) * rMid, math.sin(a) * rMid, radLen, tang, topY, thick, tickColor, Enum.Material.Metal, { yaw = -a })
+			end
+		end
+	end
+
+	-- 6б. Луч-стрелка, светящаяся жила и печать на каждом из четырёх направлений.
+	do
+		local rc = 12.40
+		for _, ax in axes do
+			local ux, uz = math.cos(ax.a), math.sin(ax.a)
+			-- Луч через безель: река цеха пересекает тёмное кольцо площади.
+			local rayMid, rayLen = (20.35 + 15.60) / 2, 20.35 - 15.60
+			plotSlab("PlazaBezelRay", ux * rayMid, uz * rayMid, rayLen, 0.34, 1.29, 0.10, ax.rail, Enum.Material.Neon, { yaw = -ax.a, pulse = 0.06 })
+			-- Трёхслойная стрелка-ромб: латунь → тёмный мрамор → цветное ядро.
+			plotSlab("PlazaArmRim", ux * rc, uz * rc, 5.02, 5.02, 1.44, 0.16, brass, Enum.Material.Metal, { yaw = math.rad(45) })
+			plotSlab("PlazaArmBase", ux * rc, uz * rc, 4.58, 4.58, 1.46, 0.16, ax.base, Enum.Material.Marble, { yaw = math.rad(45) })
+			plotSlab("PlazaArmCore", ux * rc, uz * rc, 3.06, 3.06, 1.48, 0.16, ax.rail, Enum.Material.SmoothPlastic, { yaw = math.rad(45) })
+			local rs0, rs1 = 8.75, 15.60
+			plotSlab("PlazaArmSpine", ux * ((rs0 + rs1) / 2), uz * ((rs0 + rs1) / 2), rs1 - rs0, 0.26, 1.54, 0.12, ax.inner, Enum.Material.Neon, { yaw = -ax.a, pulse = 0.06 })
+			topDisc(frame, ux * rc, uz * rc, 1.9, 0.14, 1.51, brassHi, Enum.Material.Metal, "PlazaArmSealRim", model)
+			topDisc(frame, ux * rc, uz * rc, 1.4, 0.14, 1.56, cream, Enum.Material.Marble, "PlazaArmSeal", model)
+			topDisc(frame, ux * rc, uz * rc, 0.6, 0.12, 1.60, ax.rail, Enum.Material.Neon, "PlazaArmSealDot", model)
+		end
+	end
+
+	-- 6в. Розетки на диагоналях — бирюзовые печати на слоновой кости.
+	do
+		for _, a in { math.rad(45), math.rad(135), math.rad(225), math.rad(315) } do
+			local rx, rz = math.cos(a) * 12.6, math.sin(a) * 12.6
+			topDisc(frame, rx, rz, 2.9, 0.14, 1.38, brass, Enum.Material.Metal, "PlazaRosetteRim", model)
+			topDisc(frame, rx, rz, 2.3, 0.14, 1.42, Color3.fromHex("#1B2434"), Enum.Material.Marble, "PlazaRosetteMid", model)
+			topDisc(frame, rx, rz, 1.4, 0.12, 1.45, config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaRosetteCore", model)
+			topDisc(frame, rx, rz, 0.55, 0.08, 1.48, brassHi, Enum.Material.Metal, "PlazaRosetteDot", model)
+		end
+	end
+
+	-- 6г. Четыре стража-обелиска на диагоналях: тёмный камень, латунь и
+	-- парящая сфера в цвете владельца участка.
+	do
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local px, pz = sx * 15.7, sz * 15.7
+				local pm = MapBuilder.model("CompassPylon", model)
+				local pylonBase = topDisc(frame, px, pz, 1.7, 0.32, 1.32, Color3.fromHex("#232D40"), Enum.Material.Marble, "CompassPylonBase", pm)
+				pylonBase.CanCollide = true
+				pylonBase.CanQuery = true
+				pylonBase.CanTouch = true
+				part({
+					pos = frame * CFrame.new(px, 3.07, pz), size = Vector3.new(0.62, 3.5, 0.62),
+					color = Color3.fromHex("#2E3A52"), material = Enum.Material.Metal,
+					name = "CompassPylonShaft", collide = true, shadow = true, parent = pm,
+				})
+				topDisc(frame, px, pz, 1.08, 0.16, 4.98, brass, Enum.Material.Metal, "CompassPylonCollar", pm)
+				local globe = ball({
+					pos = frame * CFrame.new(px, 5.42, pz), diameter = 1.02,
+					color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.74,
+					name = "CompassPylonGlobe", parent = pm,
+				})
+				globe.CanCollide = false
+				local orb = ball({
+					pos = frame * CFrame.new(px, 5.42, pz), diameter = 0.48,
+					color = accent.color, material = Enum.Material.Neon,
+					name = "CompassPylonOrb", parent = pm,
+				})
+				orb.CanCollide = false
+				MapBuilder.tag(orb, "Pulse")
+				orb:SetAttribute("PulseAmount", 0.14)
+			end
+		end
 	end
 
 	-- 7. Три фабрики на одинаковом фундаментном модуле.
