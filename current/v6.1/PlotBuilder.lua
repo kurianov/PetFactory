@@ -246,50 +246,60 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	end
 
 	if vault then
-		-- Золотое обрамление круглого проёма: 15 сегментов кольца.
-		-- Нижний сегмент пропущен — там порог пола, а сам круглый
-		-- вырез в стене идёт до пола цеха.
+		-- v8.19: рама проёма — ОДНА слитная деталь (CSG-кольцо): внешний цилиндр
+		-- Ø(holeR+1.35)*2 минус внутренний Ø(holeR+0.02)*2; без швов, стыков и зубцов.
 		local rimR = vault.holeR + 0.675
 		local rimX = hx - WALL_T - 0.175
-		-- v6.2.4 «vault-frame»: рама проёма — ОДНА слитная деталь.
-		-- Длина сегмента 2.5 = дуга 30° (rimR×π/6 ≈ 2.34) + перекрытие:
-		-- соседние сегменты садятся встык без шва и свариваются
-		-- (WeldConstraint) — обод держится как единое целое.
-		local collarSegs = {}
-		for i = 0, 11 do
-			local a = math.rad(i * 30)
-			if math.abs(a - math.rad(270)) > 0.01 then
-				local seg = part({
-					pos = cf * CFrame.new(rimX, vault.holeY + math.sin(a) * rimR, vault.doorZ + math.cos(a) * rimR)
-						* CFrame.Angles(math.rad(90) - a, 0, 0),
-					size = Vector3.new(0.35, 1.35, 2.5),
-					color = accent, material = Enum.Material.Metal,
-					name = "VaultCollar", shadow = true, parent = m,
-				})
+		local outerD = (vault.holeR + 1.35) * 2
+		local innerD = (vault.holeR + 0.02) * 2
+		local collar = nil
+		local okCSG, errCSG = pcall(function()
+			local gs = game:GetService("GeometryService")
+			local function ringCyl(diameter: number, thickness: number): Part
+				local p = Instance.new("Part")
+				p.Anchored = true
+				p.Shape = Enum.PartType.Cylinder
+				p.Size = Vector3.new(thickness, diameter, diameter)
+				-- v8.19: цвет/материал задаём ДО CSG — UnionOperation наследует
+				-- внешний вид исходного цилиндра (потом только закрепляем).
+				p.Material = Enum.Material.Metal
+				p.Color = accent
+				p.CFrame = cf * CFrame.new(rimX, vault.holeY, vault.doorZ)
+				return p
+			end
+			local outer = ringCyl(outerD, 0.35)
+			local inner = ringCyl(innerD, 0.9)
+			local res = gs:SubtractAsync(outer, { inner })
+			outer:Destroy()
+			inner:Destroy()
+			if type(res) == "table" and #res > 0 then
+				collar = res[1]
+				for i = 2, #res do res[i]:Destroy() end
+			end
+		end)
+		if okCSG and collar and collar:IsA("BasePart") then
+			collar.Name = "VaultCollar"
+			collar.Anchored = true
+			collar.CanCollide = false
+			collar.Material = Enum.Material.Metal
+			collar.Color = accent
+			collar.Parent = m
+		else
+			warn("[PlotBuilder] VaultCollar CSG недоступен: " .. tostring(errCSG))
+			-- Резерв (если CSG недоступен): кольцо из 11 сегментов, как раньше.
+			for i = 0, 11 do
+				local a = math.rad(i * 30)
+				if math.abs(a - math.rad(270)) > 0.01 then
+					local seg = part({
+						pos = cf * CFrame.new(rimX, vault.holeY + math.sin(a) * rimR, vault.doorZ + math.cos(a) * rimR)
+							* CFrame.Angles(math.rad(90) - a, 0, 0),
+						size = Vector3.new(0.35, 1.35, 2.5),
+						color = accent, material = Enum.Material.Metal,
+						name = "VaultCollar", shadow = true, parent = m,
+					})
 					seg.CanCollide = false
-					-- v6.2.6: NoSnap — сегменты слитной рамы проёма хранилища.
-					-- Studio snap ломал стыки (50 швов); маркер тегнего их
-					-- из снап-результата, weld-сварка без него не получится.
 					seg:SetAttribute("NoSnap", true)
-					table.insert(collarSegs, { seg = seg, a = a })
-			end
-		end
-		-- Сварка соседей по дуге; разрыв у порога (≈60°) не свариваем.
-		for k = 1, #collarSegs - 1 do
-			if collarSegs[k + 1].a - collarSegs[k].a < math.rad(45) then
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = collarSegs[k].seg
-				weld.Part1 = collarSegs[k + 1].seg
-				weld.Parent = collarSegs[k].seg
-			end
-		end
-		if #collarSegs >= 2 then
-			local first, last = collarSegs[1], collarSegs[#collarSegs]
-			if first.a + math.rad(360) - last.a < math.rad(45) then
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = last.seg
-				weld.Part1 = first.seg
-				weld.Parent = last.seg
+				end
 			end
 		end
 
@@ -363,14 +373,68 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 		-- Подсветка просторного зала: потолочные полосы и вертикальные
 		-- неоновые жилы на дальней стенке — аннекс читается как зал,
 		-- а не как тёмная коробка за стеной.
-		for i = 1, 3 do
-			local strip = part({
-				pos = cf * CFrame.new(ax0 + (ax1 - ax0) * i / 4, ceilY - 0.42, midZ),
-				size = Vector3.new(0.34, 0.16, depth - 2.4),
-				color = accent, material = Enum.Material.Neon,
-				name = "VaultCeilStrip", parent = m,
-			})
-			strip.CanCollide = false
+		-- v8.19: потолочный светильник хранилища — ОДНА CSG-деталь: три неоновые
+		-- полосы, связанные тонкой перекладиной, + тёплый PointLight (9-я лампа
+		-- цеха, Beauty.Lights = 9). Экономия 2 детали на участок.
+		local ceilY0 = ceilY - 0.42
+		local stripLen = depth - 2.4
+		local sx1 = ax0 + (ax1 - ax0) / 4
+		local sx2 = ax0 + (ax1 - ax0) / 2
+		local sx3 = ax0 + (ax1 - ax0) * 3 / 4
+		local function newCeilBar(x: number, y: number, sx: number, sy: number, sz: number): Part
+			local sp = Instance.new("Part")
+			sp.Anchored = true
+			sp.TopSurface = Enum.SurfaceType.Smooth
+			sp.BottomSurface = Enum.SurfaceType.Smooth
+			sp.Size = Vector3.new(sx, sy, sz)
+			sp.CFrame = cf * CFrame.new(x, y, midZ)
+			sp.Color = accent
+			sp.Material = Enum.Material.Neon
+			sp.CanCollide = false
+			sp.CastShadow = false
+			return sp
+		end
+		local function attachVaultLight(host: BasePart)
+			-- тёплый свет в хранилище, чтобы золото, сундук и тележки читались.
+			local vaultLight = Instance.new("PointLight")
+			vaultLight.Color = Color3.fromHex("#FFE3A8")
+			vaultLight.Brightness = 1.45
+			vaultLight.Range = 30
+			vaultLight.Shadows = false
+			vaultLight:SetAttribute("LampLight", true)
+			vaultLight.Parent = host
+		end
+		local ceils = {
+			newCeilBar(sx1, ceilY0, 0.34, 0.16, stripLen),
+			newCeilBar(sx2, ceilY0, 0.34, 0.16, stripLen),
+			newCeilBar(sx3, ceilY0, 0.34, 0.16, stripLen),
+			newCeilBar(sx2, ceilY - 0.36, sx3 - sx1 + 0.34, 0.06, 0.14),
+		}
+		local ceilUnion = nil
+		local okCeil, errCeil = pcall(function()
+			local res = game:GetService("GeometryService"):UnionAsync(ceils[1], { ceils[2], ceils[3], ceils[4] })
+			if type(res) == "table" and #res == 1 and res[1]:IsA("BasePart") then
+				ceilUnion = res[1]
+			elseif type(res) == "table" then
+				for i = 1, #res do res[i]:Destroy() end
+			end
+		end)
+		if okCeil and ceilUnion then
+			for i = 2, #ceils do ceils[i]:Destroy() end
+			ceilUnion.Name = "VaultCeilStrip"
+			ceilUnion.Anchored = true
+			ceilUnion.CanCollide = false
+			ceilUnion.CanQuery = false
+			ceilUnion.CanTouch = false
+			ceilUnion.CastShadow = false
+			ceilUnion.Material = Enum.Material.Neon
+			ceilUnion.Color = accent
+			ceilUnion.Parent = m
+			attachVaultLight(ceilUnion)
+		else
+			for _, sp in ipairs(ceils) do sp.Parent = m end
+			attachVaultLight(ceils[2])
+			warn("[PlotBuilder] VaultCeilStrip: CSG не собрано (" .. tostring(errCeil) .. ") — 4 отдельные полосы")
 		end
 		for _, dz in { -0.30, 0.30 } do
 			local vein = part({
@@ -1779,7 +1843,138 @@ end
 -- Рамка и размер детали берутся из MapConfig.propFrame / MapConfig.propSize —
 -- это ровно та же формула, что использует validate(), поэтому таблица
 -- и фактически построенная геометрия всегда совпадают.
+local csgCache = {}
+
+-- v8.19: CSG-деталь (kind = "csg"): prop.parts — список тел (block/cyl/ball)
+-- в смещениях o от центра AABB prop.pos (лабораторные оси цеха);
+-- prop.core — стержень в центре AABB (mainPart для UnionAsync: от позиции
+-- mainPart Roblox отсчитывает CFrame и Size объединения, поэтому центр
+-- стержня обязан совпасть с центром AABB). Один UnionOperation = одна деталь
+-- бюджета, сколько бы тел ни было внутри. Первая сборка (Plot_01) создаёт
+-- объединение, остальные участки получают Clone() из кэша (без повторного CSG).
+local function axisRotation(axis: string): CFrame
+	if axis == "Y" then
+		return CFrame.Angles(0, 0, math.rad(90))
+	elseif axis == "Z" then
+		return CFrame.Angles(0, math.rad(90), 0)
+	end
+	return CFrame.new()
+end
+
+local function makeCsgSolid(spec, cf: CFrame, color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Color = color
+	p.Material = material
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	local kind = spec.kind or "block"
+	local s = spec.s
+	if kind == "ball" then
+		p.Shape = Enum.PartType.Ball
+		p.Size = s
+		p.CFrame = cf
+	elseif kind == "cyl" then
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(s.Z, s.X, s.X)
+		local f = cf * axisRotation(spec.axis or "X")
+		if spec.rot then
+			f = f * CFrame.Angles(math.rad(spec.rot.X), math.rad(spec.rot.Y), math.rad(spec.rot.Z))
+		end
+		p.CFrame = f
+	else
+		p.Size = s
+		local f = cf
+		if spec.rot then
+			f = f * CFrame.Angles(math.rad(spec.rot.X), math.rad(spec.rot.Y), math.rad(spec.rot.Z))
+		end
+		p.CFrame = f
+	end
+	return p
+end
+
+local function buildCsgPart(m: Model, cf: CFrame, prop): BasePart?
+	local cached = csgCache[prop.name]
+	if cached then
+		local copy = cached.part:Clone()
+		copy.Name = prop.name
+		copy.Anchored = true
+		copy.CFrame = cf * cached.rel
+		copy.Color = prop.color
+		copy.Material = prop.material
+		copy.Transparency = 0
+		copy.Reflectance = 0
+		copy.CanCollide = prop.collide == true
+		copy.CanQuery = prop.collide == true
+		copy.CanTouch = prop.collide == true
+		copy.CastShadow = prop.shadow == true
+		copy.Parent = m
+		if MapBuilder.onPartCreated then MapBuilder.onPartCreated(copy) end
+		MapBuilder.tick()
+		return copy
+	end
+	local center = cf * CFrame.new(prop.pos)
+	local coreSpec = prop.core or { kind = "block", s = Vector3.new(0.2, 0.2, 0.2) }
+	local mainPart = makeCsgSolid(coreSpec, center, prop.color, prop.material)
+	local others = {}
+	for _, spec in ipairs(prop.parts) do
+		local f = cf * CFrame.new(prop.pos + spec.o)
+		table.insert(others, makeCsgSolid(spec, f, prop.color, prop.material))
+	end
+	local ok, res = pcall(function()
+		return game:GetService("GeometryService"):UnionAsync(mainPart, others)
+	end)
+	local union = nil
+	if ok and type(res) == "table" then
+		if #res == 1 and res[1] and res[1]:IsA("BasePart") then
+			union = res[1]
+		else
+			for i = 1, #res do
+				if res[i] and res[i].Destroy then res[i]:Destroy() end
+			end
+		end
+	end
+	if not union then
+		-- Откат: одна цельная плита по габариту (аудит и бюджет не ломаются).
+		if mainPart then mainPart:Destroy() end
+		for _, o in ipairs(others) do o:Destroy() end
+		warn(string.format("[PlotBuilder] CSG %s: объединение не собрано (%s) — резервная плита",
+			tostring(prop.name), tostring(ok and "разрозненные тела" or res)))
+		return part({
+			pos = center,
+			size = prop.size,
+			color = prop.color,
+			material = prop.material,
+			collide = prop.collide == true,
+			shadow = prop.shadow == true,
+			name = prop.name,
+			parent = m,
+		})
+	end
+	union.Name = prop.name
+	union.Anchored = true
+	union.CanCollide = prop.collide == true
+	union.CanQuery = prop.collide == true
+	union.CanTouch = prop.collide == true
+	union.CastShadow = prop.shadow == true
+	union.Transparency = 0
+	union.Reflectance = 0
+	union.Parent = m
+	if MapBuilder.onPartCreated then MapBuilder.onPartCreated(union) end
+	MapBuilder.tick()
+	csgCache[prop.name] = { part = union, rel = cf:ToObjectSpace(union.CFrame) }
+	return union
+end
+
 local function buildPropPart(m: Model, cf: CFrame, prop): BasePart
+	if prop.kind == "csg" and prop.parts and prop.core then
+		local csg = buildCsgPart(m, cf, prop)
+		if csg then return csg end
+	end
 	local size = prop.size
 	local shape = Enum.PartType.Block
 	local frame = cf * MapConfig.propFrame(prop)
@@ -3581,7 +3776,7 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 				end
 			end
 
-				-- 4г. v6.2.4: обод хранилища слитный + бюджеты красоты.
+				-- 4г. v8.19: обод хранилища — ОДНА слитная CSG-рамка (кольцо).
 				if L.vault then
 					local CD = config.VaultDoor
 					local collar = {}
@@ -3591,49 +3786,29 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						end
 					end
 					checks += 1
-					if #collar ~= CD.Frame.Segments then
+					if #collar ~= 1 or CD.Frame.Segments ~= 1 then
 						table.insert(problems, string.format(
-							"Plot %02d/%s: обод хранилища — %d сегментов (нужно %d)",
-							plot:GetAttribute("PlotIndex") or 0, key, #collar, CD.Frame.Segments))
+							"Plot %02d/%s: обод хранилища — %d деталей (нужна 1 слитная CSG-рама)",
+							plot:GetAttribute("PlotIndex") or 0, key, #collar))
 					end
-					if #collar == CD.Frame.Segments then
-						-- однородность: единый цвет и материал
-						local uniform = true
-						for _, seg in collar do
-							if seg.Color ~= collar[1].Color or seg.Material ~= collar[1].Material then
-								uniform = false
-							end
+					if #collar == 1 then
+						local seg = collar[1]
+						local v = L.vault
+						local b = partBox(factoryFrame, seg)
+						local cy = (b.y0 + b.y1) / 2
+						local cz = (b.z0 + b.z1) / 2
+						local outD = (v.holeR + 1.35) * 2
+						local sizeY, sizeZ = b.y1 - b.y0, b.z1 - b.z0
+						checks += 1
+						if math.abs(cy - v.holeY) > 0.2 or math.abs(cz - v.doorZ) > 0.2
+							or math.abs(sizeY - outD) > 0.25 or math.abs(sizeZ - outD) > 0.25 then
+							table.insert(problems, string.format(
+								"Plot %02d/%s: слитная рама обода не совпадает с проёмом (центр %.2f/%.2f, размер %.2f×%.2f, ждём Ø%.2f)",
+								plot:GetAttribute("PlotIndex") or 0, key, cy, cz, sizeY, sizeZ, outD))
 						end
 						checks += 1
-						if not uniform then
-							table.insert(problems, string.format("Plot %02d/%s: сегменты обода разного цвета/материала", plot:GetAttribute("PlotIndex") or 0, key))
-						end
-						-- стыки встык: соседи по дуге пересекаются (шва нет)
-						local v = L.vault
-						local withAngle = {}
-						for _, seg in collar do
-							local b = partBox(factoryFrame, seg)
-							local ang = math.atan2((b.y0 + b.y1) / 2 - v.holeY, (b.z0 + b.z1) / 2 - v.doorZ)
-							if ang < 0 then ang = ang + 2 * math.pi end
-							table.insert(withAngle, { ang = ang, box = b })
-						end
-						table.sort(withAngle, function(a, b) return a.ang < b.ang end)
-						for i = 1, #withAngle do
-							local nxt = withAngle[i % #withAngle + 1]
-							local gapAng = nxt.ang - withAngle[i].ang
-							if gapAng < 0 then gapAng = gapAng + 2 * math.pi end
-							if gapAng < math.rad(45) then -- разрыв у порога (≈60°) не стык
-								checks += 1
-								local a, b = withAngle[i].box, nxt.box
-								if math.min(a.x1, b.x1) - math.max(a.x0, b.x0) <= 0
-									or math.min(a.y1, b.y1) - math.max(a.y0, b.y0) <= 0
-									or math.min(a.z1, b.z1) - math.max(a.z0, b.z0) <= 0 then
-									table.insert(problems, string.format(
-										"Plot %02d/%s: шов обода между сегментами %.0f° и %.0f°",
-										plot:GetAttribute("PlotIndex") or 0, key,
-										math.deg(withAngle[i].ang), math.deg(nxt.ang)))
-								end
-							end
+						if seg.Material ~= Enum.Material.Metal then
+							table.insert(problems, string.format("Plot %02d/%s: слитная рама обода не металлическая", plot:GetAttribute("PlotIndex") or 0, key))
 						end
 					end
 				end
@@ -4965,19 +5140,15 @@ function PlotBuilder.build(index: number, config): Model
 		name = "PlotFloor", collide = true, shadow = true, parent = model,
 	})
 
-	-- 2. Отмостка собрана из 8 стыкуемых плит; углы не перекрывают друг друга.
+	-- 2. v8.19: отмостка — 4 плиты (перед/зад на всю ширину + боковые между ними):
+	-- тот же крест из 8 плит, но без отдельных угловых вставок (−4 детали на участок).
 	local bw = P.BorderWidth
 	local inset = half - bw / 2
 	for _, sz in { -1, 1 } do
-		surfacePart(frame, 0, sz * inset, Vector3.new(P.Size.X - 2 * bw, 0.16, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
+		surfacePart(frame, 0, sz * inset, Vector3.new(P.Size.X, 0.16, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
 	end
 	for _, sx in { -1, 1 } do
 		surfacePart(frame, sx * inset, 0, Vector3.new(bw, 0.16, P.Size.Y - 2 * bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
-	end
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			surfacePart(frame, sx * (half - bw / 2), sz * (half - bw / 2), Vector3.new(bw, 0.16, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorderCorner", model)
-		end
 	end
 
 	-- 3. Цельный вид забора: секции приходят в столбы, но не пересекают их.

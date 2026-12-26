@@ -350,12 +350,12 @@ local function pulseSlotGlows(camPos: Vector3)
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  5б. ПЕРЕЛИВАЮЩИЕСЯ СЛЕДУЮЩИЕ МЕСТА (v8.18)
---  Следующее к покупке место (SlotState = "next") переливается в цвете
---  своей фабрики: оттенок плавно гуляет вокруг цвета цеха, по паду,
---  призрачной плите, кристаллу, кольцу и номеру бегут блики.
---  Только визуал клиента: при переходе в "open"/"hidden" цвета
---  возвращаются к цвету цеха (accent).
+--  5б. ПЕРЕЛИВАЮЩИЕСЯ НЕКУПЛЕННЫЕ МЕСТА (v8.19)
+--  Переливаются ТОЛЬКО некупленные места (SlotState = "next"; open — плотные
+--  и не переливаются, hidden — скрыты) и строго СВОИМ цветом фабрики:
+--  оттенок hue остаётся цветом цеха, гуляют насыщенность и яркость, а по паду,
+--  плите, кристаллу, кольцу (волной по сегментам) и номеру бежит белый блик.
+--  Только визуал клиента: при переходе в "open" цвета возвращаются к accent.
 -- ═══════════════════════════════════════════════════════════════
 local petSlots = {}
 watch("PetSlot", petSlots, "Model")
@@ -407,21 +407,23 @@ local function iridesceNextSlots(t: number, camPos: Vector3)
 					local accent = c.accent
 					if typeof(accent) ~= "Color3" then accent = pad.Color end
 					local h, s, v = accent:ToHSV()
-					local function sheen(phase: number, spread: number): Color3
-						local w1 = math.sin(t * 1.9 + phase)
-						local w2 = math.sin(t * 3.1 + phase * 1.7)
-						local hue = (h + spread * (0.65 * w1 + 0.35 * w2)) % 1
-						local sat = math.clamp(s * (0.80 + 0.16 * math.cos(t * 1.5 + phase)), 0.45, 1)
-						local val = math.clamp(v * (0.90 + 0.12 * math.sin(t * 2.3 + phase * 1.3)), 0, 1)
-						return Color3.fromHSV(hue, sat, val)
+					local function sheen(phase: number, _spread: number): Color3
+						-- v8.19: hue не меняется (свой цвет фабрики); переливаются
+						-- насыщенность, яркость и бегущий белый блик.
+						local w1 = math.sin(t * 2.0 + phase)
+						local w2 = math.sin(t * 3.3 + phase * 1.7)
+						local sat = math.clamp(s * (0.78 + 0.18 * w1), 0.35, 1)
+						local val = math.clamp(v * (0.88 + 0.16 * (0.5 + 0.5 * w2)), 0, 1)
+						local glint = math.clamp(w1 * 0.5 + 0.5, 0, 1) ^ 3 * 0.35
+						return Color3.fromHSV(h, sat, val):Lerp(Color3.new(1, 1, 1), glint)
 					end
-					pad.Color = sheen(0, 0.08)
+					pad.Color = sheen(0, 0)
 					if c.ghost then
-						c.ghost.Color = sheen(1.25, 0.12)
+						c.ghost.Color = sheen(1.25, 0)
 						c.ghost.Transparency = math.clamp(0.72 + 0.08 * math.sin(t * 2.6 + 0.6), 0.60, 0.84)
 					end
 					if c.crystal then
-						c.crystal.Color = sheen(2.4, 0.15)
+						c.crystal.Color = sheen(2.4, 0)
 						c.crystal.Transparency = math.clamp(0.45 + 0.10 * math.sin(t * 2.9 + 1.4), 0.32, 0.60)
 					end
 					if c.ring then
@@ -429,11 +431,11 @@ local function iridesceNextSlots(t: number, camPos: Vector3)
 						for _, seg in ipairs(c.ring:GetChildren()) do
 							if seg:IsA("Frame") and seg.Name == "SlotGlowSegment" then
 								idx += 1
-								seg.BackgroundColor3 = sheen(idx * (math.pi * 2 / 10), 0.14)
+								seg.BackgroundColor3 = sheen(idx * (math.pi * 2 / 10), 0)
 							end
 						end
 					end
-					if c.num then c.num.TextColor3 = sheen(0.8, 0.10) end
+					if c.num then c.num.TextColor3 = sheen(0.8, 0) end
 				end
 			elseif nextSlotActive[slot] then
 				nextSlotActive[slot] = nil

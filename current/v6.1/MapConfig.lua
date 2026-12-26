@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.18-iridescent-slots"
+MapConfig.Version = "8.19-vault-treasure"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -198,19 +198,19 @@ MapConfig.Conveyor = {
 	MaxPartsPerShop = 0,                      -- лента/пресс уже в данных — новых деталей нет
 }
 
--- ── РАМА ДВЕРИ ХРАНИЛИЩА v6.2.4 «vault-frame» ──
--- Проём круглый (Labs.Money.vault.holeR) — плановая прямоугольная рама
--- (3 детали) на такой геометрии не собирается. Рама = золотой обод из
--- сегментов, посаженных ВСТЫК (перекрытие длины закрывает шов) и
--- сваренных в одну сборку (WeldConstraint) — одна слитная деталь.
+-- ── РАМА ДВЕРИ ХРАНИЛИЩА v8.19 «vault-frame-csg» ──
+-- Проём круглый (Labs.Money.vault.holeR), поэтому рама — цельное золотое
+-- кольцо: один UnionOperation (GeometryService:SubtractAsync: внешний
+-- цилиндр Ø(holeR+1.35)*2 минус внутренний Ø(holeR+0.02)*2, толщина 0.35).
+-- Ни сегментов, ни швов, ни зубцов; 1 деталь вместо 11 (−10 деталей/участок).
 MapConfig.VaultDoor = {
 	HoleR = 3.8,  -- радиус проёма, studs (зеркало Labs.Money.vault.holeR)
 	HoleY = 5.12, -- центр проёма по Y (зеркало vault.holeY)
 	Frame = {
-		Solid = true,       -- ОДНА рама: сегменты встык + сварка
-		Segments = 11,      -- дуга без нижнего сегмента (там порог проёма)
-		SeamOverlap = 0.15, -- перекрытие соседних сегментов, studs (ширина дуги 30°)
-		GapEpsilon = 0.02,  -- допуск на шов, studs (≤0.1)
+		Solid = true,       -- v8.19: ОДНА слитная CSG-рама (кольцо, без сегментов и швов)
+		Segments = 1,       -- одно цельное кольцо (UnionOperation: цилиндр минус цилиндр)
+		SeamOverlap = 0,    -- швов нет
+		GapEpsilon = 0.02,  -- допуск, studs (≤0.1)
 	},
 }
 
@@ -233,7 +233,7 @@ MapConfig.Beauty = {
 		Range = 18,          -- радиус PointLight, studs (v6.4: ещё мягче и шире)
 		Brightness = 1.3,
 		Shadows = false,     -- мягкий свет без теней
-		MaxPerShop = 8,      -- v6.3: 4 лампы + до 4 цветных акцентов арт-декора
+		MaxPerShop = 9,      -- v8.19: 4 лампы + до 4 цветных акцентов + 1 тёплый свет хранилища
 	},
 }
 
@@ -478,40 +478,7 @@ MapConfig.Plots = {
 		{ name = "VaultGaugeTick_2", group = "gauge", kind = "block", pos = Vector3.new(37.75, 6.05, 7.25), size = Vector3.new(0.55, 0.18, 0.09), color = Color3.fromHex("#8E99A8"), material = Enum.Material.Neon },
 		{ name = "VaultGaugeNeedle", group = "gaugeNeedle", kind = "beam", pos = Vector3.new(40, 7.4, 7.03), to = Vector3.new(40, 9.8, 7.03), size = Vector3.new(0.2, 0.2, 0), color = Color3.fromHex("#FF5A4E"), material = Enum.Material.Neon, dynamic = true },
 		{ name = "VaultGaugeHub", group = "gaugeNeedle", kind = "cyl", pos = Vector3.new(40, 7.4, 6.98), size = Vector3.new(0.6, 0.6, 0.22), axis = "Z", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true, dynamic = true },
-		{ name = "VaultGoldLayer_1", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 1.67, 0), size = Vector3.new(6.6, 0.7, 5.28), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 0 },
-		{ name = "VaultGoldLayer_2", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 2.37, 0), size = Vector3.new(5.8, 0.7, 4.64), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100 },
-		{ name = "VaultGoldLayer_3", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.07, 0), size = Vector3.new(5, 0.7, 4), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 500 },
-		{ name = "VaultGoldLayer_4", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 3.77, 0), size = Vector3.new(4.2, 0.7, 3.36), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 2000 },
-		{ name = "VaultGoldLayer_5", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 4.47, 0), size = Vector3.new(3.4, 0.7, 2.72), color = Color3.fromHex("#C08A1E"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultGoldLayer_6", group = "fillPile", kind = "block", pos = Vector3.new(38.5, 5.17, 0), size = Vector3.new(2.6, 0.7, 2.08), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartTub_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 2.27, -5.75), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 8000 },
-		{ name = "VaultCartLoad_1", group = "fillCart1", kind = "block", pos = Vector3.new(34, 3.12, -5.75), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_1", group = "fillCart1", kind = "cyl", pos = Vector3.new(33, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartWheel_1_2", group = "fillCart1", kind = "cyl", pos = Vector3.new(35, 1.62, -6.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 8000 },
-		{ name = "VaultCartTub_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 2.27, 6.25), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 30000 },
-		{ name = "VaultCartLoad_2", group = "fillCart2", kind = "block", pos = Vector3.new(34, 3.12, 6.25), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_1", group = "fillCart2", kind = "cyl", pos = Vector3.new(33, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartWheel_2_2", group = "fillCart2", kind = "cyl", pos = Vector3.new(35, 1.62, 5.5), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 30000 },
-		{ name = "VaultCartTub_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.5, 2.27, 0), size = Vector3.new(2.8, 1.2, 2), color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true, reveal = 100000 },
-		{ name = "VaultCartLoad_3", group = "fillCart3", kind = "block", pos = Vector3.new(44.5, 3.12, 0), size = Vector3.new(2.2, 0.5, 1.4), color = Color3.fromHex("#FFC642"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_1", group = "fillCart3", kind = "cyl", pos = Vector3.new(43.5, 1.62, -0.75), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultCartWheel_3_2", group = "fillCart3", kind = "cyl", pos = Vector3.new(45.75, 1.62, -0.75), size = Vector3.new(0.6, 0.6, 0.3), axis = "X", color = Color3.fromHex("#4A5261"), material = Enum.Material.Metal, shadow = true, reveal = 100000 },
-		{ name = "VaultBag_1", group = "fillBag1", kind = "ball", pos = Vector3.new(43, 2.07, -6), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 2000 },
-		{ name = "VaultBag_2", group = "fillBag2", kind = "ball", pos = Vector3.new(43, 2.07, -3.75), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 8000 },
-		{ name = "VaultBag_3", group = "fillBag3", kind = "ball", pos = Vector3.new(37, 2.07, 6.25), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 30000 },
-		{ name = "VaultBag_4", group = "fillBag4", kind = "ball", pos = Vector3.new(39.5, 2.07, 6.25), size = Vector3.new(1.5, 1.5, 1.5), color = Color3.fromHex("#6B5A3A"), material = Enum.Material.Fabric, shadow = true, reveal = 100000 },
-		{ name = "VaultPack_1", group = "fillPack1", kind = "block", pos = Vector3.new(36.5, 1.545, -6), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100 },
-		{ name = "VaultPack_2", group = "fillPack2", kind = "block", pos = Vector3.new(39.75, 1.545, -6), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 500 },
-		{ name = "VaultPack_3", group = "fillPack3", kind = "block", pos = Vector3.new(33.5, 1.545, -2), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 2000 },
-		{ name = "VaultPack_4", group = "fillPack4", kind = "block", pos = Vector3.new(33.5, 1.545, 1), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 8000 },
-		{ name = "VaultPack_5", group = "fillPack5", kind = "block", pos = Vector3.new(44.5, 1.545, 3), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 30000 },
-		{ name = "VaultPack_6", group = "fillPack6", kind = "block", pos = Vector3.new(41.5, 1.545, 6.25), size = Vector3.new(1.8, 0.45, 1.1), color = Color3.fromHex("#3E8E68"), material = Enum.Material.SmoothPlastic, shadow = true, reveal = 100000 },
-		{ name = "VaultTower_1_1", group = "fillTower1", kind = "block", pos = Vector3.new(33.75, 1.57, 3), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
-		{ name = "VaultTower_1_2", group = "fillTower1", kind = "block", pos = Vector3.new(33.75, 2.07, 3), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 300000 },
-		{ name = "VaultTower_2_1", group = "fillTower2", kind = "block", pos = Vector3.new(38, 1.57, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
-		{ name = "VaultTower_2_2", group = "fillTower2", kind = "block", pos = Vector3.new(38, 2.07, -4.5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 1000000 },
-		{ name = "VaultTower_3_1", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 1.57, 5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
-		{ name = "VaultTower_3_2", group = "fillTower3", kind = "block", pos = Vector3.new(44.5, 2.07, 5), size = Vector3.new(2.6, 0.5, 1.8), color = Color3.fromHex("#3E8E68"), material = Enum.Material.Metal, shadow = true, reveal = 3000000 },
+		-- v8.19: наполненность хранилища (52 слитные CSG-детали) — см. VAULT_FILL_V819 ниже.
 		},
 	},
 
@@ -696,6 +663,129 @@ MapConfig.Plots = {
 	SpawnPos = Vector3.new(0, 1.5, -57), -- нижняя грань ровно на PlotFloorTop
 	TotemSize = Vector2.new(8, 8),
 }
+
+-- ═══════════════════════════════════════════════════════════════
+--  НАПОЛНЕННОСТЬ ХРАНИЛИЩА v8.19 «vault treasury»
+--  VAULT_FILL_V819 — 52 слитные CSG-детали (UnionOperation): в каждой
+--  десятки монет, слитков и самоцветов. Декодер ниже превращает компактную
+--  запись в обычные пропы vaultProps (kind = "csg", parts/core) и дописывает
+--  их в Labs.Money.vaultProps. Наполнение растёт по всем 13 ступеням
+--  хранилища: от 100 монет до 100 млн (см. MapConfig.Vault.Thresholds).
+-- ═══════════════════════════════════════════════════════════════
+local VAULT_FILL_V819 = {
+-- v8.19: НАПОЛНЕННОСТЬ ХРАНИЛИЩА — компактная запись CSG-деталей (UnionOperation):
+-- name; g — InteriorGroup; r — порог RevealAt; p/s — центр и габарит AABB;
+-- c/m — цвет и материал; core — стержень-центр объединения;
+-- q — тела: B=блок (cx,cy,cz,sx,sy,sz[,rx,ry,rz]), Y/X/Z=цилиндр (cx,cy,cz,d,len),
+-- S=шар (cx,cy,cz,d). Координаты — в локальных осях цеха Money (лабораторные).
+	{ name="VaultDais", g="fillDais", r=0, p={38.5,1.65,0}, s={7,0.66,5.6}, c="#8A5A1E", m="Metal", col=1, sh=1, core="Y0.3,0.6", q="B38.5,1.49,0,7,0.34,5.6;B38.5,1.82,0,6.2,0.32,4.8" },
+	{ name="VaultDaisTrim", g="fillDais", r=0, p={38.5,1.69,0}, s={7.14,0.22,5.76}, c="#FFC642", m="Metal", sh=1, core="Y0.3,0.2", q="B42,1.69,0,0.14,0.22,5.72;B35,1.69,0,0.14,0.22,5.72;B38.5,1.69,2.81,6.94,0.22,0.14;B38.5,1.69,-2.81,6.94,0.22,0.14;B40.3,1.63,0,3.4,0.08,0.12;B36.7,1.63,0,3.4,0.08,0.12;B38.5,1.63,1.45,0.12,0.08,2.8;B38.5,1.63,-1.45,0.12,0.08,2.8" },
+	{ name="VaultStarterCoins", g="fillStart", r=0, p={34.365,1.522,1.675}, s={1.03,0.405,0.77}, c="#F2B63C", m="Metal", sh=1, core="Y0.24,0.3", q="Y34.63,1.38,1.72,0.5,0.12;Y34.2,1.38,1.68,0.46,0.12;Y34.57,1.47,1.74,0.4,0.1;Y34.07,1.38,1.56,0.44,0.12;Y34.25,1.47,1.64,0.38,0.1;Y34.69,1.38,1.48,0.38,0.12;B34.45,1.58,1.9,0.8,0.18,0.32,0,0,8" },
+	{ name="VaultCoinHeapA", g="fillCoinA", r=100, p={36.615,2.25,-1.2}, s={1.99,0.54,2.1}, c="#F2B63C", m="Metal", sh=1, core="Y0.24,0.42", q="Y36.05,2.04,-1.85,0.66,0.12;Y36.75,2.04,-1.9,0.7,0.12;Y37.3,2.04,-1.55,0.62,0.12;Y35.95,2.04,-1.2,0.66,0.12;Y36.6,2.04,-1.25,0.72,0.12;Y37.2,2.04,-0.95,0.64,0.12;Y36.15,2.04,-0.62,0.66,0.12;Y36.8,2.04,-0.55,0.68,0.12;Y37.25,2.04,-0.45,0.6,0.12;Y36.2,2.14,-1.6,0.58,0.12;Y36.85,2.14,-1.65,0.62,0.12;Y36.45,2.14,-1.05,0.64,0.12;Y37.05,2.14,-1.1,0.58,0.12;Y36,2.14,-0.95,0.52,0.12;Y36.85,2.14,-0.52,0.56,0.12;Y36.5,2.26,-1.45,0.58,0.12;Y36.95,2.26,-1.3,0.52,0.12;Y36.55,2.26,-0.98,0.56,0.12;Y36.6,2.37,-1.25,0.5,0.12;Y36.9,2.37,-1.05,0.44,0.12;Y36.72,2.47,-1.18,0.42,0.1" },
+	{ name="VaultBarStackA", g="fillBarsA", r=500, p={36.615,2.403,1.29}, s={2.03,0.826,1.68}, c="#FFD257", m="Metal", sh=1, core="Y0.3,0.6", q="B36.6,2.1,0.71,2,0.22,0.52;B36.6,2.1,1.29,2,0.22,0.52;B36.6,2.1,1.87,2,0.22,0.52;B36.66,2.3,1,1.94,0.22,0.52;B36.66,2.3,1.58,1.94,0.22,0.52;B36.6,2.5,1.29,1.8,0.22,0.52;B36.95,2.52,1,1.3,0.2,0.42,0,0,-18" },
+	{ name="VaultCoinHeapB", g="fillCoinB", r=2000, p={38.825,2.402,-1.235}, s={1.75,0.844,2.05}, c="#E3A52E", m="Metal", sh=1, core="Y0.24,0.62", q="Y38.35,2.04,-1.9,0.62,0.12;Y38.95,2.04,-1.95,0.62,0.12;Y39.4,2.04,-1.62,0.6,0.12;Y38.25,2.04,-1.3,0.6,0.12;Y38.85,2.04,-1.36,0.66,0.12;Y39.36,2.04,-1.02,0.56,0.12;Y38.35,2.04,-0.72,0.6,0.12;Y38.95,2.04,-0.74,0.62,0.12;Y39.38,2.04,-0.5,0.58,0.12;Y38.4,2.15,-1.65,0.6,0.12;Y38.98,2.15,-1.7,0.58,0.12;Y39.33,2.15,-1.3,0.56,0.12;Y38.42,2.15,-1.08,0.64,0.12;Y38.98,2.15,-1.1,0.6,0.12;Y39.32,2.15,-0.68,0.54,0.12;Y38.52,2.27,-1.48,0.58,0.12;Y39.05,2.27,-1.42,0.52,0.12;Y38.65,2.27,-1.04,0.58,0.12;Y39.08,2.27,-0.96,0.5,0.12;Y38.7,2.39,-1.35,0.52,0.12;Y39.03,2.39,-1.15,0.46,0.12;Y38.74,2.39,-1.02,0.46,0.12;Y38.82,2.51,-1.24,0.48,0.12;B38.62,2.66,-1.36,0.82,0.16,0.34,0,0,12;B39,2.64,-1.2,0.72,0.14,0.3,0,0,-10" },
+	{ name="VaultBarTower", g="fillBarsB", r=8000, p={38.8,2.631,1.19}, s={1.8,1.282,1.8}, c="#F2B63C", m="Metal", sh=1, core="Y0.3,0.62", q="B38.8,2.1,0.5,1.8,0.22,0.42;B38.8,2.1,0.96,1.8,0.22,0.42;B38.8,2.1,1.42,1.8,0.22,0.42;B38.8,2.1,1.88,1.8,0.22,0.42;B38.8,2.3,0.73,1.74,0.22,0.42;B38.8,2.3,1.19,1.74,0.22,0.42;B38.8,2.3,1.65,1.74,0.22,0.42;B38.8,2.5,0.96,1.62,0.22,0.42;B38.8,2.5,1.42,1.62,0.22,0.42;B38.8,2.7,1.19,1.4,0.22,0.42;B38.8,2.9,1.19,1.1,0.22,0.42;B38.85,3.12,1.22,0.9,0.18,0.34,0,0,8" },
+	{ name="VaultCoinHeapC", g="fillCoinC", r=30000, p={40.695,2.331,-1.22}, s={1.39,0.702,1.92}, c="#F2B63C", m="Metal", sh=1, core="Y0.22,0.5", q="Y40.35,2.04,-1.85,0.58,0.12;Y40.85,2.04,-1.9,0.56,0.12;Y41.12,2.04,-1.45,0.54,0.12;Y40.3,2.04,-1.3,0.6,0.12;Y40.82,2.04,-1.35,0.62,0.12;Y41.12,2.04,-0.92,0.5,0.12;Y40.4,2.04,-0.75,0.58,0.12;Y40.9,2.04,-0.8,0.56,0.12;Y40.5,2.04,-0.54,0.56,0.12;Y40.5,2.15,-1.6,0.56,0.12;Y40.98,2.15,-1.58,0.54,0.12;Y40.62,2.15,-1,0.58,0.12;Y41.05,2.15,-0.88,0.48,0.12;Y40.38,2.15,-1.02,0.5,0.12;Y40.68,2.27,-1.38,0.54,0.12;Y40.95,2.27,-1.15,0.46,0.12;Y40.5,2.27,-0.95,0.48,0.12;Y40.75,2.39,-1.28,0.46,0.12;Y40.72,2.39,-1.02,0.42,0.12;B40.8,2.54,-1.15,0.7,0.14,0.3,0,0,-12" },
+	{ name="VaultGemTeal", g="fillGemTeal", r=500, p={40.625,2.24,0.465}, s={1.11,0.52,0.71}, c="#3FE0CF", m="Neon", core="Y0.18,0.3", q="S40.35,2.24,0.42,0.52;S40.72,2.2,0.55,0.44;S40.98,2.18,0.35,0.4;S40.55,2.22,0.32,0.42;S40.25,2.16,0.64,0.36" },
+	{ name="VaultGemRose", g="fillGemRose", r=8000, p={40.59,2.2,1.325}, s={1.06,0.44,0.59}, c="#FF5FA2", m="Neon", core="Y0.16,0.3", q="S40.28,2.2,1.3,0.44;S40.62,2.17,1.22,0.38;S40.92,2.18,1.38,0.4;S40.55,2.14,1.46,0.32" },
+	{ name="VaultGemAzure", g="fillGemAzure", r=100000000, p={40.76,2.28,2.02}, s={1.16,0.6,0.76}, c="#5C8CFF", m="Neon", core="Y0.2,0.4", q="S40.75,2.28,2,0.6;S40.38,2.18,1.88,0.4;S41.05,2.16,1.82,0.36;S40.85,2.14,2.24,0.32;S40.5,2.13,2.12,0.3;S41.2,2.12,2,0.28" },
+	{ name="VaultChestWood", g="fillChest", r=2000, p={30.71,2.484,4.1}, s={3.02,2.328,1.86}, c="#7A4B28", m="WoodPlanks", col=1, sh=1, core="B0.9,0.05,0.9", q="B30.5,1.92,4.1,2.6,1.2,1.8;B31.94,2.86,4.1,0.24,1.56,1.86,0,0,-12;B31.8,2.84,4.1,0.1,1.28,1.5,0,0,-12;B32.02,2.88,3.5,0.1,1.3,0.22,0,0,-12;B32.02,2.88,4.7,0.1,1.3,0.22,0,0,-12" },
+	{ name="VaultChestGold", g="fillChest", r=2000, p={30.49,2.145,4.1}, s={2.92,1.61,1.86}, c="#FFC642", m="Metal", sh=1, core="B0.5,0.05,0.5", q="B29.17,1.94,3.55,0.1,1.2,0.22;B29.17,1.94,4.65,0.1,1.2,0.22;B29.17,2.4,4.1,0.1,0.2,1.86;B29.1,2.16,4.1,0.14,0.46,0.5;B31.86,2.5,4.1,0.16,0.14,1.76;B31.86,2.72,3.45,0.18,0.46,0.22;B31.86,2.72,4.75,0.18,0.46,0.22;B30.46,2.15,4.1,2.81,0.08,0.16;B31.86,2.3,4.1,0.1,0.4,0.12" },
+	{ name="VaultChestCoins", g="fillChest", r=2000, p={30.555,2.836,4.235}, s={1.69,0.652,1.53}, c="#F2B63C", m="Metal", sh=1, core="Y0.2,0.36", q="Y30,2.57,3.85,0.58,0.12;Y30.55,2.57,3.75,0.56,0.12;Y31.1,2.57,3.9,0.54,0.12;Y30.3,2.57,4.35,0.6,0.12;Y30.9,2.57,4.4,0.58,0.12;Y30,2.57,4.62,0.52,0.12;Y31.15,2.57,4.7,0.5,0.12;Y30.56,2.57,4.72,0.56,0.12;Y30.48,2.57,4.03,0.54,0.12;Y30.22,2.68,3.98,0.5,0.12;Y30.72,2.68,3.95,0.52,0.12;Y30.52,2.68,4.42,0.54,0.12;Y30.98,2.68,4.18,0.46,0.12;Y30.18,2.68,4.44,0.46,0.12;Y30.62,2.68,4.78,0.44,0.12;Y30.38,2.79,4.16,0.5,0.12;Y30.84,2.79,4.14,0.44,0.12;Y30.52,2.79,4.58,0.44,0.12;Y30.6,2.9,4.32,0.44,0.12;B30.32,2.98,4.1,0.78,0.18,0.32,0,0,14;B30.86,2.97,4,0.7,0.16,0.28,0,0,-10" },
+	{ name="VaultChestSpill", g="fillChest", r=2000, p={28.88,1.512,4.96}, s={1.44,0.384,1.36}, c="#F2B63C", m="Metal", sh=1, core="Y0.18,0.3", q="Y29,1.38,4.85,0.56,0.12;Y28.55,1.38,5.05,0.5,0.12;Y28.4,1.38,4.55,0.48,0.12;Y28.85,1.38,5.38,0.52,0.12;Y29.35,1.38,5.12,0.5,0.12;Y28.95,1.38,4.5,0.44,0.12;Y28.95,1.47,5,0.44,0.1;Y28.6,1.47,4.72,0.4,0.1;B28.86,1.55,5.12,0.72,0.16,0.3,0,0,-12" },
+	{ name="VaultChestTeal", g="fillChest", r=8000, p={30.19,3.04,4.165}, s={0.78,0.46,0.63}, c="#3FE0CF", m="Neon", core="B0.1,0.1,0.1", q="S30.15,3.06,4.2,0.42;S30.42,3,4.32,0.32;S29.95,2.96,4,0.3" },
+	{ name="VaultChestRuby", g="fillChest", r=30000, p={30.82,3.065,4.355}, s={0.54,0.43,0.59}, c="#FF5FA2", m="Neon", core="B0.08,0.08,0.08", q="S30.75,3.08,4.45,0.4;S30.95,2.99,4.2,0.28" },
+	{ name="VaultCartTub_1", g="fillCart1", r=8000, p={34.08,2.423,-5.75}, s={3.58,1.225,1.96}, c="#2B3954", m="Metal", col=1, sh=1, core="Y0.24,0.98", q="B34.5,1.88,-5.75,2.7,0.14,1.9;B34.5,2.42,-4.85,2.7,1.05,0.12;B34.5,2.42,-6.65,2.7,1.05,0.12;B35.79,2.42,-5.75,0.12,1.05,1.9;B33.21,2.42,-5.75,0.12,1.05,1.9;B35.77,2.45,-4.87,0.2,1.15,0.2;B33.23,2.45,-4.87,0.2,1.15,0.2;B35.77,2.45,-6.63,0.2,1.15,0.2;B33.23,2.45,-6.63,0.2,1.15,0.2;B34.5,2.99,-4.85,2.74,0.09,0.16;B34.5,2.99,-6.65,2.74,0.09,0.16;B35.79,2.99,-5.75,0.16,0.09,1.9;B32.78,2.92,-5.13,0.95,0.1,0.1;B32.78,2.92,-6.37,0.95,0.1,0.1;B32.35,2.92,-5.75,0.12,0.12,1.36" },
+	{ name="VaultCartWheels_1", g="fillCart1", r=8000, p={34.5,1.66,-5.75}, s={2.56,0.66,2.2}, c="#4A5261", m="Metal", sh=1, core="B0.5,0.07,0.07", q="Z33.55,1.66,-4.73,0.66,0.16;Z33.55,1.66,-6.77,0.66,0.16;B33.55,1.66,-5.75,0.12,0.12,2.04;Z35.45,1.66,-4.73,0.66,0.16;Z35.45,1.66,-6.77,0.66,0.16;B35.45,1.66,-5.75,0.12,0.12,2.04;B34.5,1.66,-5.75,2.06,0.1,0.1" },
+	{ name="VaultCartLoad_1", g="fillCart1", r=8000, p={34.535,2.46,-5.78}, s={2.27,0.94,1.36}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.8", q="Y33.7,2.06,-6.1,0.6,0.14;Y34.25,2.06,-6.15,0.62,0.14;Y34.85,2.06,-6.05,0.6,0.14;Y35.35,2.06,-6.1,0.58,0.14;Y33.75,2.06,-5.45,0.56,0.14;Y34.35,2.06,-5.4,0.6,0.14;Y34.95,2.06,-5.45,0.6,0.14;Y35.4,2.06,-5.5,0.54,0.14;Y33.9,2.18,-5.95,0.56,0.14;Y34.45,2.18,-6,0.58,0.14;Y35,2.18,-5.93,0.56,0.14;Y35.36,2.18,-5.7,0.5,0.14;Y33.95,2.18,-5.5,0.52,0.14;Y34.55,2.18,-5.45,0.56,0.14;Y34.08,2.3,-5.85,0.56,0.14;Y34.65,2.3,-5.8,0.56,0.14;Y35.12,2.3,-5.7,0.48,0.14;Y34.25,2.3,-5.47,0.48,0.14;Y34.8,2.3,-5.45,0.5,0.14;Y34.38,2.42,-5.7,0.52,0.14;Y34.9,2.42,-5.63,0.48,0.14;Y34.05,2.42,-5.55,0.44,0.14;Y34.45,2.54,-5.63,0.46,0.14;Y34.82,2.54,-5.73,0.4,0.14;B34.15,2.72,-5.85,0.95,0.2,0.44,0,0,13;B34.85,2.64,-5.63,0.9,0.18,0.36,0,0,-11;Y34.08,2.86,-5.75,0.5,0.14" },
+	{ name="VaultCartTub_2", g="fillCart2", r=30000, p={34.08,2.423,5.75}, s={3.58,1.225,1.96}, c="#2B3954", m="Metal", col=1, sh=1, core="Y0.24,0.98", q="B34.5,1.88,5.75,2.7,0.14,1.9;B34.5,2.42,6.65,2.7,1.05,0.12;B34.5,2.42,4.85,2.7,1.05,0.12;B35.79,2.42,5.75,0.12,1.05,1.9;B33.21,2.42,5.75,0.12,1.05,1.9;B35.77,2.45,6.63,0.2,1.15,0.2;B33.23,2.45,6.63,0.2,1.15,0.2;B35.77,2.45,4.87,0.2,1.15,0.2;B33.23,2.45,4.87,0.2,1.15,0.2;B34.5,2.99,6.65,2.74,0.09,0.16;B34.5,2.99,4.85,2.74,0.09,0.16;B35.79,2.99,5.75,0.16,0.09,1.9;B32.78,2.92,6.37,0.95,0.1,0.1;B32.78,2.92,5.13,0.95,0.1,0.1;B32.35,2.92,5.75,0.12,0.12,1.36" },
+	{ name="VaultCartWheels_2", g="fillCart2", r=30000, p={34.5,1.66,5.75}, s={2.56,0.66,2.2}, c="#4A5261", m="Metal", sh=1, core="B0.5,0.07,0.07", q="Z33.55,1.66,6.77,0.66,0.16;Z33.55,1.66,4.73,0.66,0.16;B33.55,1.66,5.75,0.12,0.12,2.04;Z35.45,1.66,6.77,0.66,0.16;Z35.45,1.66,4.73,0.66,0.16;B35.45,1.66,5.75,0.12,0.12,2.04;B34.5,1.66,5.75,2.06,0.1,0.1" },
+	{ name="VaultCartLoad_2", g="fillCart2", r=30000, p={34.535,2.46,5.72}, s={2.27,0.94,1.36}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.8", q="Y33.7,2.06,5.4,0.6,0.14;Y34.25,2.06,5.35,0.62,0.14;Y34.85,2.06,5.45,0.6,0.14;Y35.35,2.06,5.4,0.58,0.14;Y33.75,2.06,6.05,0.56,0.14;Y34.35,2.06,6.1,0.6,0.14;Y34.95,2.06,6.05,0.6,0.14;Y35.4,2.06,6,0.54,0.14;Y33.9,2.18,5.55,0.56,0.14;Y34.45,2.18,5.5,0.58,0.14;Y35,2.18,5.57,0.56,0.14;Y35.36,2.18,5.8,0.5,0.14;Y33.95,2.18,6,0.52,0.14;Y34.55,2.18,6.05,0.56,0.14;Y34.08,2.3,5.65,0.56,0.14;Y34.65,2.3,5.7,0.56,0.14;Y35.12,2.3,5.8,0.48,0.14;Y34.25,2.3,6.03,0.48,0.14;Y34.8,2.3,6.05,0.5,0.14;Y34.38,2.42,5.8,0.52,0.14;Y34.9,2.42,5.87,0.48,0.14;Y34.05,2.42,5.95,0.44,0.14;Y34.45,2.54,5.87,0.46,0.14;Y34.82,2.54,5.77,0.4,0.14;B34.15,2.72,5.65,0.95,0.2,0.44,0,0,13;B34.85,2.64,5.87,0.9,0.18,0.36,0,0,-11;Y34.08,2.86,5.75,0.5,0.14" },
+	{ name="VaultCartTub_3", g="fillCart3", r=100000, p={43.93,2.423,0.1}, s={3.58,1.225,1.96}, c="#2B3954", m="Metal", col=1, sh=1, core="Y0.24,0.98", q="B44.35,1.88,0.1,2.7,0.14,1.9;B44.35,2.42,1,2.7,1.05,0.12;B44.35,2.42,-0.8,2.7,1.05,0.12;B45.64,2.42,0.1,0.12,1.05,1.9;B43.06,2.42,0.1,0.12,1.05,1.9;B45.62,2.45,0.98,0.2,1.15,0.2;B43.08,2.45,0.98,0.2,1.15,0.2;B45.62,2.45,-0.78,0.2,1.15,0.2;B43.08,2.45,-0.78,0.2,1.15,0.2;B44.35,2.99,1,2.74,0.09,0.16;B44.35,2.99,-0.8,2.74,0.09,0.16;B45.64,2.99,0.1,0.16,0.09,1.9;B42.63,2.92,0.72,0.95,0.1,0.1;B42.63,2.92,-0.52,0.95,0.1,0.1;B42.2,2.92,0.1,0.12,0.12,1.36" },
+	{ name="VaultCartWheels_3", g="fillCart3", r=100000, p={44.35,1.66,0.1}, s={2.56,0.66,2.2}, c="#4A5261", m="Metal", sh=1, core="B0.5,0.07,0.07", q="Z43.4,1.66,1.12,0.66,0.16;Z43.4,1.66,-0.92,0.66,0.16;B43.4,1.66,0.1,0.12,0.12,2.04;Z45.3,1.66,1.12,0.66,0.16;Z45.3,1.66,-0.92,0.66,0.16;B45.3,1.66,0.1,0.12,0.12,2.04;B44.35,1.66,0.1,2.06,0.1,0.1" },
+	{ name="VaultCartLoad_3", g="fillCart3", r=100000, p={44.385,2.46,0.07}, s={2.27,0.94,1.36}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.8", q="Y43.55,2.06,-0.25,0.6,0.14;Y44.1,2.06,-0.3,0.62,0.14;Y44.7,2.06,-0.2,0.6,0.14;Y45.2,2.06,-0.25,0.58,0.14;Y43.6,2.06,0.4,0.56,0.14;Y44.2,2.06,0.45,0.6,0.14;Y44.8,2.06,0.4,0.6,0.14;Y45.25,2.06,0.35,0.54,0.14;Y43.75,2.18,-0.1,0.56,0.14;Y44.3,2.18,-0.15,0.58,0.14;Y44.85,2.18,-0.08,0.56,0.14;Y45.21,2.18,0.15,0.5,0.14;Y43.8,2.18,0.35,0.52,0.14;Y44.4,2.18,0.4,0.56,0.14;Y43.93,2.3,0,0.56,0.14;Y44.5,2.3,0.05,0.56,0.14;Y44.97,2.3,0.15,0.48,0.14;Y44.1,2.3,0.38,0.48,0.14;Y44.65,2.3,0.4,0.5,0.14;Y44.23,2.42,0.15,0.52,0.14;Y44.75,2.42,0.22,0.48,0.14;Y43.9,2.42,0.3,0.44,0.14;Y44.3,2.54,0.22,0.46,0.14;Y44.67,2.54,0.12,0.4,0.14;B44,2.72,0,0.95,0.2,0.44,0,0,13;B44.7,2.64,0.22,0.9,0.18,0.36,0,0,-11;Y43.93,2.86,0.1,0.5,0.14" },
+	{ name="VaultBag_1", g="fillBag1", r=8000, p={43.1,2.235,-6.1}, s={1.5,1.83,1.5}, c="#7C6644", m="Fabric", sh=1, core="Y0.24,1.55", q="S43.1,2.07,-6.1,1.5;Y43.1,2.84,-6.1,0.62,0.34;Y43.1,2.84,-6.1,0.78,0.12;Y43.1,3.04,-6.1,0.94,0.22" },
+	{ name="VaultBag_2", g="fillBag2", r=30000, p={43.1,2.235,-4.15}, s={1.5,1.83,1.5}, c="#7C6644", m="Fabric", sh=1, core="Y0.24,1.55", q="S43.1,2.07,-4.15,1.5;Y43.1,2.84,-4.15,0.62,0.34;Y43.1,2.84,-4.15,0.78,0.12;Y43.1,3.04,-4.15,0.94,0.22" },
+	{ name="VaultBag_3", g="fillBag3", r=100000, p={37,2.235,6.3}, s={1.5,1.83,1.5}, c="#7C6644", m="Fabric", sh=1, core="Y0.24,1.55", q="S37,2.07,6.3,1.5;Y37,2.84,6.3,0.62,0.34;Y37,2.84,6.3,0.78,0.12;Y37,3.04,6.3,0.94,0.22" },
+	{ name="VaultBag_4", g="fillBag4", r=300000, p={38.95,2.235,6.3}, s={1.5,1.83,1.5}, c="#7C6644", m="Fabric", sh=1, core="Y0.24,1.55", q="S38.95,2.07,6.3,1.5;Y38.95,2.84,6.3,0.62,0.34;Y38.95,2.84,6.3,0.78,0.12;Y38.95,3.04,6.3,0.94,0.22" },
+	{ name="VaultBag_5", g="fillBag5", r=1000000, p={40.9,2.235,6.35}, s={1.5,1.83,1.5}, c="#7C6644", m="Fabric", sh=1, core="Y0.24,1.55", q="S40.9,2.07,6.35,1.5;Y40.9,2.84,6.35,0.62,0.34;Y40.9,2.84,6.35,0.78,0.12;Y40.9,3.04,6.35,0.94,0.22" },
+	{ name="VaultBag_6", g="fillBag6", r=3000000, p={45.2,2.235,-2.5}, s={1.5,1.83,1.5}, c="#7C6644", m="Fabric", sh=1, core="Y0.24,1.55", q="S45.2,2.07,-2.5,1.5;Y45.2,2.84,-2.5,0.62,0.34;Y45.2,2.84,-2.5,0.78,0.12;Y45.2,3.04,-2.5,0.94,0.22" },
+	{ name="VaultPack_1", g="fillPack1", r=100, p={36.225,1.56,-3.55}, s={1.85,0.46,1.16}, c="#3E8E68", m="SmoothPlastic", sh=1, core="B0.5,0.06,0.5", q="B36.2,1.39,-3.55,1.8,0.11,1.1;B36.2,1.49,-3.55,1.8,0.11,1.1;B36.2,1.59,-3.55,1.8,0.11,1.1;B36.2,1.69,-3.55,1.8,0.11,1.1;B36.25,1.74,-3.55,1.8,0.09,1.1;B36.2,1.56,-3.55,0.44,0.46,1.16" },
+	{ name="VaultPack_2", g="fillPack2", r=2000, p={37.625,1.56,3.55}, s={1.85,0.46,1.16}, c="#3E8E68", m="SmoothPlastic", sh=1, core="B0.5,0.06,0.5", q="B37.6,1.39,3.55,1.8,0.11,1.1;B37.6,1.49,3.55,1.8,0.11,1.1;B37.6,1.59,3.55,1.8,0.11,1.1;B37.6,1.69,3.55,1.8,0.11,1.1;B37.65,1.74,3.55,1.8,0.09,1.1;B37.6,1.56,3.55,0.44,0.46,1.16" },
+	{ name="VaultPack_3", g="fillPack3", r=100000, p={44.625,1.56,3.3}, s={1.85,0.46,1.16}, c="#3E8E68", m="SmoothPlastic", sh=1, core="B0.5,0.06,0.5", q="B44.6,1.39,3.3,1.8,0.11,1.1;B44.6,1.49,3.3,1.8,0.11,1.1;B44.6,1.59,3.3,1.8,0.11,1.1;B44.6,1.69,3.3,1.8,0.11,1.1;B44.65,1.74,3.3,1.8,0.09,1.1;B44.6,1.56,3.3,0.44,0.46,1.16" },
+	{ name="VaultPack_4", g="fillPack4", r=8000, p={33.325,1.56,-3.3}, s={1.85,0.46,1.16}, c="#3E8E68", m="SmoothPlastic", sh=1, core="B0.5,0.06,0.5", q="B33.3,1.39,-3.3,1.8,0.11,1.1;B33.3,1.49,-3.3,1.8,0.11,1.1;B33.3,1.59,-3.3,1.8,0.11,1.1;B33.3,1.69,-3.3,1.8,0.11,1.1;B33.35,1.74,-3.3,1.8,0.09,1.1;B33.3,1.56,-3.3,0.44,0.46,1.16" },
+	{ name="VaultPack_5", g="fillPack5", r=30000, p={31.425,1.56,2.35}, s={1.85,0.46,1.16}, c="#3E8E68", m="SmoothPlastic", sh=1, core="B0.5,0.06,0.5", q="B31.4,1.39,2.35,1.8,0.11,1.1;B31.4,1.49,2.35,1.8,0.11,1.1;B31.4,1.59,2.35,1.8,0.11,1.1;B31.4,1.69,2.35,1.8,0.11,1.1;B31.45,1.74,2.35,1.8,0.09,1.1;B31.4,1.56,2.35,0.44,0.46,1.16" },
+	{ name="VaultPack_6", g="fillPack6", r=300000, p={43.075,1.56,-2.3}, s={1.85,0.46,1.16}, c="#3E8E68", m="SmoothPlastic", sh=1, core="B0.5,0.06,0.5", q="B43.05,1.39,-2.3,1.8,0.11,1.1;B43.05,1.49,-2.3,1.8,0.11,1.1;B43.05,1.59,-2.3,1.8,0.11,1.1;B43.05,1.69,-2.3,1.8,0.11,1.1;B43.1,1.74,-2.3,1.8,0.09,1.1;B43.05,1.56,-2.3,0.44,0.46,1.16" },
+	{ name="VaultPallet_1_Wood", g="fillPallet1", r=300000, p={33.69,1.485,-1}, s={1.92,0.33,2.9}, c="#6B4A2B", m="WoodPlanks", sh=1, core="Y0.2,0.24", q="B33.69,1.42,-2.2,1.9,0.2,0.16;B33.69,1.42,-1,1.9,0.2,0.16;B33.69,1.42,0.2,1.9,0.2,0.16;B32.89,1.58,-1,0.32,0.14,2.9;B33.29,1.58,-1,0.32,0.14,2.9;B33.69,1.58,-1,0.32,0.14,2.9;B34.09,1.58,-1,0.32,0.14,2.9;B34.49,1.58,-1,0.32,0.14,2.9" },
+	{ name="VaultPallet_1_Cargo", g="fillPallet1", r=300000, p={33.69,2.04,-0.96}, s={1.8,0.81,2.58}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.62", q="B33.07,1.74,-1,0.56,0.21,2.5;B33.69,1.74,-1,0.56,0.21,2.5;B34.31,1.74,-1,0.56,0.21,2.5;B33.07,1.94,-0.92,0.56,0.21,2.5;B33.69,1.94,-0.92,0.56,0.21,2.5;B34.31,1.94,-0.92,0.56,0.21,2.5;B33.38,2.14,-1.06,0.56,0.21,2.3;B34,2.14,-1.06,0.56,0.21,2.3;B33.69,2.34,-0.95,0.56,0.21,2" },
+	{ name="VaultPallet_1_Straps", g="fillPallet1", r=300000, p={33.69,2.045,-1}, s={1.88,0.95,1.26}, c="#FFC642", m="Metal", sh=1, core="B0.16,0.86,0.16", q="B33.69,2.03,-1.55,1.88,0.92,0.16;B33.69,2.03,-0.45,1.88,0.92,0.16;B33.69,2.46,-1,0.5,0.12,1.26" },
+	{ name="VaultPallet_2_Wood", g="fillPallet2", r=1000000, p={38.9,1.485,-5}, s={2.9,0.33,1.92}, c="#6B4A2B", m="WoodPlanks", sh=1, core="Y0.2,0.24", q="B37.7,1.42,-5,0.16,0.2,1.9;B38.9,1.42,-5,0.16,0.2,1.9;B40.1,1.42,-5,0.16,0.2,1.9;B38.9,1.58,-5.8,2.9,0.14,0.32;B38.9,1.58,-5.4,2.9,0.14,0.32;B38.9,1.58,-5,2.9,0.14,0.32;B38.9,1.58,-4.6,2.9,0.14,0.32;B38.9,1.58,-4.2,2.9,0.14,0.32" },
+	{ name="VaultPallet_2_Cargo", g="fillPallet2", r=1000000, p={38.94,2.04,-5}, s={2.58,0.81,1.8}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.62", q="B38.9,1.74,-5.62,2.5,0.21,0.56;B38.9,1.74,-5,2.5,0.21,0.56;B38.9,1.74,-4.38,2.5,0.21,0.56;B38.98,1.94,-5.62,2.5,0.21,0.56;B38.98,1.94,-5,2.5,0.21,0.56;B38.98,1.94,-4.38,2.5,0.21,0.56;B38.84,2.14,-5.31,2.3,0.21,0.56;B38.84,2.14,-4.69,2.3,0.21,0.56;B38.95,2.34,-5,2,0.21,0.56" },
+	{ name="VaultPallet_2_Straps", g="fillPallet2", r=1000000, p={38.9,2.045,-5}, s={1.26,0.95,1.88}, c="#FFC642", m="Metal", sh=1, core="B0.16,0.86,0.16", q="B38.35,2.03,-5,0.16,0.92,1.88;B39.45,2.03,-5,0.16,0.92,1.88;B38.9,2.46,-5,1.26,0.12,0.5" },
+	{ name="VaultPallet_3_Wood", g="fillPallet3", r=3000000, p={44.65,1.485,5.15}, s={2.9,0.33,1.92}, c="#6B4A2B", m="WoodPlanks", sh=1, core="Y0.2,0.24", q="B43.45,1.42,5.15,0.16,0.2,1.9;B44.65,1.42,5.15,0.16,0.2,1.9;B45.85,1.42,5.15,0.16,0.2,1.9;B44.65,1.58,4.35,2.9,0.14,0.32;B44.65,1.58,4.75,2.9,0.14,0.32;B44.65,1.58,5.15,2.9,0.14,0.32;B44.65,1.58,5.55,2.9,0.14,0.32;B44.65,1.58,5.95,2.9,0.14,0.32" },
+	{ name="VaultPallet_3_Cargo", g="fillPallet3", r=3000000, p={44.69,2.04,5.15}, s={2.58,0.81,1.8}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.62", q="B44.65,1.74,4.53,2.5,0.21,0.56;B44.65,1.74,5.15,2.5,0.21,0.56;B44.65,1.74,5.77,2.5,0.21,0.56;B44.73,1.94,4.53,2.5,0.21,0.56;B44.73,1.94,5.15,2.5,0.21,0.56;B44.73,1.94,5.77,2.5,0.21,0.56;B44.59,2.14,4.84,2.3,0.21,0.56;B44.59,2.14,5.46,2.3,0.21,0.56;B44.7,2.34,5.15,2,0.21,0.56" },
+	{ name="VaultPallet_3_Straps", g="fillPallet3", r=3000000, p={44.65,2.045,5.15}, s={1.26,0.95,1.88}, c="#FFC642", m="Metal", sh=1, core="B0.16,0.86,0.16", q="B44.1,2.03,5.15,0.16,0.92,1.88;B45.2,2.03,5.15,0.16,0.92,1.88;B44.65,2.46,5.15,1.26,0.12,0.5" },
+	{ name="VaultPallet_4_Wood", g="fillPallet4", r=10000000, p={40.2,1.485,3.95}, s={2.9,0.33,1.92}, c="#6B4A2B", m="WoodPlanks", sh=1, core="Y0.2,0.24", q="B39,1.42,3.95,0.16,0.2,1.9;B40.2,1.42,3.95,0.16,0.2,1.9;B41.4,1.42,3.95,0.16,0.2,1.9;B40.2,1.58,3.15,2.9,0.14,0.32;B40.2,1.58,3.55,2.9,0.14,0.32;B40.2,1.58,3.95,2.9,0.14,0.32;B40.2,1.58,4.35,2.9,0.14,0.32;B40.2,1.58,4.75,2.9,0.14,0.32" },
+	{ name="VaultPallet_4_Cargo", g="fillPallet4", r=10000000, p={40.24,2.04,3.95}, s={2.58,0.81,1.8}, c="#FFD257", m="Metal", sh=1, core="Y0.24,0.62", q="B40.2,1.74,3.33,2.5,0.21,0.56;B40.2,1.74,3.95,2.5,0.21,0.56;B40.2,1.74,4.57,2.5,0.21,0.56;B40.28,1.94,3.33,2.5,0.21,0.56;B40.28,1.94,3.95,2.5,0.21,0.56;B40.28,1.94,4.57,2.5,0.21,0.56;B40.14,2.14,3.64,2.3,0.21,0.56;B40.14,2.14,4.26,2.3,0.21,0.56;B40.25,2.34,3.95,2,0.21,0.56" },
+	{ name="VaultPallet_4_Straps", g="fillPallet4", r=10000000, p={40.2,2.045,3.95}, s={1.26,0.95,1.88}, c="#FFC642", m="Metal", sh=1, core="B0.16,0.86,0.16", q="B39.65,2.03,3.95,0.16,0.92,1.88;B40.75,2.03,3.95,0.16,0.92,1.88;B40.2,2.46,3.95,1.26,0.12,0.5" },
+	{ name="VaultSafeDeposit", g="fillSafe", r=300000, p={45.91,5.95,-0.75}, s={0.18,3.1,6.7}, c="#34465F", m="Metal", sh=1, core="B0.06,0.5,0.5", q="B45.95,5.95,-0.75,0.1,3.1,6.7;B45.88,4.95,-3.5,0.12,0.78,1.02;B45.88,4.95,-2.4,0.12,0.78,1.02;B45.88,4.95,-1.3,0.12,0.78,1.02;B45.88,4.95,-0.2,0.12,0.78,1.02;B45.88,4.95,0.9,0.12,0.78,1.02;B45.88,4.95,2,0.12,0.78,1.02;B45.88,5.95,-3.5,0.12,0.78,1.02;B45.88,5.95,-2.4,0.12,0.78,1.02;B45.88,5.95,-1.3,0.12,0.78,1.02;B45.88,5.95,-0.2,0.12,0.78,1.02;B45.88,5.95,0.9,0.12,0.78,1.02;B45.88,5.95,2,0.12,0.78,1.02;B45.88,6.95,-3.5,0.12,0.78,1.02;B45.88,6.95,-2.4,0.12,0.78,1.02;B45.88,6.95,-1.3,0.12,0.78,1.02;B45.88,6.95,-0.2,0.12,0.78,1.02;B45.88,6.95,0.9,0.12,0.78,1.02;B45.88,6.95,2,0.12,0.78,1.02" },
+	{ name="VaultSafeGrille", g="fillSafe", r=30000000, p={45.79,5.95,-0.75}, s={0.08,2.98,6.62}, c="#FFC642", m="Metal", sh=1, core="B0.06,0.5,0.08", q="B45.79,5.45,-0.75,0.08,0.1,6.62;B45.79,6.45,-0.75,0.08,0.1,6.62;B45.79,5.95,-2.95,0.08,2.98,0.1;B45.79,5.95,-1.85,0.08,2.98,0.1;B45.79,5.95,-0.75,0.08,2.98,0.1;B45.79,5.95,0.35,0.08,2.98,0.1;B45.79,5.95,1.45,0.08,2.98,0.1" },
+}
+
+do
+	local function fillVec3(t)
+		return Vector3.new(t[1], t[2], t[3])
+	end
+	local function fillNums(text: string)
+		local list = {}
+		for word in string.gmatch(text, "[^,]+") do
+			table.insert(list, tonumber(word))
+		end
+		return list
+	end
+	local vaultProps = MapConfig.Plots.Labs.Money.vaultProps
+	for _, e in ipairs(VAULT_FILL_V819) do
+		local pos = fillVec3(e.p)
+		local prop = {
+			name = e.name,
+			group = e.g,
+			kind = "csg",
+			reveal = e.r,
+			pos = pos,
+			size = fillVec3(e.s),
+			color = Color3.fromHex(e.c),
+			material = Enum.Material[e.m],
+			collide = e.col == 1,
+			shadow = e.sh == 1,
+			core = {},
+			parts = {},
+		}
+		local ck = string.sub(e.core, 1, 1)
+		local cn = fillNums(string.sub(e.core, 2))
+		if ck == "B" then
+			prop.core = { kind = "block", s = Vector3.new(cn[1], cn[2], cn[3]) }
+		else
+			prop.core = { kind = "cyl", axis = ck, s = Vector3.new(cn[1], cn[1], cn[2]) }
+		end
+		for item in string.gmatch(e.q, "[^;]+") do
+			local k = string.sub(item, 1, 1)
+			local n = fillNums(string.sub(item, 2))
+			local o = Vector3.new(n[1] - pos.X, n[2] - pos.Y, n[3] - pos.Z)
+			if k == "B" then
+				local sp = { kind = "block", o = o, s = Vector3.new(n[4], n[5], n[6]) }
+				if n[7] or n[8] or n[9] then
+					sp.rot = Vector3.new(n[7] or 0, n[8] or 0, n[9] or 0)
+				end
+				table.insert(prop.parts, sp)
+			elseif k == "S" then
+				table.insert(prop.parts, { kind = "ball", o = o, s = Vector3.new(n[4], n[4], n[4]) })
+			else
+				table.insert(prop.parts, { kind = "cyl", axis = k, o = o, s = Vector3.new(n[4], n[4], n[5]) })
+			end
+		end
+		table.insert(vaultProps, prop)
+	end
+end
 
 -- ═══════════════════════════════════════════════════════════════
 --  СЛОТЫ / ПОРОГИ / LOD / БЮДЖЕТЫ v6
@@ -1820,12 +1910,12 @@ function MapConfig.validate(): boolean
 			table.insert(problems, "VaultDoor.Frame.Solid: рама должна быть цельной (Solid = true)")
 		end
 		pairs += 1
-		if not (VD.Frame.Segments >= 8 and VD.Frame.Segments <= 16) then
-			table.insert(problems, "VaultDoor.Frame.Segments: диапазон 8..16")
+		if VD.Frame.Segments ~= 1 then
+			table.insert(problems, "VaultDoor.Frame.Segments: слитная рама — ровно 1 (CSG-кольцо)")
 		end
 		pairs += 1
-		if not (VD.Frame.SeamOverlap > 0 and VD.Frame.SeamOverlap <= 0.5) then
-			table.insert(problems, "VaultDoor.Frame.SeamOverlap: диапазон (0..0.5] studs")
+		if not (VD.Frame.SeamOverlap >= 0 and VD.Frame.SeamOverlap <= 0.5) then
+			table.insert(problems, "VaultDoor.Frame.SeamOverlap: диапазон [0..0.5] studs")
 		end
 		pairs += 1
 		if not (VD.Frame.GapEpsilon > 0 and VD.Frame.GapEpsilon <= 0.1) then
@@ -1857,8 +1947,8 @@ function MapConfig.validate(): boolean
 			table.insert(problems, "Beauty.Trim.MaxPartsPerShop: 1..Budgets.DecorPerPlotMax")
 		end
 		pairs += 1
-		if not (Bt.Lights.MaxPerShop >= 0 and Bt.Lights.MaxPerShop <= 8 and Bt.Lights.Range > 0) then
-			table.insert(problems, "Beauty.Lights: MaxPerShop 0..8, Range > 0")
+		if not (Bt.Lights.MaxPerShop >= 0 and Bt.Lights.MaxPerShop <= 9 and Bt.Lights.Range > 0) then
+			table.insert(problems, "Beauty.Lights: MaxPerShop 0..9, Range > 0")
 		end
 		pairs += 1
 		if Bt.Lights.MaxPerShop * 3 * MapConfig.Plots.Count > MapConfig.Budgets.MaxPointLights then
