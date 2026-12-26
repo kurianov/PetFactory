@@ -3114,7 +3114,7 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 
 	-- Неоновая лента-обруч (вместо сплошного диска): внутри — открытая сцена.
 	do
-		local segs = ringBand(m, "TotemRingSeg", 0, 0, 5.2, 20, 0.46, 0.06, 1.54, accent.color, Enum.Material.Neon)
+		local segs = ringBand(m, "TotemRingSeg", 0, 0, 5.2, 16, 0.46, 0.06, 1.54, accent.color, Enum.Material.Neon)
 		for _, s in segs do
 			MapBuilder.tag(s, "Pulse")
 			s:SetAttribute("PulseAmount", 0.12)
@@ -3132,7 +3132,7 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 			name = "StageSpoke", collide = false, shadow = false, parent = m,
 		})
 	end
-	ringBand(m, "StageRimSeg", 0, 0, 8.15, 24, 0.3, 0.06, 1.55, brassHi, Enum.Material.Metal, 1.05)
+	ringBand(m, "StageRimSeg", 0, 0, 8.15, 20, 0.3, 0.06, 1.55, brassHi, Enum.Material.Metal, 1.05)
 
 	-- Реки трёх цехов стекаются по сцене к пульту: слева (банк), справа
 	-- (лаборатория) и с тыла (башня); колонна тотема стоит над их руслом.
@@ -3236,7 +3236,7 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 
 	-- Светящееся гало по первой ступени.
 	do
-		local halo = ringBand(console, "ConsoleHalo", 0, CZ, 3.22, 20, 0.16, 0.06, 1.63, accent.color, Enum.Material.Neon, 1.05)
+		local halo = ringBand(console, "ConsoleHalo", 0, CZ, 3.22, 16, 0.16, 0.06, 1.63, accent.color, Enum.Material.Neon, 1.05)
 		for _, s in halo do
 			MapBuilder.tag(s, "Pulse")
 			s:SetAttribute("PulseAmount", 0.10)
@@ -3284,7 +3284,7 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 			local localV = rot:VectorToWorldSpace(Vector3.new(math.cos(ang) * radius, 0, math.sin(ang) * radius))
 			return (pivot * CFrame.new(localV)).Position
 		end
-		local n = 14
+		local n = 12
 		for i = 0, n - 1 do
 			local a0 = (i - 0.55) * 2 * math.pi / n
 			local a1 = (i + 0.55) * 2 * math.pi / n
@@ -3631,25 +3631,11 @@ function PlotBuilder.build(index: number, config): Model
 			plotSlab("PathMainBrassThin", sx * 4.55, cz, 0.12, len, 1.185, 0.05, brass, Enum.Material.Metal)
 		end
 		plotSlab("PathMainSpine", 0, cz, 0.16, len - 0.5, 1.25, 0.08, accent.color, Enum.Material.Neon, { pulse = 0.07 })
-		local jointC = darken(pathC, 0.24)
-		for _, sx in { -1, 1 } do
-			for k = 0, 8 do
-				local jz = z0 + 3.1 + k * 6.5
-				if jz < z1 - 1.2 then
-					plotSlab("PathMainJoint", sx * 3.46, jz, 2.2, 0.09, 1.175, 0.03, jointC, Enum.Material.SmoothPlastic)
-				end
-			end
-		end
-		for k = 0, 5 do
-			local mz = -71.5 + k * 8.2
+		for k = 0, 4 do
+			local mz = -70.5 + k * 11.25
 			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.27, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
 			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.30, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
 			topDisc(frame, 0, mz, 0.62, 0.06, 1.33, accent.color, Enum.Material.Neon, "PathMainMedalDot", model)
-		end
-		for _, lz in { -60.5, -47.0, -33.5 } do
-			for _, sx in { -1, 1 } do
-				MapBuilder.lamp((frame * CFrame.new(sx * 6.75, LEVELS.PlotFloorTop, lz)).Position, accent.color, model, 5.0)
-			end
 		end
 	end
 
@@ -3706,21 +3692,16 @@ function PlotBuilder.build(index: number, config): Model
 		{ a = -math.pi / 2, rail = accent.color,             inner = lighten(accent.color, 0.6), base = Color3.fromHex("#1A2233") }, -- Gate (−Z)
 	}
 
-	-- 6а. Безель: 28 латунных рисок компаса (оси свободны для дорожек-рек).
+	-- 6а. Безель: 16 латунных рисок (нечётные деления) и 4 больших ромба
+	-- на диагоналях; оси свободны для дорожек-рек.
 	do
-		for k = 1, 31 do
-			if k % 8 ~= 0 then
-				local a = k * (2 * math.pi / 32)
-				local big = (k % 8 == 4)
-				local rMid = if big then 18.9 else 19.2
-				local radLen = if big then 1.75 else 1.05
-				local tang = if big then 0.46 else 0.24
-				local topY = if big then 1.30 else 1.28
-				local thick = if big then 0.07 else 0.06
-				local tickName = if big then "PlazaBezelPoint" else "PlazaBezelTick"
-				local tickColor = if big then brassHi else brass
-				plotSlab(tickName, math.cos(a) * rMid, math.sin(a) * rMid, radLen, tang, topY, thick, tickColor, Enum.Material.Metal, { yaw = -a })
-			end
+		for k = 1, 31, 2 do
+			local a = k * (2 * math.pi / 32)
+			plotSlab("PlazaBezelTick", math.cos(a) * 19.2, math.sin(a) * 19.2, 1.05, 0.24, 1.28, 0.06, brass, Enum.Material.Metal, { yaw = -a })
+		end
+		for _, k in { 4, 12, 20, 28 } do
+			local a = k * (2 * math.pi / 32)
+			plotSlab("PlazaBezelPoint", math.cos(a) * 18.9, math.sin(a) * 18.9, 1.75, 0.46, 1.30, 0.07, brassHi, Enum.Material.Metal, { yaw = -a })
 		end
 	end
 
@@ -3750,8 +3731,7 @@ function PlotBuilder.build(index: number, config): Model
 			local rx, rz = math.cos(a) * 12.6, math.sin(a) * 12.6
 			topDisc(frame, rx, rz, 2.9, 0.14, 1.38, brass, Enum.Material.Metal, "PlazaRosetteRim", model)
 			topDisc(frame, rx, rz, 2.3, 0.14, 1.42, Color3.fromHex("#1B2434"), Enum.Material.Marble, "PlazaRosetteMid", model)
-			topDisc(frame, rx, rz, 1.4, 0.12, 1.45, config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaRosetteCore", model)
-			topDisc(frame, rx, rz, 0.55, 0.08, 1.48, brassHi, Enum.Material.Metal, "PlazaRosetteDot", model)
+			topDisc(frame, rx, rz, 1.4, 0.12, 1.46, config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaRosetteCore", model)
 		end
 	end
 
