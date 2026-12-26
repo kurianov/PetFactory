@@ -219,8 +219,8 @@ do
 	local random = Random.new(MapConfig.Seed)
 	local treeIndex = 0
 	local rings = {
-		{ radius = 520, count = 66, scaleMin = 1.05, scaleMax = 1.45, offset = 0.0 },
-		{ radius = 538, count = 92, scaleMin = 1.20, scaleMax = 1.72, offset = 0.5 },
+		{ radius = 492, count = 62, scaleMin = 1.05, scaleMax = 1.45, offset = 0.0 },
+		{ radius = 510, count = 86, scaleMin = 1.20, scaleMax = 1.72, offset = 0.5 },
 	}
 	for ringIndex, ring in rings do
 		for i = 0, ring.count - 1 do
@@ -240,10 +240,10 @@ do
 
 	-- Скруглённые холмы перекрывают пустой серо-синий край за лесом.
 	-- Это гладкие Part-изображения, поэтому между холмами нет coplanar-плоскостей.
-	local hillCount = 48
+	local hillCount = 46
 	for i = 0, hillCount - 1 do
 		local angle = (i / hillCount) * math.pi * 2
-		local radius = 570 + random:NextNumber(-1.0, 1.0)
+		local radius = 544 + random:NextNumber(-1.0, 1.0)
 		local position = Vector3.new(math.cos(angle) * radius, 14 + random:NextNumber(-2, 2), math.sin(angle) * radius)
 		local hill = ball({
 			pos = CFrame.new(position) * CFrame.Angles(0, angle, 0),
@@ -257,9 +257,9 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  4. КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА + ДВОР (v8.1: 2 базы на сторону)
---     Квадрат баз: полуширина BlockHalf 322, полотно 322…340 (ширина 18).
---     Двор 328×328 (CourtHalf 164) на каменном основании; 4 прохода
+--  4. КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА + ДВОР (v8.2: компактные базы 144×144)
+--     Квадрат баз: полуширина BlockHalf 294, полотно 294…312 (ширина 18).
+--     Двор 300×300 (CourtHalf 150) на каменном основании; 4 прохода
 --     шириной 12 между парными базами ведут из двора на кольцевую.
 --     12 радиальных дорожек двора (4 осевые + 8 к воротам) и 4 клумбы.
 -- ═══════════════════════════════════════════════════════════════
@@ -302,7 +302,7 @@ do
 	for _, sxn in { -1, 1 } do
 		part({ pos = Vector3.new(sxn * centerOff, ly, 0), size = Vector3.new(0.30, th, inner * 2 - 6), color = lineC, material = Enum.Material.SmoothPlastic, name = "SquareRoadLine", shadow = false, parent = folders.Roads })
 	end
-	-- Двор: каменное основание 2×CourtHalf (328×328) на уровне дороги.
+	-- Двор: каменное основание 2×CourtHalf (300×300) на уровне дороги.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
 
 	-- Дорожки двора: ширина WalkWidth 12, верх RingInteriorTop (0.08 над двором и дорогой).
@@ -1255,7 +1255,7 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  8. ВОСЕМЬ УЧАСТКОВ (2 НА СТОРОНУ) И СИСТЕМА ВЛАДЕНИЯ
+--  8. ВОСЕМЬ УЧАСТКОВ (2 НА СТОРОНУ, 144×144) И СИСТЕМА ВЛАДЕНИЯ
 -- ═══════════════════════════════════════════════════════════════
 plots = PlotBuilder.buildAll(MapConfig, folders.Plots)
 -- v6.2.5: зачистка наследия старого интерьера (BullionIngot_*) до аудита:

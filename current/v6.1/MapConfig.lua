@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.1-two-per-side"
+MapConfig.Version = "8.2-compact"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -32,9 +32,9 @@ MapConfig.Seed = 20261219
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.World = {
 	Center      = Vector3.new(0, 0, 0),
-	GroundSize  = 1280,   -- поле + запас под холмистый задник (квадрат баз 644, кольцевая до 680)
-	PlayRadius  = 560,    -- край декоративного лесного кольца
-	FenceRadius = 624,    -- невидимые стены за задником
+	GroundSize  = 1240,   -- поле + запас под холмистый задник (квадрат баз 588, кольцевая до 624)
+	PlayRadius  = 532,    -- край декоративного лесного кольца
+	FenceRadius = 600,    -- невидимые стены за задником
 }
 
 MapConfig.Server = {
@@ -145,14 +145,14 @@ MapConfig.Hub = {
 	ArchHeight          = 19,
 }
 -- ═══════════════════════════════════════════════════════════════
---  КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА (v8.1: 2 базы на сторону, лицом в центр)
---  Квадрат баз 644×644 (BlockHalf 322), полотно 322…340 (ширина 18, центр 331).
+--  КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА (v8.2: компактные базы 144×144, 2 на сторону)
+--  Квадрат баз 588×588 (BlockHalf 294), полотно 294…312 (ширина 18, центр 303).
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.RingRoad = {
-	Radius   = 331,  -- половина стороны квадратной кольцевой (центр полотна 322…340)
+	Radius   = 303,  -- половина стороны квадратной кольцевой (центр полотна 294…312)
 	Width    = 18,
-	InnerHalf = 322, -- внутренний край квадратной кольцевой = BlockHalf
-	OuterHalf = 340, -- внешний край квадратной кольцевой
+	InnerHalf = 294, -- внутренний край квадратной кольцевой = BlockHalf
+	OuterHalf = 312, -- внешний край квадратной кольцевой
 	Segments = 28,
 	SegmentOverlap = 0,
 	SegmentGap = 0.08,
@@ -163,22 +163,22 @@ MapConfig.RingRoad = {
 MapConfig.Avenues = {
 	angles      = { 0, 90, 180, 270 },
 	innerRadius = 96,     -- = Hub.Radius
-	outerRadius = 322,    -- = BlockHalf
+	outerRadius = 294,    -- = BlockHalf
 	width       = 12,     -- = WalkWidth: осевые дорожки двора и просветы между парными базами
 }
 -- ═══════════════════════════════════════════════════════════════
 --  ОБЩЕСТВЕННЫЕ ЗДАНИЯ (за квадратной кольцевой, по сторонам света)
---  Внутри мира (PlayRadius 560); Кристальный грот — за Сценой на западе.
+--  Внутри мира (PlayRadius 532); Кристальный грот — за Сценой на западе.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.PublicBuildings = {
-	{ key = "Museum",  name = "МУЗЕЙ",    angle = 270, radius = 414, size = Vector2.new(68, 48), colorKey = "Museum",  height = 22, style = "colonnade" },
-	{ key = "Trading", name = "ОБМЕН",    angle = 0,   radius = 414, size = Vector2.new(54, 54), colorKey = "Trading", height = 14, style = "stall" },
-	{ key = "Park",    name = "PET PARK", angle = 90,  radius = 418, size = Vector2.new(72, 56), colorKey = "Park",    height = 10, style = "pergola" },
-	{ key = "Event",   name = "СЦЕНА",    angle = 180, radius = 400, size = Vector2.new(64, 48), colorKey = "Event",   height = 16, style = "stage" },
-	{ key = "Grotto",  name = "КРИСТАЛЛ", angle = 180, radius = 500, size = Vector2.new(46, 46), colorKey = "Grotto",  height = 20, style = "crystal" },
+	{ key = "Museum",  name = "МУЗЕЙ",    angle = 270, radius = 386, size = Vector2.new(68, 48), colorKey = "Museum",  height = 22, style = "colonnade" },
+	{ key = "Trading", name = "ОБМЕН",    angle = 0,   radius = 386, size = Vector2.new(54, 54), colorKey = "Trading", height = 14, style = "stall" },
+	{ key = "Park",    name = "PET PARK", angle = 90,  radius = 390, size = Vector2.new(72, 56), colorKey = "Park",    height = 10, style = "pergola" },
+	{ key = "Event",   name = "СЦЕНА",    angle = 180, radius = 372, size = Vector2.new(64, 48), colorKey = "Event",   height = 16, style = "stage" },
+	{ key = "Grotto",  name = "КРИСТАЛЛ", angle = 180, radius = 472, size = Vector2.new(46, 46), colorKey = "Grotto",  height = 20, style = "crystal" },
 }
 -- ═══════════════════════════════════════════════════════════════
---  УЧАСТОК 158×158 — v6.1: компактные корпуса и фабрики Igra
+--  УЧАСТОК 144×144 (v8.2) — компактные корпуса и фабрики Igra
 --  Money/Research 46×16/15×34 на X=±50; Upgrade 44×16×34 на Z=50.
 --  Двери смотрят к центру, ступени касаются дорожек, а крупные зоны интерьера
 --  описаны AABB в локальных координатах цеха для SAT/3D-проверки ниже.
@@ -321,7 +321,7 @@ MapConfig.InteriorStyle = {
 MapConfig.Plots = {
 	Count          = 8,
 	StartAngle     = -90,
-	Size           = Vector2.new(158, 158),
+	Size           = Vector2.new(144, 144),
 	Gap            = 12,      -- требуемый просвет между участками (по нормали к стороне)
 	FenceHeight    = 3.4,
 	FenceThickness = 0.8,
@@ -338,7 +338,7 @@ MapConfig.Plots = {
 	BorderWidth    = 3,       -- отмостка по периметру
 	AuditEpsilon   = 0.2,     -- допуск аудита границ участка, studs
 	                            -- (колпак забора FenceCap выступает на 0.15 — по дизайну)
-	RingRadius     = nil,     -- считается ниже (= 455.4)
+	RingRadius     = nil,     -- считается ниже (= 415.8)
 
 	Accents = {
 		{ name = "Котик",    color = Color3.fromHex("#FF6B6B") },
@@ -696,15 +696,15 @@ MapConfig.Plots = {
 	-- Дорожки подходят к ступеням, не заходя под них и под корпус.
 	-- Границы x/z рассчитаны по наружной кромке внешней ступени.
 	Paths = {
-		{ name = "PathMain",  x0 = -5,      z0 = -79,    x1 = 5,       z1 = -20 },
+		{ name = "PathMain",  x0 = -5,      z0 = -72,    x1 = 5,       z1 = -20 },
 		{ name = "PathSideL", x0 = -29.745, z0 = -7,     x1 = -20,     z1 = 7 },
 		{ name = "PathSideR", x0 = 20,      z0 = -7,     x1 = 29.745,  z1 = 7 },
 		{ name = "PathBack",  x0 = -8,      z0 = 20,     x1 = 8,       z1 = 29.745 },
 	},
 
-	Decor   = { Vector2.new(-68, -60), Vector2.new(68, -60), Vector2.new(-68, 56), Vector2.new(68, 56) },
-	Lamps   = { Vector2.new(-18, -70), Vector2.new(18, -70) },
-	SpawnPos = Vector3.new(0, 1.5, -66), -- нижняя грань ровно на PlotFloorTop
+	Decor   = { Vector2.new(-67, -60), Vector2.new(67, -60), Vector2.new(-67, 58), Vector2.new(67, 58) },
+	Lamps   = { Vector2.new(-18, -65), Vector2.new(18, -65) },
+	SpawnPos = Vector3.new(0, 1.5, -64), -- нижняя грань ровно на PlotFloorTop
 	TotemSize = Vector2.new(8, 8),
 }
 
@@ -949,17 +949,17 @@ function MapConfig.color(key: string): Color3
 	return MapConfig.Palette[key] or Color3.new(1, 1, 1)
 end
 
--- v8.1 «2 БАЗЫ НА СТОРОНУ, ЛИЦОМ В ЦЕНТР»: 8 участков 158×158 стоят
--- квадратом вокруг двора 328×328; на каждой стороне два участка через
--- просвет 12, входы всех восьми смотрят в центр (к хабу и палаткам).
+-- v8.2 «КОМПАКТНЫЕ БАЗЫ И ДВОР»: 8 участков 144×144 стоят квадратом
+-- вокруг двора 300×300; на каждой стороне два участка через просвет 12,
+-- входы всех восьми смотрят в центр (к хабу и палаткам).
 do
 	local P = MapConfig.Plots
 	P.WalkWidth = P.Gap                              -- 12: осевые дорожки двора и просветы между парными базами
-	P.RowOffset = (P.Size.X + P.Gap) / 2             -- 85: смещение центров пары от оси стороны
-	P.CourtHalf = P.Size.X + P.Gap / 2               -- 164: полусторона двора (158 + 12 + 158 = 328)
-	P.BlockHalf = P.CourtHalf + P.Size.X             -- 322: внешняя кромка квадрата баз
+	P.RowOffset = (P.Size.X + P.Gap) / 2             -- 78: смещение центров пары от оси стороны
+	P.CourtHalf = P.Size.X + P.Gap / 2               -- 150: полусторона двора (144 + 12 + 144 = 300)
+	P.BlockHalf = P.CourtHalf + P.Size.X             -- 294: внешняя кромка квадрата баз
 	local row = P.RowOffset
-	local far = P.CourtHalf + P.Size.X / 2           -- 243: центр участка от оси
+	local far = P.CourtHalf + P.Size.X / 2           -- 222: центр участка от оси
 	P.Layout = {
 		{ x = -row, z = -far, rotY = 180 },  -- 1: север-запад, вход в двор (+Z)
 		{ x =  row, z = -far, rotY = 180 },  -- 2: север-восток, вход в двор (+Z)
@@ -975,7 +975,7 @@ end
 function MapConfig.Plots.computeRingRadius(): number
 	return math.sqrt(2) * MapConfig.Plots.BlockHalf
 end
-MapConfig.Plots.RingRadius = MapConfig.Plots.computeRingRadius()   -- ≈ 455.4 (радиус внешнего угла квадрата баз)
+MapConfig.Plots.RingRadius = MapConfig.Plots.computeRingRadius()   -- ≈ 415.8 (радиус внешнего угла квадрата баз)
 
 function MapConfig.Plots.angle(index: number): number
 	local P = MapConfig.Plots
@@ -1465,12 +1465,12 @@ function MapConfig.validate(): boolean
 		table.insert(problems, "слот: VisibleLocked должен быть не меньше 1 (иначе не видно, что покупать)")
 	end
 
-	-- ── 4. планировка v8.1: 2 базы на каждой стороне квадрата, лицом в центр
-	local step = P.Size.X + P.Gap                    -- 170: шаг пары на стороне
-	local rowOff = step / 2                          -- 85
-	local courtHalf = P.Size.X + P.Gap / 2           -- 164
-	local farOff = courtHalf + half                  -- 243
-	local blockHalf = courtHalf + P.Size.X           -- 322
+	-- ── 4. планировка v8.2: 2 компактные базы на каждой стороне квадрата, лицом в центр
+	local step = P.Size.X + P.Gap                    -- 156: шаг пары на стороне
+	local rowOff = step / 2                          -- 78
+	local courtHalf = P.Size.X + P.Gap / 2           -- 150
+	local farOff = courtHalf + half                  -- 222
+	local blockHalf = courtHalf + P.Size.X           -- 294
 	local roadInner = blockHalf
 	local roadOuter = blockHalf + MapConfig.RingRoad.Width
 	pairs += 1
@@ -1498,10 +1498,10 @@ function MapConfig.validate(): boolean
 	end
 	-- Ровно 8 слотов: на каждой стороне два места (±RowOffset), все входом в центр.
 	local expected = {
-		{ name = "север",  axis = "z", line = -farOff, rotY = 180 },  -- сторона z = −243, вход +Z
-		{ name = "восток", axis = "x", line =  farOff, rotY = 90 },   -- сторона x = +243, вход −X
-		{ name = "юг",     axis = "z", line =  farOff, rotY = 0 },    -- сторона z = +243, вход −Z
-		{ name = "запад",  axis = "x", line = -farOff, rotY = 270 },  -- сторона x = −243, вход +X
+		{ name = "север",  axis = "z", line = -farOff, rotY = 180 },  -- сторона z = −222, вход +Z
+		{ name = "восток", axis = "x", line =  farOff, rotY = 90 },   -- сторона x = +222, вход −X
+		{ name = "юг",     axis = "z", line =  farOff, rotY = 0 },    -- сторона z = +222, вход −Z
+		{ name = "запад",  axis = "x", line = -farOff, rotY = 270 },  -- сторона x = −222, вход +X
 	}
 	local function sameSlot(item, side, off)
 		local ex, ez

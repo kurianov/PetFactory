@@ -3731,7 +3731,7 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 
 		-- 6. Границы участка (v6.2.1): каждая деталь участка — статически
 		--    и с учётом ореола клиентской анимации — обязана оставаться
-		--    в боксе участка 158×158. Забор/ворота стоят на границе:
+		--    в боксе участка P.Size×P.Size. Забор/ворота стоят на границе:
 		--    допуск Plots.AuditEpsilon (0.2 — колпак FenceCap выступает
 		--    на 0.15 по дизайну). Ловит и вылет данных, и вылет движения.
 		do
@@ -4224,7 +4224,7 @@ local function buildBush(cf: CFrame, parent: Instance, scale: number, color: Col
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  ПОЛНЫЙ УЧАСТОК 158×158
+--  ПОЛНЫЙ УЧАСТОК (P.Size)
 -- ═══════════════════════════════════════════════════════════════
 function PlotBuilder.build(index: number, config): Model
 	local P = config.Plots
@@ -4439,7 +4439,7 @@ function PlotBuilder.build(index: number, config): Model
 	-- v7.6: мраморный ковёр и канты доведены до окружности площади (z −19.05)
 	-- и уходят под безель — стык с кругом без разрыва.
 	do
-		local z0, z1 = -78.65, -19.05
+		local z0, z1 = -(half - 0.35), -19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
 		local navy = Color3.fromHex("#161E2E")
@@ -4448,7 +4448,7 @@ function PlotBuilder.build(index: number, config): Model
 			plotSlab("PathMainBrass", sx * 2.23, cz, 0.2, len, 1.225, 0.06, brass, Enum.Material.Metal)
 		end
 		plotSlab("PathMainSpine", 0, cz, 0.16, len - 0.5, 1.25, 0.08, accent.color, Enum.Material.Neon, { pulse = 0.07 })
-		for _, mz in { -65.35, -32.35 } do
+		for _, mz in { z0 + len * 0.223, z0 + len * 0.777 } do
 			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.27, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
 			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.30, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
 			topDisc(frame, 0, mz, 0.62, 0.06, 1.33, accent.color, Enum.Material.Neon, "PathMainMedalDot", model)
