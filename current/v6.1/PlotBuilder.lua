@@ -3114,7 +3114,7 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 
 	-- Неоновая лента-обруч (вместо сплошного диска): внутри — открытая сцена.
 	do
-		local segs = ringBand(m, "TotemRingSeg", 0, 0, 5.2, 16, 0.46, 0.06, 1.54, accent.color, Enum.Material.Neon)
+		local segs = ringBand(m, "TotemRingSeg", 0, 0, 5.2, 24, 0.46, 0.06, 1.54, accent.color, Enum.Material.Neon)
 		for _, s in segs do
 			MapBuilder.tag(s, "Pulse")
 			s:SetAttribute("PulseAmount", 0.12)
