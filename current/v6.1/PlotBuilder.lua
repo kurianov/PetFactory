@@ -1978,18 +1978,19 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		-- 2. Пузырьковая люстра над проходом: стеклянные сферы на нитях.
 		do
 			local plan = {}
+			-- Кластер сдвинут к z −8.0: нити не пересекают потолочный окулюс.
 			local specs = {
-				{ x = 0.0, z = -5.1, y = 12.2, d = 1.7, core = true, light = true },
-				{ x = -1.15, z = -4.9, y = 11.0, d = 1.05 },
-				{ x = 1.2, z = -5.2, y = 10.4, d = 1.25, core = true },
-				{ x = -0.55, z = -5.9, y = 9.7, d = 0.8 },
-				{ x = 0.75, z = -4.5, y = 9.2, d = 0.65 },
-				{ x = -1.35, z = -4.3, y = 12.6, d = 0.7, core = true },
-				{ x = 1.45, z = -5.85, y = 12.8, d = 0.6 },
-				{ x = -0.2, z = -4.4, y = 13.4, d = 0.9 },
-				{ x = 0.4, z = -5.7, y = 13.8, d = 0.55 },
+				{ x = 0.0, z = -8.0, y = 12.2, d = 1.7, core = true, light = true },
+				{ x = -1.1, z = -7.8, y = 11.0, d = 1.05 },
+				{ x = 1.15, z = -8.1, y = 10.4, d = 1.25, core = true },
+				{ x = -0.5, z = -8.8, y = 9.7, d = 0.8 },
+				{ x = 0.7, z = -7.45, y = 9.2, d = 0.65 },
+				{ x = -1.25, z = -7.3, y = 12.6, d = 0.7, core = true },
+				{ x = 1.3, z = -8.7, y = 12.8, d = 0.6 },
+				{ x = -0.2, z = -7.2, y = 13.4, d = 0.9 },
+				{ x = 0.4, z = -8.5, y = 13.8, d = 0.55 },
 			}
-			cylP(plan, Vector3.new(0, 15.46, -5.1), 3.8, 0.14, "Y", Color3.fromHex("#20425C"), Enum.Material.Metal, "MkBubbleCanopy", { shadow = true })
+			cylP(plan, Vector3.new(0, 15.46, -8.0), 3.4, 0.14, "Y", Color3.fromHex("#20425C"), Enum.Material.Metal, "MkBubbleCanopy", { shadow = true })
 			for _, s in ipairs(specs) do
 				local top = s.y + s.d / 2
 				cylP(plan, Vector3.new(s.x, (15.4 + top) / 2, s.z), 0.05, 15.4 - top, "Y", Color3.fromHex("#3A6C8C"), Enum.Material.Metal, "MkBubbleThread")
@@ -2165,8 +2166,9 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		end
 		do
 			local plan = {}
-			local cy, cz = 13.55, 15.84
-			cylP(plan, Vector3.new(0, cy, 16.0), 6.0, 0.12, "Z", Color3.fromHex("#1E1638"), Enum.Material.Slate, "MkRoseBackdrop", { shadow = true })
+			-- Центр ниже и фон 5.5 — верх розы (16.05) не спорит с карнизом (16.22).
+			local cy, cz = 13.3, 15.84
+			cylP(plan, Vector3.new(0, cy, 16.0), 5.5, 0.12, "Z", Color3.fromHex("#1E1638"), Enum.Material.Slate, "MkRoseBackdrop", { shadow = true })
 			cylP(plan, Vector3.new(0, cy, 15.92), 5.0, 0.08, "Z", Color3.fromHex("#6A3FD0"), Enum.Material.Glass, "MkRoseGlass", { transparency = 0.5 })
 			wallRing(plan, cy, cz, 2.6, 12, 0.16, purple, "MkRoseRing", 0.06)
 			wallRing(plan, cy, cz, 1.45, 8, 0.13, pink, "MkRoseRing", 0.08)
