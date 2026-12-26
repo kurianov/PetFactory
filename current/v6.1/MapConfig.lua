@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.10-compact-campus"
+MapConfig.Version = "8.11-linked-roads"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════

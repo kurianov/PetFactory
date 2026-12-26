@@ -232,19 +232,15 @@ do
 		})
 	end
 	local hubR = H.Radius
-	local lim = court - 0.5
-	local hw = walkW / 2
+	-- v8.11: дорожка от круга хаба доходит до ворот и заходит на 1.6 студа под пол
+	-- участка (верх 0.68 ниже PlotFloorTop 1.00 — внутри базы скрыта), поэтому у ворот
+	-- она соединяется с аллеей PathMain без разрыва.
+	local GATE_OVERLAP = 1.6
 	for i = 1, P.Count do
 		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
 		local dist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
 		local dx, dz = gate.X / dist, gate.Z / dist
-		local px, pz = -dz, dx
-		local maxD = math.huge
-		for _, sgn in { -1, 1 } do
-			if math.abs(dx) > 1e-4 then maxD = math.min(maxD, (lim - math.abs(px * hw * sgn)) / math.abs(dx)) end
-			if math.abs(dz) > 1e-4 then maxD = math.min(maxD, (lim - math.abs(pz * hw * sgn)) / math.abs(dz)) end
-		end
-		walkStrip("GateWalk", dx, dz, hubR - 3, math.min(dist, maxD))
+		walkStrip("GateWalk", dx, dz, hubR - 3, dist + GATE_OVERLAP)
 	end
 
 	-- Четыре угловые клумбы-сада во дворе (симметрия поворота 90°).
