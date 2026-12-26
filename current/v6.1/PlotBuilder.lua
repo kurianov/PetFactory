@@ -3732,8 +3732,9 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 		-- 6. Границы участка (v6.2.1): каждая деталь участка — статически
 		--    и с учётом ореола клиентской анимации — обязана оставаться
 		--    в боксе участка P.Size×P.Size. Забор/ворота стоят на границе:
-		--    допуск Plots.AuditEpsilon (0.2 — колпак FenceCap выступает
-		--    на 0.15 по дизайну). Ловит и вылет данных, и вылет движения.
+		--    колпак FenceCap (1.6×1.6) выровнен с постом впритык к кромке,
+		--    чтобы заборы соседних баз (Gap 0) соприкасались без нахлёста.
+		--    Допуск Plots.AuditEpsilon (0.2) страхует вылет данных и анимации.
 		do
 			local plotIndex = plot:GetAttribute("PlotIndex") or 1
 			local plotFrame = config.Plots.frame(plotIndex)
@@ -4303,9 +4304,11 @@ function PlotBuilder.build(index: number, config): Model
 				color = darken(accent.color, 0.22), material = Enum.Material.SmoothPlastic,
 				name = "FencePost", collide = true, shadow = true, parent = model,
 			})
+			-- v8.4: колпак 1.6×1.6 заподлицо с постом (было 1.9 — выступ 0.15):
+			-- у соседних баз с Gap 0 колпаки соприкасаются, а не перекрываются.
 			part({
 				pos = frame * CFrame.new(x, fenceBottom + fenceH + 0.72, z),
-				size = Vector3.new(1.9, 0.30, 1.9),
+				size = Vector3.new(1.6, 0.30, 1.6),
 				color = accent.color, material = Enum.Material.Metal,
 				name = "FenceCap", shadow = true, parent = model,
 			})
