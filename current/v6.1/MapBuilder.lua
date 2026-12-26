@@ -245,14 +245,14 @@ end
 local SLOT_PAD_BASE_TRANSPARENCY = 0
 local SLOT_GHOST_TRANSPARENCY = 0.55
 local SLOT_CRYSTAL_TRANSPARENCY = 0.25
--- v8.17: следующее к покупке место — ещё прозрачнее и в цветах своей фабрики:
--- пад окрашивается в цвет цеха (zoneColor), плита, кристалл, кольцо и номер — сильно полупрозрачные.
-local SLOT_NEXT_PAD_TRANSPARENCY = 0.78
-local SLOT_NEXT_GHOST_TRANSPARENCY = 0.82
-local SLOT_NEXT_CRYSTAL_TRANSPARENCY = 0.55
-local SLOT_NEXT_GLOW_BASE = 0.78
-local SLOT_NEXT_TEXT_TRANSPARENCY = 0.65
-local SLOT_NEXT_TEXT_STROKE_TRANSPARENCY = 0.85
+-- v8.18: следующее к покупке место — чуть менее прозрачное, чем в v8.17,
+-- в цветах своей фабрики; переливание (смена оттенков/блики) делает MapClientFX.
+local SLOT_NEXT_PAD_TRANSPARENCY = 0.68
+local SLOT_NEXT_GHOST_TRANSPARENCY = 0.72
+local SLOT_NEXT_CRYSTAL_TRANSPARENCY = 0.45
+local SLOT_NEXT_GLOW_BASE = 0.68
+local SLOT_NEXT_TEXT_TRANSPARENCY = 0.55
+local SLOT_NEXT_TEXT_STROKE_TRANSPARENCY = 0.78
 local SLOT_GLOW_BASE_DEFAULT = 0.20
 
 function MapBuilder.setSlotState(slot: Model, state: string)

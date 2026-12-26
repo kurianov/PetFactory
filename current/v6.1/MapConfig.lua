@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.17-ghost-factory-colors"
+MapConfig.Version = "8.18-iridescent-slots"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════

@@ -350,6 +350,107 @@ local function pulseSlotGlows(camPos: Vector3)
 end
 
 -- ═══════════════════════════════════════════════════════════════
+--  5б. ПЕРЕЛИВАЮЩИЕСЯ СЛЕДУЮЩИЕ МЕСТА (v8.18)
+--  Следующее к покупке место (SlotState = "next") переливается в цвете
+--  своей фабрики: оттенок плавно гуляет вокруг цвета цеха, по паду,
+--  призрачной плите, кристаллу, кольцу и номеру бегут блики.
+--  Только визуал клиента: при переходе в "open"/"hidden" цвета
+--  возвращаются к цвету цеха (accent).
+-- ═══════════════════════════════════════════════════════════════
+local petSlots = {}
+watch("PetSlot", petSlots, "Model")
+local nextSlotCache = {}
+local nextSlotActive = {}
+
+local function nextSlotParts(slot: Model)
+	local c = nextSlotCache[slot]
+	if c then return c end
+	local pad = slot:FindFirstChild("SlotPad")
+	local ring = pad and pad:FindFirstChild("SlotGlowRing")
+	local numGui = pad and pad:FindFirstChild("SlotNumberGui")
+	c = {
+		pad = pad,
+		ghost = slot:FindFirstChild("SlotGhost"),
+		crystal = slot:FindFirstChild("SlotLockCrystal"),
+		ring = ring,
+		num = numGui and numGui:FindFirstChild("SlotNumber") or nil,
+		accent = slot:GetAttribute("SlotAccent"),
+	}
+	nextSlotCache[slot] = c
+	return c
+end
+
+local function resetNextSlotColors(c)
+	local accent = c.accent
+	if typeof(accent) ~= "Color3" then return end
+	if c.ghost then c.ghost.Color = accent end
+	if c.crystal then c.crystal.Color = accent end
+	if c.num then c.num.TextColor3 = accent end
+	if c.ring then
+		for _, seg in ipairs(c.ring:GetChildren()) do
+			if seg:IsA("Frame") and seg.Name == "SlotGlowSegment" then
+				seg.BackgroundColor3 = accent
+			end
+		end
+	end
+end
+
+local function iridesceNextSlots(t: number, camPos: Vector3)
+	for _, slot in ipairs(petSlots) do
+		if slot.Parent then
+			local state = slot:GetAttribute("SlotState")
+			if state == "next" then
+				local pad = slot:FindFirstChild("SlotPad")
+				if pad and (pad.Position - camPos).Magnitude <= SETTINGS.SlotPulseDistance then
+					local c = nextSlotParts(slot)
+					nextSlotActive[slot] = true
+					local accent = c.accent
+					if typeof(accent) ~= "Color3" then accent = pad.Color end
+					local h, s, v = accent:ToHSV()
+					local function sheen(phase: number, spread: number): Color3
+						local w1 = math.sin(t * 1.9 + phase)
+						local w2 = math.sin(t * 3.1 + phase * 1.7)
+						local hue = (h + spread * (0.65 * w1 + 0.35 * w2)) % 1
+						local sat = math.clamp(s * (0.80 + 0.16 * math.cos(t * 1.5 + phase)), 0.45, 1)
+						local val = math.clamp(v * (0.90 + 0.12 * math.sin(t * 2.3 + phase * 1.3)), 0, 1)
+						return Color3.fromHSV(hue, sat, val)
+					end
+					pad.Color = sheen(0, 0.08)
+					if c.ghost then
+						c.ghost.Color = sheen(1.25, 0.12)
+						c.ghost.Transparency = math.clamp(0.72 + 0.08 * math.sin(t * 2.6 + 0.6), 0.60, 0.84)
+					end
+					if c.crystal then
+						c.crystal.Color = sheen(2.4, 0.15)
+						c.crystal.Transparency = math.clamp(0.45 + 0.10 * math.sin(t * 2.9 + 1.4), 0.32, 0.60)
+					end
+					if c.ring then
+						local idx = 0
+						for _, seg in ipairs(c.ring:GetChildren()) do
+							if seg:IsA("Frame") and seg.Name == "SlotGlowSegment" then
+								idx += 1
+								seg.BackgroundColor3 = sheen(idx * (math.pi * 2 / 10), 0.14)
+							end
+						end
+					end
+					if c.num then c.num.TextColor3 = sheen(0.8, 0.10) end
+				end
+			elseif nextSlotActive[slot] then
+				nextSlotActive[slot] = nil
+				resetNextSlotColors(nextSlotParts(slot))
+			end
+		end
+	end
+end
+
+-- Переливание — каждый кадр (плавно), только для ближайших следующих мест.
+RunService.Heartbeat:Connect(function()
+	if not camera then camera = workspace.CurrentCamera end
+	if not camera then return end
+	iridesceNextSlots(t, camera.CFrame.Position)
+end)
+
+-- ═══════════════════════════════════════════════════════════════
 --  6. LOD УЧАСТКОВ И ПОДПИСЕЙ
 -- ═══════════════════════════════════════════════════════════════
 local plots = {}
