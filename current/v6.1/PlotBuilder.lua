@@ -2302,7 +2302,8 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			for _, x in ipairs({ -14.5, -7.2, 7.2, 14.5 }) do
 				block(plan, Vector3.new(x, y, 0), Vector3.new(0.34, 0.34, 2 * innerZ - 0.5), walnut, Enum.Material.WoodPlanks, "MkCeilBeam", { shadow = true })
 			end
-			for _, z in ipairs({ -8.2, 8.0 }) do
+			-- Поперечины — между пилястрами и подальше от подвесов.
+			for _, z in ipairs({ -9.6, 6.2 }) do
 				block(plan, Vector3.new(0, y + 0.02, z), Vector3.new(2 * innerX - 0.5, 0.3, 0.3), walnut, Enum.Material.WoodPlanks, "MkCeilBeam", { shadow = true })
 			end
 			commit(plan)
@@ -2330,13 +2331,13 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		-- Боковые панно: слева «ЗОЛОТОЙ СТАНДАРТ», справа «БАНКЪ · 1897».
 		do
 			local plan = {}
-			block(plan, Vector3.new(-(innerX - 0.07), 12.8, -3.2), Vector3.new(0.14, 2.76, 5.0), brass, Enum.Material.Metal, "MkArtFrame", { shadow = true })
-			local lf = block(plan, Vector3.new(-(innerX - 0.14), 12.8, -3.2), Vector3.new(0.08, 2.4, 4.6), deep, Enum.Material.SmoothPlastic, "MkArtFace")
+			block(plan, Vector3.new(-(innerX - 0.07), 13.6, -3.2), Vector3.new(0.14, 2.76, 5.0), brass, Enum.Material.Metal, "MkArtFrame", { shadow = true })
+			local lf = block(plan, Vector3.new(-(innerX - 0.14), 13.6, -3.2), Vector3.new(0.08, 2.4, 4.6), deep, Enum.Material.SmoothPlastic, "MkArtFace")
 			lf.text = "ЗОЛОТОЙ СТАНДАРТ"
 			lf.textFace = Enum.NormalId.Right
 			lf.textColor = gold
-			block(plan, Vector3.new(innerX - 0.07, 12.8, -3.2), Vector3.new(0.14, 2.76, 5.0), brass, Enum.Material.Metal, "MkArtFrame", { shadow = true })
-			local rf = block(plan, Vector3.new(innerX - 0.14, 12.8, -3.2), Vector3.new(0.08, 2.4, 4.6), deep, Enum.Material.SmoothPlastic, "MkArtFace")
+			block(plan, Vector3.new(innerX - 0.07, 13.6, -3.2), Vector3.new(0.14, 2.76, 5.0), brass, Enum.Material.Metal, "MkArtFrame", { shadow = true })
+			local rf = block(plan, Vector3.new(innerX - 0.14, 13.6, -3.2), Vector3.new(0.08, 2.4, 4.6), deep, Enum.Material.SmoothPlastic, "MkArtFace")
 			rf.text = "БАНКЪ · 1897"
 			rf.textFace = Enum.NormalId.Left
 			rf.textColor = gold
@@ -2373,17 +2374,16 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		crown(steel, Enum.Material.Metal)
 		portal(steel, cyan, Enum.Material.Metal)
 
-		-- Светлые филёнки по низу стен + стальные пояса.
+		-- Светлые филёнки по низу стен + стальные пояса. Слева филёнка
+		-- обходит вытяжной шкаф (z −12..−8) и стойки стеллажа.
 		do
 			local plan = {}
-			for _, sx in ipairs({ -1, 1 }) do
-				for _, span in ipairs({ { -15.4, -4.4 }, { 4.4, 15.4 } }) do
-					local z0, z1 = span[1], span[2]
-					block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), panelC, Enum.Material.Marble, "MkWainscot", { shadow = true })
-				end
+			for _, span in ipairs({ { -1, -15.4, -12.6 }, { -1, -7.4, -4.4 }, { -1, 4.4, 15.4 }, { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 } }) do
+				local sx, z0, z1 = span[1], span[2], span[3]
+				block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), panelC, Enum.Material.Marble, "MkWainscot", { shadow = true })
 			end
 			commit(plan)
-			for _, span in ipairs({ { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 }, { -1, -15.4, -4.4 } }) do
+			for _, span in ipairs({ { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 }, { -1, -15.4, -12.6 }, { -1, -7.4, -4.4 } }) do
 				local sx, z0, z1 = span[1], span[2], span[3]
 				local p2 = {}
 				block(p2, Vector3.new(sx * (innerX - 0.08), 5.4, (z0 + z1) / 2), Vector3.new(0.16, 0.16, z1 - z0), steel, Enum.Material.Metal, "MkWainscotRail", { selfOk = true })
@@ -2395,8 +2395,9 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		do
 			local plan = {}
 			local y = ceilY - 0.32
+			-- Продольные балки короче — не задевают вывеску на задней стене.
 			for _, x in ipairs({ -7.4, 7.4 }) do
-				block(plan, Vector3.new(x, y, 0), Vector3.new(0.32, 0.3, 2 * innerZ - 0.6), Color3.fromHex("#9FB8CC"), Enum.Material.Metal, "MkCeilBeam", { shadow = true })
+				block(plan, Vector3.new(x, y, 0), Vector3.new(0.32, 0.3, 2 * innerZ - 2.2), Color3.fromHex("#9FB8CC"), Enum.Material.Metal, "MkCeilBeam", { shadow = true })
 			end
 			for _, z in ipairs({ -6.9, 6.2 }) do
 				block(plan, Vector3.new(0, y, z), Vector3.new(2 * innerX - 0.6, 0.3, 0.3), Color3.fromHex("#9FB8CC"), Enum.Material.Metal, "MkCeilBeam", { shadow = true })
@@ -2464,11 +2465,10 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		-- Тёмные филёнки с неоновым поясом (нижние жилы стен прячутся в толще).
 		do
 			local plan = {}
-			for _, sx in ipairs({ -1, 1 }) do
-				for _, span in ipairs({ { -15.4, -4.4 }, { 4.4, 15.4 } }) do
-					local z0, z1 = span[1], span[2]
-					block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), Color3.fromHex("#2E2350"), Enum.Material.Marble, "MkWainscot", { selfOk = true, shadow = true })
-				end
+			-- Слева задний пролёт короче (до 14.4): не задевает качающийся шарик спирали.
+			for _, span in ipairs({ { -1, -15.4, -4.4 }, { -1, 4.4, 14.4 }, { 1, -15.4, -4.4 }, { 1, 4.4, 15.4 } }) do
+				local sx, z0, z1 = span[1], span[2], span[3]
+				block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), Color3.fromHex("#2E2350"), Enum.Material.Marble, "MkWainscot", { selfOk = true, shadow = true })
 			end
 			commit(plan)
 			for _, span in ipairs({ { 1, -15.4, -4.4 }, { -1, -15.4, -4.4 }, { -1, 4.4, 15.4 } }) do
@@ -2482,11 +2482,12 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		-- Кристаллические арки-стрельчатые своды поперёк зала.
 		local function arch(z, glowC)
 			local plan = {}
-			local a = Vector3.new(-(innerX - 0.22), 12.4, z)
-			local b = Vector3.new(-10.0, 15.1, z)
-			local c = Vector3.new(0, 16.02, z)
-			local d = Vector3.new(10.0, 15.1, z)
-			local e = Vector3.new(innerX - 0.22, 12.4, z)
+			-- Пяты арок — на x ±20.0, впереди кабельных лотков (x ±20.25..20.75).
+			local a = Vector3.new(-(innerX - 1.12), 12.4, z)
+			local b = Vector3.new(-9.8, 14.9, z)
+			local c = Vector3.new(0, 15.95, z)
+			local d = Vector3.new(9.8, 14.9, z)
+			local e = Vector3.new(innerX - 1.12, 12.4, z)
 			local down = Vector3.new(0, -0.19, 0)
 			for _, s in ipairs({ { a, b }, { b, c }, { c, d }, { d, e } }) do
 				beamP(plan, s[1], s[2], 0.3, 0.3, Color3.fromHex("#2A2048"), Enum.Material.Slate, "MkArchBeam", { selfOk = true, shadow = true })
