@@ -2081,8 +2081,8 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		do
 			local plan = {}
 			local baseZ = 11.5
-			local y0, y1 = 13.08, 15.82
-			local r = 1.38
+			local y0, y1 = 13.1, 15.8
+			local r = 1.55
 			local pv = Vector3.new(0, (y0 + y1) / 2, baseZ)
 			local mo = { kind = "spin", amp = 0.55, period = 4, phase = 0, pivot = pv, axis = Vector3.new(0, 1, 0) }
 			local n = 8
@@ -2092,11 +2092,11 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 				local ang = i * 0.88
 				local pa = Vector3.new(math.cos(ang) * r, y, baseZ + math.sin(ang) * r)
 				local pb = Vector3.new(-math.cos(ang) * r, y, baseZ - math.sin(ang) * r)
-				ballP(plan, pa, Vector3.new(0.56, 0.56, 0.56), purple, Enum.Material.Neon, "MkDnaNodeA", { motion = mo, pulse = if i % 2 == 0 then 0.12 else nil })
-				ballP(plan, pb, Vector3.new(0.56, 0.56, 0.56), teal, Enum.Material.Neon, "MkDnaNodeB", { motion = mo, pulse = if i % 2 == 1 then 0.12 else nil })
-				beamP(plan, pa, pb, 0.14, 0.14, pale, Enum.Material.SmoothPlastic, "MkDnaRung", { motion = mo })
+				ballP(plan, pa, Vector3.new(0.64, 0.64, 0.64), purple, Enum.Material.Neon, "MkDnaNodeA", { motion = mo, pulse = if i % 2 == 0 then 0.12 else nil })
+				ballP(plan, pb, Vector3.new(0.64, 0.64, 0.64), teal, Enum.Material.Neon, "MkDnaNodeB", { motion = mo, pulse = if i % 2 == 1 then 0.12 else nil })
+				beamP(plan, pa, pb, 0.16, 0.16, pale, Enum.Material.SmoothPlastic, "MkDnaRung", { motion = mo })
 			end
-			local axis = cylP(plan, Vector3.new(0, (y0 + y1) / 2, baseZ), 0.12, y1 - y0 + 0.5, "Y", pale, Enum.Material.Neon, "MkDnaAxis", { motion = mo, transparency = 0.25 })
+			local axis = cylP(plan, Vector3.new(0, (y0 + y1) / 2, baseZ), 0.14, y1 - y0 + 0.5, "Y", pale, Enum.Material.Neon, "MkDnaAxis", { motion = mo, transparency = 0.25 })
 			axis.light = { color = Color3.fromHex("#E3CBFF"), range = 16, brightness = 1.05 }
 			cylP(plan, Vector3.new(0, ceilY - 0.07, baseZ), 0.85, 0.12, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkDnaRose")
 			commit(plan)
