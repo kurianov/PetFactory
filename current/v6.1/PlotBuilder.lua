@@ -1793,7 +1793,9 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			local plan = {}
 			local xShaft = sx * (innerX - 0.41)
 			local bottom, top = floorY + 0.42, ceilY - 0.52
-			block(plan, Vector3.new(xShaft, (bottom + top) / 2, z), Vector3.new(0.18, top - bottom, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
+			-- Ствол обходит кабельный лоток (y 14.6..15.0) двумя частями.
+			block(plan, Vector3.new(xShaft, (bottom + 14.5) / 2, z), Vector3.new(0.18, 14.5 - bottom, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
+			block(plan, Vector3.new(xShaft, (15.1 + top) / 2, z), Vector3.new(0.18, top - 15.1, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
 			local xb = sx * (innerX - 0.13)
 			block(plan, Vector3.new(xb, floorY + 0.21, z), Vector3.new(0.26, 0.42, 1.16), capC, Enum.Material.Marble, "MkPilasterBase")
 			block(plan, Vector3.new(sx * (innerX - 0.14), top + 0.21, z), Vector3.new(0.28, 0.42, 1.2), capC, Enum.Material.Metal, "MkPilasterCap")
@@ -1802,6 +1804,8 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		end
 		for _, z in ipairs({ -12.6, -6.4, 8.4 }) do
 			pilaster(-1, z, walnut, brass, gold)
+		end
+		for _, z in ipairs({ -12.6, -6.4, 7.9 }) do
 			pilaster(1, z, walnut, brass, gold)
 		end
 
