@@ -1817,16 +1817,27 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		end
 		do
 			local plan = {}
-			local cy = 12.9
-			cylP(plan, Vector3.new(0, cy, 16.02), 6.0, 0.12, "Z", Color3.fromHex("#1A1420"), Enum.Material.Slate, "MkCoinBackdrop", { shadow = true })
-			cylP(plan, Vector3.new(0, cy, 15.92), 5.2, 0.1, "Z", Color3.fromHex("#E0A92E"), Enum.Material.Metal, "MkCoinDisc", { shadow = true })
-			wallRing(plan, 0, cy, 15.84, 2.45, 16, 0.16, warm, "MkCoinRing", 0.06)
-			wallRing(plan, 0, cy, 15.84, 1.85, 12, 0.1, gold, "MkCoinRing", 0.08)
-			local plate = block(plan, Vector3.new(0, cy, 15.80), Vector3.new(2.5, 2.5, 0.08), deep, Enum.Material.SmoothPlastic, "MkCoinFace", { shadow = true })
+			-- Медальон сдвинут влево от ядра (x −13.8), чтобы читался от входа.
+			local cx, cy = -13.8, 12.9
+			cylP(plan, Vector3.new(cx, cy, 16.02), 6.0, 0.12, "Z", Color3.fromHex("#1A1420"), Enum.Material.Slate, "MkCoinBackdrop", { shadow = true })
+			cylP(plan, Vector3.new(cx, cy, 15.92), 5.2, 0.1, "Z", Color3.fromHex("#E0A92E"), Enum.Material.Metal, "MkCoinDisc", { shadow = true })
+			wallRing(plan, cx, cy, 15.84, 2.45, 16, 0.16, warm, "MkCoinRing", 0.06)
+			wallRing(plan, cx, cy, 15.84, 1.85, 12, 0.1, gold, "MkCoinRing", 0.08)
+			local plate = block(plan, Vector3.new(cx, cy, 15.80), Vector3.new(2.5, 2.5, 0.08), deep, Enum.Material.SmoothPlastic, "MkCoinFace", { shadow = true })
 			plate.text = "$"
 			plate.textFace = Enum.NormalId.Front
 			plate.textColor = gold
 			plate.light = { color = Color3.fromHex("#FFE3A8"), range = 19, brightness = 1.3 }
+			commit(plan)
+		end
+		-- 3б. Золотая вывеска-панно на правой половине задней стены.
+		do
+			local plan = {}
+			block(plan, Vector3.new(13.8, 12.8, 15.95), Vector3.new(6.8, 3.5, 0.14), brass, Enum.Material.Metal, "MkBankBoardFrame", { shadow = true })
+			local face = block(plan, Vector3.new(13.8, 12.8, 15.85), Vector3.new(6.4, 3.1, 0.08), deep, Enum.Material.SmoothPlastic, "MkBankBoardFace")
+			face.text = "БАНК\nЗОЛОТО · ВЕКСЕЛЯ"
+			face.textFace = Enum.NormalId.Front
+			face.textColor = gold
 			commit(plan)
 		end
 
