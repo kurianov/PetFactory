@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.9.1-tent-junction"
+MapConfig.Version = "8.9.2-panda-clean"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════

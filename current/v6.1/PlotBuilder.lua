@@ -4180,11 +4180,9 @@ local function buildBannerTheme(theme, plotFrame, m, accent, brass, brassHi)
 			k.orb("BannerFishBubble", b[1], b[2], -3.05, b[3], theme.extra, Enum.Material.Glass, { transparency = 0.15 })
 		end
 	elseif key == "panda" then
+		-- v8.9.2: у баннера пульта только морда и лапки — без парящих бамбуковых стеблей
+		-- (бамбук остался у столбов и панелей ворот/забора в buildGateTheme).
 		paws(S, S)
-		for _, sx in { -1, 1 } do
-			k.cyl("BannerPandaBamboo", sx * 8.15, 11.0, -3.05, 0.42, 5.2, theme.extra)
-			k.box("BannerPandaLeaf", sx * 8.45, 13.55, -3.05, 0.42, 1.2, 0.34, theme.extra, Enum.Material.SmoothPlastic, { rot = rotZ(sx * 40) })
-		end
 		k.cyl("BannerPandaFace", 0, 14.72, -3.05, 1.95, 0.66, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
 			k.orb("BannerPandaEar", sx * 0.72, 15.34, -3.05, 0.72, S)
