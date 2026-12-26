@@ -5081,14 +5081,16 @@ function PlotBuilder.build(index: number, config): Model
 	-- v8.13: форма дорожек едина (плита 14 + мрамор 7.2 + канты/жила/печати),
 	-- а цвета — фабрик: банк (жёлтая) — золото/коричневый мрамор, лаборатория —
 	-- синий/голубой, башня ДНК — фиолетовый; аллея от ворот — в акцентном цвете участка.
-	local PATH_BANK = { slab = Color3.fromHex("#C9B896"), base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") }
-	local PATH_RESEARCH = { slab = Color3.fromHex("#A3BFD4"), base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") }
-	local PATH_UPGRADE = { slab = Color3.fromHex("#B7A9D6"), base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE") }
+	-- v8.15: все линии посередине дорожек (канты, жила, луч и стрелка) — одного
+	-- основного цвета фабрики/участка, без светлых оттенков.
+	local PATH_BANK = { slab = Color3.fromHex("#C9B896"), base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFC642") }
+	local PATH_RESEARCH = { slab = Color3.fromHex("#A3BFD4"), base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#35C9F2") }
+	local PATH_UPGRADE = { slab = Color3.fromHex("#B7A9D6"), base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#A855F7") }
 	local PATH_GATE = {
 		slab = accent.color:Lerp(Color3.fromHex("#C9B896"), 0.72),
 		base = Color3.fromHex("#161E2E"),
 		rail = accent.color,
-		inner = lighten(accent.color, 0.6),
+		inner = accent.color,
 	}
 	local pathSlabC = { PathMain = PATH_GATE.slab, PathSideL = PATH_BANK.slab, PathSideR = PATH_RESEARCH.slab, PathBack = PATH_UPGRADE.slab }
 
@@ -5149,8 +5151,8 @@ function PlotBuilder.build(index: number, config): Model
 		surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathSlabC[path.name] or pathC, Enum.Material.SmoothPlastic, path.name, model, true)
 	end
 
-	-- 5а. v8.13: аллея от ворот — та же форма 7.2, но в акцентном цвете участка:
-	-- тёмный мрамор #161E2E, неоновые канты lighten(accent, 0.6) и жила accent.color,
+	-- 5а. v8.15: аллея от ворот — та же форма 7.2, в акцентном цвете участка:
+	-- тёмный мрамор #161E2E, неоновые канты и жила — один основной accent.color,
 	-- звёзды-медальоны; доведена до окружности площади (z −19.05) под безель.
 	do
 		local z0, z1 = -(half - 0.35), (P.PlazaOffsetZ or 0) - 19.05

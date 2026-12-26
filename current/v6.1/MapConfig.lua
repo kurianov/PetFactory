@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.14-marble-rim"
+MapConfig.Version = "8.15-solid-path-lines"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
