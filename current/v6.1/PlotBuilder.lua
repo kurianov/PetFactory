@@ -2311,8 +2311,8 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		crown(brass, Enum.Material.Metal)
 
 		-- Бархатные ковровые дорожки в боковых проходах (под столбиками очереди).
-		runner(5.95, -10.9, 1.2, 1.9, burgD, gold)
-		runner(-5.95, -10.9, 1.2, 1.9, burgD, gold)
+		runner(5.95, -10.9, 1.2, 1.7, burgD, gold)
+		runner(-5.95, -10.9, 1.2, 1.7, burgD, gold)
 
 		-- Панно на задней стене в латунных рамах.
 		do
@@ -2406,8 +2406,8 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		end
 
 		-- Неоновые дорожки-«стекловолокно» в боковых проходах.
-		runner(6.1, -9.5, 4.5, 1.5, Color3.fromHex("#173A4F"), cyan)
-		runner(-6.1, -9.5, 4.5, 1.5, Color3.fromHex("#173A4F"), cyan)
+		runner(6.1, -9.5, 4.5, 1.7, Color3.fromHex("#173A4F"), cyan)
+		runner(-6.1, -9.5, 4.5, 1.7, Color3.fromHex("#173A4F"), cyan)
 
 		-- Медальон «H₂O» на полу у входа.
 		floorMedallion(-14.95, Color3.fromHex("#123A52"), Enum.Material.Marble, cyan, Color3.fromHex("#0A1420"), "H₂O", ice)
@@ -2533,8 +2533,8 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		wallCrystal(1, 4.8, 9.8, crystalC)
 
 		-- Неоновые дорожки в боковых проходах.
-		runner(6.0, -9.8, 4.5, 1.5, Color3.fromHex("#2A1C44"), teal)
-		runner(-6.0, -9.8, 4.5, 1.5, Color3.fromHex("#2A1C44"), teal)
+		runner(6.0, -9.8, 4.5, 1.7, Color3.fromHex("#2A1C44"), teal)
+		runner(-6.0, -9.8, 4.5, 1.7, Color3.fromHex("#2A1C44"), teal)
 
 		-- Медальон «DNA» на полу у входа.
 		floorMedallion(-14.95, obsidian, Enum.Material.Marble, pink, deep, "DNA", pale)
