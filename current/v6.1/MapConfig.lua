@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.9.3-parrot-fish"
+MapConfig.Version = "8.10-compact-campus"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -32,9 +32,9 @@ MapConfig.Seed = 20261219
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.World = {
 	Center      = Vector3.new(0, 0, 0),
-	GroundSize  = 1180,   -- поле + запас под холмистый задник (квадрат баз 520, кольцевая до 556)
-	PlayRadius  = 496,    -- край декоративного лесного кольца
-	FenceRadius = 568,    -- невидимые стены за задником
+	GroundSize  = 520,    -- v8.10: ровно квадрат баз 520×520 — за его пределами ничего нет
+	PlayRadius  = 250,    -- внутренний радиус игровой зоны (запас до невидимых стен)
+	FenceRadius = 260,    -- невидимые стены по внешнему краю заборов баз (±260)
 }
 
 MapConfig.Server = {
@@ -154,19 +154,8 @@ MapConfig.Hub = {
 	ArchWidth           = 26,
 	ArchHeight          = 19,
 }
--- ═══════════════════════════════════════════════════════════════
---  КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА (v8.4: базы 130×130 впритык, 2 на сторону)
---  Квадрат баз 520×520 (BlockHalf 260), полотно 260…278 (ширина 18, центр 269).
--- ═══════════════════════════════════════════════════════════════
-MapConfig.RingRoad = {
-	Radius   = 269,  -- половина стороны квадратной кольцевой (центр полотна 260…278)
-	Width    = 18,
-	InnerHalf = 260, -- внутренний край квадратной кольцевой = BlockHalf
-	OuterHalf = 278, -- внешний край квадратной кольцевой
-	Segments = 28,
-	SegmentOverlap = 0,
-	SegmentGap = 0.08,
-}
+-- v8.10: квадратная кольцевая, общественные здания, угловые скверы, лес и холмы
+-- удалены — за пределами двора (260×260) и восьми баз (квадрат 520×520) ничего нет.
 -- ═══════════════════════════════════════════════════════════════
 --  ОСИ ДВОРА  (только для проверки палаток; осевых дорожек в v8.3 нет)
 -- ═══════════════════════════════════════════════════════════════
@@ -175,17 +164,6 @@ MapConfig.Avenues = {
 	innerRadius = 96,     -- = Hub.Radius
 	outerRadius = 260,    -- = BlockHalf
 	width       = 12,     -- ширина дорожек к воротам (WalkWidth); оси — только для проверки палаток
-}
--- ═══════════════════════════════════════════════════════════════
---  ОБЩЕСТВЕННЫЕ ЗДАНИЯ (за квадратной кольцевой, по сторонам света)
---  Внутри мира (PlayRadius 496); Кристальный грот — за Сценой на западе.
--- ═══════════════════════════════════════════════════════════════
-MapConfig.PublicBuildings = {
-	{ key = "Museum",  name = "МУЗЕЙ",    angle = 270, radius = 352, size = Vector2.new(68, 48), colorKey = "Museum",  height = 22, style = "colonnade" },
-	{ key = "Trading", name = "ОБМЕН",    angle = 0,   radius = 352, size = Vector2.new(54, 54), colorKey = "Trading", height = 14, style = "stall" },
-	{ key = "Park",    name = "PET PARK", angle = 90,  radius = 356, size = Vector2.new(72, 56), colorKey = "Park",    height = 10, style = "pergola" },
-	{ key = "Event",   name = "СЦЕНА",    angle = 180, radius = 338, size = Vector2.new(64, 48), colorKey = "Event",   height = 16, style = "stage" },
-	{ key = "Grotto",  name = "КРИСТАЛЛ", angle = 180, radius = 438, size = Vector2.new(46, 46), colorKey = "Grotto",  height = 20, style = "crystal" },
 }
 -- ═══════════════════════════════════════════════════════════════
 --  УЧАСТОК 130×130 (v8.4) — компактные корпуса и фабрики Igra
@@ -1483,8 +1461,6 @@ function MapConfig.validate(): boolean
 	local courtHalf = P.Size.X + P.Gap / 2           -- 130
 	local farOff = courtHalf + half                  -- 195
 	local blockHalf = courtHalf + P.Size.X           -- 260
-	local roadInner = blockHalf
-	local roadOuter = blockHalf + MapConfig.RingRoad.Width
 	pairs += 1
 	if P.Count ~= 8 then
 		table.insert(problems, string.format("квадрат 2×2×2: участков %d, нужно 8 (по 2 на сторону)", P.Count))
@@ -1504,13 +1480,6 @@ function MapConfig.validate(): boolean
 	pairs += 1
 	if type(P.PlazaOffsetZ) ~= "number" or math.abs(P.PlazaOffsetZ) + P.PlazaTrim >= half - P.BorderWidth then
 		table.insert(problems, "площадь участка: PlazaOffsetZ выводит площадь за отмостку")
-	end
-	if math.abs(MapConfig.RingRoad.InnerHalf - roadInner) > EPS or math.abs(MapConfig.RingRoad.OuterHalf - roadOuter) > EPS then
-		table.insert(problems, string.format("кольцевая: края %.1f..%.1f не совпадают с квадратом баз %.1f..%.1f",
-			MapConfig.RingRoad.InnerHalf, MapConfig.RingRoad.OuterHalf, roadInner, roadOuter))
-	end
-	if math.abs(MapConfig.RingRoad.Radius - (roadInner + roadOuter) / 2) > EPS then
-		table.insert(problems, "кольцевая: Radius не равен середине квадратного полотна")
 	end
 	-- Ровно 8 слотов: на каждой стороне два места (±RowOffset), все входом в центр.
 	local expected = {
@@ -1570,64 +1539,9 @@ function MapConfig.validate(): boolean
 				i, gate.X, gate.Z))
 		end
 	end
-	if MapConfig.RingRoad.Width <= 0 then
-		table.insert(problems, "кольцевая: ширина должна быть положительной")
-	end
-	-- хаб и палатки помещаются во дворе; углы кольцевой внутри игрового радиуса
+	-- v8.10: за пределами двора и баз ничего нет — проверяем только помещение хаба во двор
 	if MapConfig.Hub.Radius >= courtHalf - EPS then
 		table.insert(problems, string.format("двор: хаб r=%.1f не помещается в двор (полусторона %.1f)", MapConfig.Hub.Radius, courtHalf))
-	end
-	if math.sqrt(2) * roadOuter > MapConfig.World.PlayRadius + EPS then
-		table.insert(problems, string.format("кольцевая: угол (r=%.1f) выходит за PlayRadius %.1f",
-			math.sqrt(2) * roadOuter, MapConfig.World.PlayRadius))
-	end
-
-	-- ── 5. общественные здания: снаружи квадратной кольцевой, внутри мира
-	for _, b in MapConfig.PublicBuildings do
-		local a = math.rad(b.angle)
-		local cx, cz = math.cos(a) * b.radius, math.sin(a) * b.radius
-		local ob = makeOBB(cx, cz, b.size.X / 2, b.size.Y / 2, -math.sin(a), math.cos(a))
-		if b.key ~= "Grotto" then
-			chk(string.format("%s × хаб", b.name), penCircleOBB(0, 0, MapConfig.Hub.Radius, ob))
-			local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
-			for sx = -1, 1, 2 do
-				for sz = -1, 1, 2 do
-					local px = cx + ob.ux * sx * b.size.X / 2 + ob.vx * sz * b.size.Y / 2
-					local pz = cz + ob.uz * sx * b.size.X / 2 + ob.vz * sz * b.size.Y / 2
-					minX = math.min(minX, px); maxX = math.max(maxX, px)
-					minZ = math.min(minZ, pz); maxZ = math.max(maxZ, pz)
-				end
-			end
-			local ox = math.min(maxX, roadOuter) - math.max(minX, -roadOuter)
-			local oz = math.min(maxZ, roadOuter) - math.max(minZ, -roadOuter)
-			chk(string.format("%s × квадратная кольцевая", b.name), math.min(ox, oz))
-			local maxR = math.max(
-				math.sqrt(minX * minX + minZ * minZ), math.sqrt(minX * minX + maxZ * maxZ),
-				math.sqrt(maxX * maxX + minZ * minZ), math.sqrt(maxX * maxX + maxZ * maxZ))
-			pairs += 1
-			if maxR > MapConfig.World.PlayRadius then
-				table.insert(problems, string.format("%s выходит за PlayRadius (%.1f > %.1f)", b.name, maxR, MapConfig.World.PlayRadius))
-			end
-		else
-			for i = 1, P.Count do
-				local po = plotOBB2(i, -half, -half, half, half)
-				chk(string.format("грот × участок %d", i), penCircleOBB(cx, cz, b.size.X * 0.62, po))
-			end
-			if b.radius + b.size.X / 2 > MapConfig.World.PlayRadius then
-				table.insert(problems, "грот выходит за границу мира")
-			end
-		end
-	end
-	local pbl = {}
-	for _, b in MapConfig.PublicBuildings do
-		local a = math.rad(b.angle)
-		local cx, cz = math.cos(a) * b.radius, math.sin(a) * b.radius
-		pbl[#pbl + 1] = { name = b.name, ob = makeOBB(cx, cz, b.size.X / 2, b.size.Y / 2, -math.sin(a), math.cos(a)) }
-	end
-	for i = 1, #pbl do
-		for j = i + 1, #pbl do
-			chk(pbl[i].name .. " × " .. pbl[j].name, penOBB(pbl[i].ob, pbl[j].ob))
-		end
 	end
 
 	-- ── 7. хаб v7.3: медальон, фонари и пады (v8.8 — в кругу хаба) — круги; две палатки — OBB
@@ -1799,20 +1713,11 @@ function MapConfig.validate(): boolean
 			end
 		end
 	end
-	if math.abs(MapConfig.RingRoad.SegmentOverlap) > 0.001 then
-		table.insert(problems, string.format("кольцевая: SegmentOverlap=%.3f должен быть 0", MapConfig.RingRoad.SegmentOverlap))
+	if MapConfig.World.GroundSize / 2 + EPS < MapConfig.World.FenceRadius then
+		table.insert(problems, "земля: поле не покрывает невидимые границы (GroundSize/2 < FenceRadius)")
 	end
-	if MapConfig.RingRoad.Segments < 3 or MapConfig.RingRoad.Segments % 1 ~= 0 then
-		table.insert(problems, "кольцевая: нужно целое число сегментов ≥ 3")
-	end
-	if MapConfig.RingRoad.Width <= 0 or MapConfig.RingRoad.Width >= MapConfig.RingRoad.Radius * 2 then
-		table.insert(problems, "кольцевая: ширина должна быть положительной и меньше диаметра")
-	end
-	if MapConfig.RingRoad.SegmentGap < 0.06 then
-		table.insert(problems, string.format("кольцевая: технологический шов %.3f меньше 0.06", MapConfig.RingRoad.SegmentGap))
-	end
-	if MapConfig.World.GroundSize / 2 - MapConfig.World.FenceRadius < 8 then
-		table.insert(problems, "земля: нет запаса за внешней границей для задника")
+	if MapConfig.World.GroundSize / 2 + EPS < blockHalf then
+		table.insert(problems, string.format("земля: поле %.1f меньше квадрата баз %.1f", MapConfig.World.GroundSize, blockHalf * 2))
 	end
 	if MapConfig.World.PlayRadius >= MapConfig.World.FenceRadius then
 		table.insert(problems, "мир: PlayRadius должен быть меньше FenceRadius")

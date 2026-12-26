@@ -865,32 +865,42 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 		)
 	end
 
-	-- Купол-ротонда на коньке: мраморный барабан, золотой купол, шпиль и орб.
-	local drumBottom = ridgeY + 0.52
+	-- v8.10: купол-ротонда убрана; на коньке — «Золотой червонец» банка:
+	-- мраморный пьедестал, огромная золотая монета с тёмным щитом «$» на обеих
+	-- сторонах и неоновым золотым гало. Монета повёрнута на 30° — видна и с
+	-- фасада, и сбоку; «$» рисуется SurfaceGui на щите (без новых BasePart).
+	local pedestalBase = ridgeY + 0.52
+	local pedestalH = 0.9
+	local coinR = 2.45
+	local coinY = pedestalBase + pedestalH + coinR - 0.28
+	local coinTilt = CFrame.Angles(0, math.rad(30), 0)
+	local coinGlow = Color3.fromHex("#FFE27A")
 	cyl({
-		pos = cf * CFrame.new(0, drumBottom + 0.75, 0), diameter = 4.0, height = 1.5,
+		pos = cf * CFrame.new(0, pedestalBase + pedestalH / 2, 0), diameter = 3.2, height = pedestalH,
 		color = cream, material = Enum.Material.Marble,
-		name = "CupolaDrum", shadow = true, parent = m,
+		name = "BankCoinPedestal", shadow = true, parent = m,
 	})
-	ball({
-		pos = cf * CFrame.new(0, drumBottom + 1.5 + 0.95, 0), diameter = 4.2,
-		color = gold, material = Enum.Material.Metal,
-		name = "CupolaDome", shadow = true, parent = m,
+	local coinHalo = cyl({
+		pos = cf * CFrame.new(0, coinY, 0) * coinTilt, axis = "Z",
+		diameter = 5.9, height = 0.14,
+		color = coinGlow, material = Enum.Material.Neon,
+		name = "BankCoinHalo", parent = m,
 	})
-	local domeTop = drumBottom + 1.5 + 0.95 + 2.1
+	coinHalo.CanCollide = false
+	MapBuilder.tag(coinHalo, "Pulse")
+	coinHalo:SetAttribute("PulseAmount", 0.10)
 	cyl({
-		pos = cf * CFrame.new(0, domeTop + 0.8, 0), diameter = 0.26, height = 2.0,
-		color = brassHi, material = Enum.Material.Metal,
-		name = "CupolaSpire", shadow = true, parent = m,
+		pos = cf * CFrame.new(0, coinY, 0) * coinTilt, axis = "Z",
+		diameter = 4.9, height = 0.5,
+		color = gold, material = Enum.Material.Metal,
+		name = "BankCoin", shadow = true, parent = m,
 	})
-	local cupolaOrb = ball({
-		pos = cf * CFrame.new(0, domeTop + 1.9, 0), diameter = 0.7,
-		color = Color3.fromHex("#FFF1C4"), material = Enum.Material.Neon,
-		name = "CupolaOrb", parent = m,
+	local coinFace = part({
+		pos = cf * CFrame.new(0, coinY, 0) * coinTilt, size = Vector3.new(3.35, 3.35, 0.54),
+		color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic,
+		name = "BankCoinFace", parent = m,
 	})
-	cupolaOrb.CanCollide = false
-	MapBuilder.tag(cupolaOrb, "Pulse")
-	cupolaOrb:SetAttribute("PulseAmount", 0.12)
+	doubleSidedText(coinFace, "$", gold, "BankCoinText")
 end
 
 local function dressResearch(m: Model, cf: CFrame, L, config, accent: Color3, roofTop: number)
@@ -1620,20 +1630,30 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 			})
 		end
 
-		-- Вимперг над порталом с окном-розой.
+		-- Вимперг над порталом с окном-розой (v8.10: треугольник — из мрамора).
 		local gy = 17.0
 		local gh, gp = 5.35, 10.6
+		local marbleDeep = Color3.fromHex("#3B2C63")
+		local marbleMid = Color3.fromHex("#8E6BC9")
+		local marbleLight = Color3.fromHex("#C9A7F5")
 		for _, sx in { -1, 1 } do
+			part({
+				pos = cf * CFrame.new(sx * gp / 2, gy + gh / 2, -17.34) * CFrame.Angles(0, math.rad(if sx < 0 then 90 else -90), 0),
+				size = Vector3.new(0.42, gh, gp),
+				shape = Enum.PartType.Wedge,
+				color = marbleDeep, material = Enum.Material.Marble,
+				name = "WimpergMarble", shadow = true, parent = m,
+			})
 			MapBuilder.beam(
 				localPoint(cf, sx * gp, gy, -17.5), localPoint(cf, 0, gy + gh, -17.5),
-				0.38, 0.38,
-				{ color = neonViolet, material = Enum.Material.Neon, name = "WimpergTrim", parent = m }
+				0.42, 0.42,
+				{ color = marbleLight, material = Enum.Material.Marble, name = "WimpergTrim", parent = m }
 			)
 		end
 		MapBuilder.beam(
 			localPoint(cf, -gp, gy, -17.5), localPoint(cf, gp, gy, -17.5),
-			0.34, 0.34,
-			{ color = violet, material = Enum.Material.Metal, name = "WimpergBase", parent = m }
+			0.38, 0.38,
+			{ color = marbleMid, material = Enum.Material.Marble, name = "WimpergBase", parent = m }
 		)
 		local finial = part({
 			pos = cf * CFrame.new(0, gy + gh + 0.65, -17.5), size = Vector3.new(0.24, 1.55, 0.24),

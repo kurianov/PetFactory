@@ -3,8 +3,8 @@
 	ServerMain v6.2 «pet entities» (на базе фабрик Igra)
 	Путь: ServerScriptService/ServerMain (Script)
 
-	Сборка: свет → спокойная земля и лесной горизонт → кольцевая без нахлёстов
-	→ авеню → мозаичный хаб и фонтан → крытые общественные здания → участки.
+	Сборка: свет → земля 520×520 → двор 260×260 с хабом, палатками и аркой
+	→ восемь участков (v8.10: без кольцевой, общественных зданий, леса и холмов).
 	До создания карты запускается MapConfig.validate(): SAT-проверки планировки,
 	входов, зон интерьера, слотов и уровней; после сборки PlotBuilder проверяет
 	каждую интерьерную BasePart против стен, дверей, слотов и её InteriorZone.
@@ -156,7 +156,7 @@ Map.Name = MAP_NAME
 local plots
 local BUILD_OK, BUILD_ERR = pcall(function()
 local folders = {}
-for _, name in { "Ground", "Roads", "Hub", "Public", "Plots", "Decor", "Collision" } do
+for _, name in { "Ground", "Roads", "Hub", "Plots", "Collision" } do
 	local folder = Instance.new("Folder")
 	folder.Name = name
 	folder.Parent = Map
@@ -191,94 +191,20 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  3. ДАЛЬНИЙ ЛЕСНОЙ ПОЯС И ХОЛМИСТЫЙ ЗАДНИК
---  Декорации не коллизионные: это силуэтный горизонт, не новая стена для игрока.
--- ═══════════════════════════════════════════════════════════════
-local function buildFir(position: Vector3, scale: number, parent: Instance, index: number)
-	local tree = MapBuilder.model(string.format("HorizonFir_%03d", index), parent, Enum.ModelStreamingMode.Nonatomic)
-	cyl({
-		pos = position + Vector3.new(0, 3.2 * scale, 0), diameter = 1.25 * scale, height = 6.4 * scale,
-		color = MapConfig.color("WoodDark"), material = Enum.Material.Wood,
-		name = "Trunk", shadow = true, parent = tree,
-	})
-	for layer = 1, 3 do
-		local crown = ball({
-			pos = position + Vector3.new(0, (4.0 + layer * 3.0) * scale, 0),
-			size = Vector3.new((9.5 - layer * 1.6) * scale, (8.5 - layer * 1.2) * scale, (9.5 - layer * 1.6) * scale),
-			color = MapConfig.color(if layer % 2 == 0 then "FoliageAlt" else "Foliage"),
-			material = Enum.Material.SmoothPlastic, name = "Crown", shadow = true, parent = tree,
-		})
-		crown.CanCollide = false
-		crown.CanQuery = false
-	end
-	MapBuilder.tag(tree, "Decor")
-	return tree
-end
-
-do
-	local random = Random.new(MapConfig.Seed)
-	local treeIndex = 0
-	local rings = {
-		{ radius = 456, count = 58, scaleMin = 1.05, scaleMax = 1.45, offset = 0.0 },
-		{ radius = 474, count = 80, scaleMin = 1.20, scaleMax = 1.72, offset = 0.5 },
-	}
-	for ringIndex, ring in rings do
-		for i = 0, ring.count - 1 do
-			local angle = (i / ring.count) * math.pi * 2 + ring.offset * math.pi / ring.count
-			local degrees = math.deg(angle) % 360
-			-- Чистая просека перед хабом и кристальным гротом.
-			local nearGrotto = math.abs(((degrees - 180 + 180) % 360) - 180) < 11
-			if not nearGrotto then
-				treeIndex += 1
-				local radius = ring.radius + random:NextNumber(-2.2, 2.2)
-				local position = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-				local scale = random:NextNumber(ring.scaleMin, ring.scaleMax)
-				buildFir(position, scale, folders.Decor, treeIndex)
-			end
-		end
-	end
-
-	-- Скруглённые холмы перекрывают пустой серо-синий край за лесом.
-	-- Это гладкие Part-изображения, поэтому между холмами нет coplanar-плоскостей.
-	local hillCount = 44
-	for i = 0, hillCount - 1 do
-		local angle = (i / hillCount) * math.pi * 2
-		local radius = 514 + random:NextNumber(-1.0, 1.0)
-		local position = Vector3.new(math.cos(angle) * radius, 14 + random:NextNumber(-2, 2), math.sin(angle) * radius)
-		local hill = ball({
-			pos = CFrame.new(position) * CFrame.Angles(0, angle, 0),
-			size = Vector3.new(78, random:NextNumber(34, 42), 78),
-			color = MapConfig.color(if i % 3 == 0 then "HillAlt" else "Hill"),
-			material = Enum.Material.SmoothPlastic, name = "HorizonHill", shadow = true, parent = folders.Decor,
-		})
-		hill.CanCollide = false
-		hill.CanQuery = false
-	end
-end
-
--- ═══════════════════════════════════════════════════════════════
---  4. КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА + ДВОР (v8.4: базы 130×130 впритык,
---     без 4 центральных осевых дорожек)
---     Квадрат баз: полуширина BlockHalf 260, полотно 260…278 (ширина 18).
---     Двор 260×260 (CourtHalf 130) на каменном основании; участки стоят впритык
---     (Gap 0) — заборы соседних баз соприкасаются. 8 дорожек к воротам и 4 клумбы.
+--  4. ДВОР 260×260 (v8.10: только площадка и базы — без кольцевой,
+--     угловых скверов, леса и холмов). Базы 130×130 стоят впритык вокруг
+--     двора (CourtHalf 130); внутри — каменное основание, 8 дорожек к воротам
+--     и 4 клумбы-сада.
 -- ═══════════════════════════════════════════════════════════════
 do
-	local road = MapConfig.RingRoad
 	local levels = MapConfig.SurfaceLevels
 	local P = MapConfig.Plots
 	local H = MapConfig.Hub
-	local inner, outer = road.InnerHalf, road.OuterHalf
-	local width = road.Width
 	local topY = levels.RingRoadTop
 	local walkTop = levels.RingInteriorTop
-	local roadC = MapConfig.color("Road")
-	local lineC = MapConfig.color("RoadLine")
 	local borderC = MapConfig.color("Border")
 	local pathC = MapConfig.color("Path")
 	local stoneC = MapConfig.color("Stone")
-	local centerOff = (inner + outer) / 2
-	local blockHalf = P.BlockHalf
 	local court = P.CourtHalf
 	local half = P.Size.X / 2
 	local function slab(name: string, cx: number, cz: number, sx: number, sz: number, color: Color3, material: Enum.Material, top: number, collides: boolean)
@@ -289,25 +215,11 @@ do
 			name = name, collide = collides == true, shadow = false, parent = folders.Roads,
 		})
 	end
-	slab("SquareRoadNorth", 0, -centerOff, outer * 2, width, roadC, Enum.Material.Concrete, topY, true)
-	slab("SquareRoadSouth", 0, centerOff, outer * 2, width, roadC, Enum.Material.Concrete, topY, true)
-	slab("SquareRoadWest", -centerOff, 0, width, inner * 2, roadC, Enum.Material.Concrete, topY, true)
-	slab("SquareRoadEast", centerOff, 0, width, inner * 2, roadC, Enum.Material.Concrete, topY, true)
-	-- Разметка по центру полотна (тонкие светлые полосы, без коллизии).
-	local ly = topY + 0.02
-	local th = 0.04
-	for _, szn in { -1, 1 } do
-		part({ pos = Vector3.new(0, ly, szn * centerOff), size = Vector3.new(outer * 2 - 6, th, 0.30), color = lineC, material = Enum.Material.SmoothPlastic, name = "SquareRoadLine", shadow = false, parent = folders.Roads })
-	end
-	for _, sxn in { -1, 1 } do
-		part({ pos = Vector3.new(sxn * centerOff, ly, 0), size = Vector3.new(0.30, th, inner * 2 - 6), color = lineC, material = Enum.Material.SmoothPlastic, name = "SquareRoadLine", shadow = false, parent = folders.Roads })
-	end
-	-- Двор: каменное основание 2×CourtHalf (260×260) на уровне дороги.
+	-- Двор: каменное основание 2×CourtHalf (260×260) на уровне улицы.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
 
-	-- Дорожки двора: ширина WalkWidth 12, верх RingInteriorTop (0.08 над двором и дорогой).
+	-- Дорожки двора: ширина WalkWidth 12, верх RingInteriorTop.
 	-- Только 8 дорожек к воротам — от хаба к центру входа каждого из 8 участков.
-	-- 4 центральные (осевые) дорожки убраны в v8.3; просветы между парными базами — газон.
 	local walkW = P.WalkWidth
 	local function walkStrip(name: string, dx: number, dz: number, fromR: number, toR: number)
 		local len = toR - fromR
@@ -320,7 +232,6 @@ do
 		})
 	end
 	local hubR = H.Radius
-	-- Дорожки к воротам: конец подрезается так, чтобы торец не выходил за кромку двора.
 	local lim = court - 0.5
 	local hw = walkW / 2
 	for i = 1, P.Count do
@@ -359,31 +270,6 @@ do
 			for f = 1, 6 do
 				local fa = math.rad(f * 60 + (bedIndex % 2) * 15)
 				ball({ pos = Vector3.new(bx + math.cos(fa) * 7.6, baseY + 0.35, bz + math.sin(fa) * 7.6), diameter = 1.15, color = bloomCols[(f + bedIndex) % #bloomCols + 1], material = Enum.Material.Neon, name = "BedBloom", shadow = false, parent = bed })
-			end
-		end
-	end
-	-- Четыре угловых сквера внутри кольцевой (пустые углы квадрата 644×644):
-	-- круглая клумба-газон с деревом и цветами, симметрично по 4 углам.
-	local pocket = (court + blockHalf) / 2   -- 243: центр углового сквера
-	local lawnC = MapConfig.color("GroundLight")
-	local gardenIndex = 0
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			gardenIndex += 1
-			local gx, gz = sx * pocket, sz * pocket
-			local garden = MapBuilder.model(string.format("RingGarden_%02d", gardenIndex), folders.Decor)
-			cyl({ pos = Vector3.new(gx, 0.16, gz), diameter = 54, height = 0.32, color = stoneC, material = Enum.Material.Cobblestone, name = "GardenCurb", collide = false, shadow = true, parent = garden })
-			cyl({ pos = Vector3.new(gx, 0.34, gz), diameter = 49, height = 0.16, color = lawnC, material = Enum.Material.SmoothPlastic, name = "GardenLawn", collide = false, shadow = false, parent = garden })
-			cyl({ pos = Vector3.new(gx, 0.5, gz), diameter = 22, height = 0.3, color = soilC, material = Enum.Material.SmoothPlastic, name = "GardenBed", collide = false, shadow = false, parent = garden })
-			local gTrunkY = 0.65
-			cyl({ pos = Vector3.new(gx, gTrunkY + 2.6, gz), diameter = 1.7, height = 5.2, color = trunkC, material = Enum.Material.Wood, name = "GardenTrunk", collide = false, shadow = true, parent = garden })
-			local gCrownY = gTrunkY + 5.2
-			ball({ pos = Vector3.new(gx, gCrownY + 2.4, gz), size = Vector3.new(10.4, 7.8, 10.4), color = bedCrown[1], material = Enum.Material.SmoothPlastic, name = "GardenCrown", shadow = true, parent = garden })
-			ball({ pos = Vector3.new(gx - 3.0, gCrownY + 1.3, gz + 1.8), size = Vector3.new(6.4, 5.2, 6.4), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "GardenCrownSide", shadow = true, parent = garden })
-			ball({ pos = Vector3.new(gx + 3.2, gCrownY + 1.1, gz - 1.9), size = Vector3.new(6.0, 4.8, 6.0), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "GardenCrownSide", shadow = true, parent = garden })
-			for f = 1, 6 do
-				local fa = math.rad(f * 60 + 30)
-				ball({ pos = Vector3.new(gx + math.cos(fa) * 8.2, 0.86, gz + math.sin(fa) * 8.2), diameter = 1.3, color = bloomCols[f % #bloomCols + 1], material = Enum.Material.Neon, name = "GardenBloom", shadow = false, parent = garden })
 			end
 		end
 	end
@@ -1091,167 +977,6 @@ do
 		name = "ArchSign", shadow = true, parent = hubRoot,
 	})
 	makeDoubleSign(archSign, "PET FACTORY", archAccent, "ArchTitle")
-end
-
--- ═══════════════════════════════════════════════════════════════
---  7. ОБЩЕСТВЕННЫЕ ЗДАНИЯ: крыши видны сверху, у каждого свой силуэт
--- ═══════════════════════════════════════════════════════════════
-local function signPanel(parent: Instance, cf: CFrame, width: number, text: string, color: Color3, y: number, depth: number)
-	local sign = part({
-		pos = cf * CFrame.new(0, y, -(depth / 2 + 0.42)), size = Vector3.new(width, 3.6, 0.52),
-		color = Color3.fromHex("#141826"), material = Enum.Material.SmoothPlastic,
-		name = "PublicSign", shadow = true, parent = parent,
-	})
-	makeDoubleSign(sign, text, color, "PublicSignText")
-	return sign
-end
-
-local function buildPublic(building)
-	local root = MapBuilder.model(building.name, folders.Public, Enum.ModelStreamingMode.Atomic)
-	local angle = math.rad(building.angle)
-	local position = Vector3.new(math.cos(angle) * building.radius, 0, math.sin(angle) * building.radius)
-	local cf = CFrame.lookAt(position, Vector3.new(0, 0, 0))
-	local color = MapConfig.color(building.colorKey)
-	local stone = MapConfig.color("Stone")
-	local width, depth, height = building.size.X, building.size.Y, building.height
-
-	part({
-		pos = cf * CFrame.new(0, 0.55, 0), size = Vector3.new(width, 1.1, depth),
-		color = darken(color, 0.48), material = Enum.Material.Cobblestone,
-		name = "Platform", collide = true, shadow = true, parent = root,
-	})
-
-	if building.style == "colonnade" then
-		part({ pos = cf * CFrame.new(0, 1.25, 0), size = Vector3.new(width - 2, 0.3, depth - 2), color = stone, material = Enum.Material.Cobblestone, name = "MuseumFloor", collide = true, parent = root })
-		for i = 0, 3 do
-			part({ pos = cf * CFrame.new(0, 1.48 - i * 0.12, -depth / 2 - 1.2 - i * 1.3), size = Vector3.new(width * 0.68, 0.32, 1.3), color = stone, material = Enum.Material.Cobblestone, name = "MuseumStep", collide = true, parent = root })
-		end
-		for i = 0, 5 do
-			local x = (i - 2.5) * ((width - 12) / 5)
-			cyl({
-				pos = cf * CFrame.new(x, 1.40 + (height - 2) / 2, -depth / 2 + 4), diameter = 3.0, height = height - 2,
-				color = stone, material = Enum.Material.Cobblestone, name = "MuseumColumn", collide = true, shadow = true, parent = root,
-			})
-			local columnTop = 1.40 + (height - 2)
-			part({ pos = cf * CFrame.new(x, columnTop + 0.4, -depth / 2 + 4), size = Vector3.new(4, 0.8, 4), color = color, material = Enum.Material.SmoothPlastic, name = "MuseumCapital", shadow = true, parent = root })
-		end
-		part({ pos = cf * CFrame.new(0, height + 1.0, -depth / 2 + 4), size = Vector3.new(width - 6, 1.6, 8), color = color, material = Enum.Material.SmoothPlastic, name = "MuseumEntablature", shadow = true, parent = root })
-		-- Полная крыша закрывает колоннаду; фронтон остаётся заметным выше неё.
-		part({ pos = cf * CFrame.new(0, height + 2.25, 0), size = Vector3.new(width + 2, 0.9, depth + 4), color = darken(color, 0.28), material = Enum.Material.Metal, name = "MuseumRoofDeck", shadow = true, parent = root })
-		for _, sx in { -1, 1 } do
-			slope({
-				pos = cf * CFrame.new(sx * (width / 6 + 1), height + 4.1, -depth / 2 + 4),
-				size = Vector3.new(width / 2 + 3, 0.7, 8), tilt = -26 * sx, tiltAxis = "Z",
-				color = darken(color, 0.22), material = Enum.Material.Metal,
-				name = "MuseumPediment", shadow = true, parent = root,
-			})
-		end
-		part({ pos = cf * CFrame.new(0, height + 5.7, 0), size = Vector3.new(2.0, 0.75, depth + 4), color = lighten(color, 0.15), material = Enum.Material.Metal, name = "MuseumRidge", shadow = true, parent = root })
-		part({ pos = cf * CFrame.new(0, 1.40 + (height - 2) / 2, depth / 2 - 1.8), size = Vector3.new(width - 6, height - 2, 1.5), color = darken(color, 0.16), material = Enum.Material.SmoothPlastic, name = "MuseumBackWall", collide = true, shadow = true, parent = root })
-		for _, sx in { -1, 1 } do
-			part({ pos = cf * CFrame.new(sx * (width / 2 - 3), 1.40 + (height - 2) / 2, 0), size = Vector3.new(1.5, height - 2, depth - 6), color = darken(color, 0.16), material = Enum.Material.SmoothPlastic, name = "MuseumSideWall", collide = true, shadow = true, parent = root })
-		end
-		signPanel(root, cf, width - 20, building.name, color, height + 1.0, depth)
-
-	elseif building.style == "stall" then
-		for _, sx in { -1, 1 } do
-			for _, sz in { -1, 1 } do
-				cyl({ pos = cf * CFrame.new(sx * (width / 2 - 2), height / 2 + 1.1, sz * (depth / 2 - 2)), diameter = 1.2, height = height, color = MapConfig.color("WoodDark"), material = Enum.Material.WoodPlanks, name = "MarketPost", collide = true, shadow = true, parent = root })
-			end
-		end
-		part({ pos = cf * CFrame.new(0, 2.9, depth / 2 - 3), size = Vector3.new(width - 4, 3.6, 3), color = MapConfig.color("Wood"), material = Enum.Material.WoodPlanks, name = "MarketCounter", collide = true, shadow = true, parent = root })
-		part({ pos = cf * CFrame.new(0, height + 1.28, 0), size = Vector3.new(width + 2, 0.36, depth + 2), color = darken(color, 0.24), material = Enum.Material.WoodPlanks, name = "MarketRoofDeck", shadow = true, parent = root })
-		for _, sign in { -1, 1 } do
-			slope({
-				pos = cf * CFrame.new(0, height + 2.6, sign * (depth / 4)),
-				size = Vector3.new(width + 2, 0.5, depth / 2 + 2), tilt = 16 * sign, tiltAxis = "X",
-				color = if sign < 0 then color else lighten(color, 0.3),
-				material = Enum.Material.SmoothPlastic, name = "MarketAwning", shadow = true, parent = root,
-			})
-		end
-		part({ pos = cf * CFrame.new(0, height + 3.75, 0), size = Vector3.new(1.2, 0.55, depth + 2), color = color, material = Enum.Material.SmoothPlastic, name = "MarketRidge", shadow = true, parent = root })
-		for i = 0, 3 do
-			part({ pos = cf * CFrame.new((i - 1.5) * (width / 4), height + 4.5, -depth / 2 + 4), size = Vector3.new(1.5, 1.2, 0.18), color = if i % 2 == 0 then color else MapConfig.color("HubAccent"), material = Enum.Material.SmoothPlastic, name = "MarketFlag", parent = root })
-		end
-		signPanel(root, cf, width - 14, building.name, color, height + 6.1, depth)
-
-	elseif building.style == "pergola" then
-		discTop(position, width - 6, 0.16, 1.18, MapConfig.color("GroundLight"), Enum.Material.SmoothPlastic, "ParkFloor", root)
-		for _, sx in { -1, 1 } do
-			for _, sz in { -1, 1 } do
-				cyl({ pos = cf * CFrame.new(sx * (width / 2 - 4), height / 2 + 1.1, sz * (depth / 2 - 4)), diameter = 1.6, height = height, color = MapConfig.color("Wood"), material = Enum.Material.WoodPlanks, name = "PergolaPost", collide = true, shadow = true, parent = root })
-			end
-		end
-		for i = 0, 3 do
-			part({ pos = cf * CFrame.new((i - 1.5) * (width / 5), height + 1.2, 0), size = Vector3.new(1.2, 0.7, depth - 6), color = MapConfig.color("WoodDark"), material = Enum.Material.WoodPlanks, name = "PergolaBeam", shadow = true, parent = root })
-		end
-		-- Сверху читается решётчатая крыша, но тень и воздух остаются перголой.
-		for i = 0, 6 do
-			part({ pos = cf * CFrame.new(0, height + 1.64, (i - 3) * ((depth - 10) / 6)), size = Vector3.new(width - 10, 0.18, 2.2), color = if i % 2 == 0 then MapConfig.color("Wood") else MapConfig.color("WoodDark"), material = Enum.Material.WoodPlanks, name = "PergolaRoofSlat", shadow = true, parent = root })
-		end
-		for _, sx in { -1, 1 } do
-			part({ pos = cf * CFrame.new(sx * (width / 2 - 5), height / 2 + 1.1, depth / 2 - 6), size = Vector3.new(1, height, 1), color = MapConfig.color("Metal"), material = Enum.Material.Metal, name = "SwingFrame", shadow = true, parent = root })
-		end
-		local swing = cf * CFrame.new(0, height / 2 + 1.1, depth / 2 - 6)
-		MapBuilder.beam((swing * CFrame.new(-(width / 2 - 5), height / 2, 0)).Position, (swing * CFrame.new(width / 2 - 5, height / 2, 0)).Position, 0.8, 0.8, { color = MapConfig.color("Metal"), material = Enum.Material.Metal, name = "SwingBar", parent = root })
-		part({ pos = swing * CFrame.new(0, 2, 0), size = Vector3.new(5, 0.6, 2), color = color, material = Enum.Material.WoodPlanks, name = "SwingSeat", shadow = true, parent = root })
-		signPanel(root, cf, width - 20, building.name, color, height + 4.7, depth)
-
-	elseif building.style == "stage" then
-		part({ pos = cf * CFrame.new(0, 2, 0), size = Vector3.new(width - 4, 2, depth - 4), color = MapConfig.color("Wood"), material = Enum.Material.WoodPlanks, name = "StageDeck", collide = true, shadow = true, parent = root })
-		part({ pos = cf * CFrame.new(0, height / 2 + 2, depth / 2 - 2), size = Vector3.new(width - 4, height, 1.5), color = darken(color, 0.48), material = Enum.Material.SmoothPlastic, name = "StageBackWall", collide = true, shadow = true, parent = root })
-		for _, sx in { -1, 1 } do
-			slope({ pos = cf * CFrame.new(sx * (width / 5), height - 2, depth / 2 - 4), size = Vector3.new(width / 2.4, 0.5, 3), tilt = 0, tiltAxis = "X", color = darken(color, 0.22), material = Enum.Material.SmoothPlastic, name = "StageCurtain", shadow = true, parent = root })
-			part({ pos = cf * CFrame.new(sx * (width / 2 - 3), height / 2 + 2, -depth / 2 + 3), size = Vector3.new(1.4, height + 2, 1.4), color = MapConfig.color("MetalDark"), material = Enum.Material.Metal, name = "StageLightPost", shadow = true, parent = root })
-			ball({ pos = cf * CFrame.new(sx * (width / 2 - 3), height + 3.4, -depth / 2 + 3), diameter = 2.4, color = color, material = Enum.Material.Neon, name = "StageLight", parent = root })
-		end
-		for i = 0, 2 do
-			part({ pos = cf * CFrame.new((i - 1) * (width / 3.4), 3.2, depth / 2 - 4), size = Vector3.new(3, 0.4, 3), color = color, material = Enum.Material.Neon, name = "StageNeon", parent = root })
-		end
-		-- Навес с верхним контуром — сцена имеет отдельный силуэт сверху.
-		part({ pos = cf * CFrame.new(0, height + 2.65, 0), size = Vector3.new(width + 3, 0.72, depth + 3), color = darken(color, 0.26), material = Enum.Material.Metal, name = "StageRoof", shadow = true, parent = root })
-		part({ pos = cf * CFrame.new(0, height + 3.22, -depth / 2 - 1.2), size = Vector3.new(width + 2, 0.16, 0.24), color = color, material = Enum.Material.Neon, name = "StageRoofNeon", parent = root })
-		part({ pos = cf * CFrame.new(0, height + 3.6, 0), size = Vector3.new(width + 5, 0.8, 1.0), color = MapConfig.color("MetalDark"), material = Enum.Material.Metal, name = "StageTruss", shadow = true, parent = root })
-		signPanel(root, cf, width - 18, building.name, color, height + 5.3, depth)
-	end
-
-	return root
-end
-
-for _, building in MapConfig.PublicBuildings do
-	if building.style ~= "crystal" then
-		buildPublic(building)
-	end
-end
-
--- Кристальный грот: отдельные кристаллы стоят на скальном основании.
-do
-	local grotto = MapConfig.PublicBuildings[5]
-	local a = math.rad(grotto.angle)
-	local position = Vector3.new(math.cos(a) * grotto.radius, 0, math.sin(a) * grotto.radius)
-	local model = MapBuilder.model("CrystalGrotto", folders.Public, Enum.ModelStreamingMode.Atomic)
-	discTop(position, grotto.size.X, 1.0, 1.0, Color3.fromHex("#0E2C38"), Enum.Material.Slate, "GrottoFloor", model)
-	for i, diameter in { 22, 16, 10 } do
-		cyl({
-			pos = position + Vector3.new(0, 3.25 + (i - 1) * 2.1, 0), diameter = diameter, height = 4.5,
-			color = Color3.fromHex("#123A4A"), material = Enum.Material.Slate,
-			name = "RockRing", collide = i == 1, shadow = true, parent = model,
-		})
-	end
-	for i = 0, 4 do
-		local angle = math.rad(i * 72 + 18)
-		local crystalPosition = position + Vector3.new(math.cos(angle) * 6, 7, math.sin(angle) * 6)
-		local crystal = part({
-			pos = CFrame.new(crystalPosition) * CFrame.Angles(math.rad(12), angle, 0),
-			size = Vector3.new(1.6, 9 + (i % 3) * 2, 1.6),
-			color = MapConfig.color("Grotto"), material = Enum.Material.Neon,
-			name = "Crystal", shadow = true, parent = model,
-		})
-		MapBuilder.tag(crystal, "Pulse")
-		crystal:SetAttribute("PulseAmount", 0.12)
-	end
-	local label = part({ pos = position + Vector3.new(0, 16, 0), size = Vector3.new(4, 0.5, 4), transparency = 1, name = "GrottoLabel", parent = model })
-	MapBuilder.billboard(label, "КРИСТАЛЬНЫЙ ГРОТ\n(нужен Mythical)", MapConfig.color("Grotto"), 150)
 end
 
 -- ═══════════════════════════════════════════════════════════════
