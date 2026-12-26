@@ -685,6 +685,43 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 		FLOOR_TOP, config.color("Stone"), Enum.Material.Cobblestone, "EntryStepInner", m, true
 	)
 
+	-- v7.2: парадная дорожка в цвете цеха продолжается по ступеням, порогу
+	-- и мостику в проём — соединяя внутреннюю аллею с уличной дорожкой.
+	do
+		local walkBase = if L.key == "Money" then Color3.fromHex("#3B2C1E")
+			elseif L.key == "Research" then Color3.fromHex("#14324A")
+			else Color3.fromHex("#241638")
+		local function walkSlab(name: string, yCenter: number, size: Vector3, zCenter: number, collide: boolean)
+			return part({
+				pos = cf * CFrame.new(0, yCenter, zCenter),
+				size = size,
+				color = walkBase, material = Enum.Material.Marble,
+				name = name, collide = collide, shadow = false, parent = m,
+			})
+		end
+		local function walkRails(yCenter: number, len: number, zCenter: number)
+			for _, sx in { -1, 1 } do
+				part({
+					pos = cf * CFrame.new(sx * 3.75, yCenter, zCenter),
+					size = Vector3.new(0.5, 0.05, len),
+					color = accent, material = Enum.Material.Neon,
+					name = "EntryWalkRail", collide = false, shadow = false, parent = m,
+				})
+			end
+		end
+		-- Внешняя ступень (верх 1.16), внутренняя (1.32), порог (1.52).
+		walkSlab("EntryWalkOuter", 1.17, Vector3.new(7.2, 0.02, stepOuterDepth), -(hz + stepOuterOffset), false)
+		walkRails(1.195, stepOuterDepth, -(hz + stepOuterOffset))
+		walkSlab("EntryWalkInner", 1.33, Vector3.new(7.2, 0.02, 1.25), -(hz + 1.36), false)
+		walkRails(1.355, 1.25, -(hz + 1.36))
+		walkSlab("EntryWalkThreshold", 1.53, Vector3.new(7.2, 0.02, 1.0), -(hz + 0.72), false)
+		walkRails(1.555, 1.0, -(hz + 0.72))
+		-- Мостик от порога (z −(hz+0.22)) до начала аллеи (z −16.1).
+		local bridgeZ = -(hz - 0.39)
+		walkSlab("EntryWalkBridge", 1.34, Vector3.new(7.2, 0.36, 1.22), bridgeZ, true)
+		walkRails(1.545, 1.22, bridgeZ)
+	end
+
 	-- Навес над дверью.
 	local canopyY = DOOR_TOP + 3.85
 	local canopyZ = -(hz + 2.50)
@@ -3315,6 +3352,52 @@ function PlotBuilder.build(index: number, config): Model
 		local tile = surfacePart(frame, x, z, Vector3.new(3.0, 0.10, 0.8), 1.48, if i % 2 == 0 then accent.color else config.color("HubMosaicAlt"), Enum.Material.SmoothPlastic, "PlazaMosaicRay", model)
 		tile.CanCollide = false
 		tile.CFrame = frame * CFrame.new(x, 1.43, z) * CFrame.Angles(0, -a, 0)
+	end
+
+	-- 6б. v7.2: дорожки по площади, ведущие к «пульту участка» (CollectPad).
+	do
+		local function walkStrip(x0: number, z0: number, x1: number, z1: number, width: number, topY: number, bottomY: number)
+			local a = Vector3.new(x0, 0, z0)
+			local b = Vector3.new(x1, 0, z1)
+			local dir = b - a
+			local len = dir.Magnitude
+			if len < 0.1 then return end
+			local look = CFrame.lookAt((a + b) / 2, b)
+			local thick = topY - bottomY
+			part({
+				pos = frame * look * CFrame.new(0, bottomY + thick / 2, 0),
+				size = Vector3.new(width, thick, len),
+				color = pathC, material = Enum.Material.SmoothPlastic,
+				name = "PlazaWalk", collide = false, shadow = false, parent = model,
+			})
+			local perp = Vector3.new(-dir.Unit.Z, 0, dir.Unit.X)
+			for _, sgn in { -1, 1 } do
+				part({
+					pos = frame * (look + perp * (sgn * (width / 2 - 0.16)) + Vector3.new(0, topY + 0.025, 0)),
+					size = Vector3.new(0.22, 0.05, len - 0.2),
+					color = accent.color, material = Enum.Material.Neon,
+					name = "PlazaWalkEdge", collide = false, shadow = false, parent = model,
+				})
+			end
+			local n = math.floor((len - 1.0) / 4.0)
+			for k = 1, n do
+				local p = a:Lerp(b, k / (n + 1))
+				part({
+					pos = frame * CFrame.lookAt(p, b) * CFrame.new(0, topY + 0.02, 0),
+					size = Vector3.new(0.26, 0.04, 1.8),
+					color = accent.color, material = Enum.Material.Neon,
+					name = "PlazaWalkDash", collide = false, shadow = false, parent = model,
+				})
+			end
+		end
+		-- От ворот и трёх фабрик — к кругу тотема; по кругу — к краям пульта.
+		walkStrip(0, -20.0, 0, -7.9, 5.5, 1.50, 1.24)
+		walkStrip(0, 20.0, 0, 8.3, 5.5, 1.50, 1.24)
+		walkStrip(-20.0, 0, -7.9, 0, 5.5, 1.50, 1.24)
+		walkStrip(20.0, 0, 7.9, 0, 5.5, 1.50, 1.24)
+		walkStrip(0, 8.0, 0, -2.65, 5.5, 1.70, 1.52)
+		walkStrip(-7.8, 0, -2.75, -5.4, 3.6, 1.70, 1.52)
+		walkStrip(7.8, 0, 2.75, -5.4, 3.6, 1.70, 1.52)
 	end
 
 	-- 7. Три фабрики на одинаковом фундаментном модуле.
