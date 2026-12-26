@@ -1630,6 +1630,9 @@ function MapConfig.validate(): boolean
 			if pr.name == "PressHead" then press = pr end
 			if pr.name == "PressIngot_1" then ingot = pr end
 		end
+		-- v7.1: конвейер убран из нового интерьера банка — сверяем зеркало,
+		-- только если штамп/слиток снова появятся в данных.
+		if press or ingot then
 		pairs += 1
 		if not (press and press.motion and math.abs(press.motion.period - Cv.Press.Period) < 1e-4) then
 			table.insert(problems, "Conveyor.Press.Period не совпадает с MotionPeriod PressHead в данных")
@@ -1649,6 +1652,7 @@ function MapConfig.validate(): boolean
 		pairs += 1
 		if not (math.abs(Cv.Belt.Speed * 3 * Cv.Press.Period - Cv.Belt.Length) < 0.01) then
 			table.insert(problems, "Conveyor.Belt.Speed не равна Length / (3 × Period)")
+		end
 		end
 	end
 

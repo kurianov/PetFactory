@@ -2860,7 +2860,9 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 
 					-- v6.2.5: в жёлтом цеху ровно один конвейер и один пресс —
 					-- дубли означали бы старую постройку рядом с новой.
-					if key == "Money" then
+					-- v7.1: конвейер убран из нового интерьера банка; проверка
+					-- включается, только если лента/штамп снова появятся.
+					if key == "Money" and (factory:FindFirstChild("ConveyorBelt") ~= nil or factory:FindFirstChild("PressHead") ~= nil) then
 						local beltN, pressN = 0, 0
 						for _, item in factory:GetDescendants() do
 							if item:IsA("BasePart") and item.Name == "ConveyorBelt" then beltN += 1 end
