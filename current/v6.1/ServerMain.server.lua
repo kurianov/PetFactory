@@ -219,8 +219,8 @@ do
 	local random = Random.new(MapConfig.Seed)
 	local treeIndex = 0
 	local rings = {
-		{ radius = 448, count = 58, scaleMin = 1.05, scaleMax = 1.45, offset = 0.0 },
-		{ radius = 466, count = 82, scaleMin = 1.20, scaleMax = 1.72, offset = 0.5 },
+		{ radius = 520, count = 66, scaleMin = 1.05, scaleMax = 1.45, offset = 0.0 },
+		{ radius = 538, count = 92, scaleMin = 1.20, scaleMax = 1.72, offset = 0.5 },
 	}
 	for ringIndex, ring in rings do
 		for i = 0, ring.count - 1 do
@@ -240,10 +240,10 @@ do
 
 	-- Скруглённые холмы перекрывают пустой серо-синий край за лесом.
 	-- Это гладкие Part-изображения, поэтому между холмами нет coplanar-плоскостей.
-	local hillCount = 42
+	local hillCount = 48
 	for i = 0, hillCount - 1 do
 		local angle = (i / hillCount) * math.pi * 2
-		local radius = 496 + random:NextNumber(-1.0, 1.0)
+		local radius = 570 + random:NextNumber(-1.0, 1.0)
 		local position = Vector3.new(math.cos(angle) * radius, 14 + random:NextNumber(-2, 2), math.sin(angle) * radius)
 		local hill = ball({
 			pos = CFrame.new(position) * CFrame.Angles(0, angle, 0),
@@ -257,24 +257,30 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  4. КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА вокруг квадрата 8 баз (v8.0)
---     Квадрат баз: полуширина BlockHalf 249, внешний край 267 = полотно 18.
---     Двор 182×182 (CourtHalf 91) с основанием на уровне дороги (0.60);
---     8 проходов шириной 12 между базами ведут из двора на кольцевую.
+--  4. КВАДРАТНАЯ КОЛЬЦЕВАЯ ДОРОГА + ДВОР (v8.1: 2 базы на сторону)
+--     Квадрат баз: полуширина BlockHalf 322, полотно 322…340 (ширина 18).
+--     Двор 328×328 (CourtHalf 164) на каменном основании; 4 прохода
+--     шириной 12 между парными базами ведут из двора на кольцевую.
+--     12 радиальных дорожек двора (4 осевые + 8 к воротам) и 4 клумбы.
 -- ═══════════════════════════════════════════════════════════════
 do
 	local road = MapConfig.RingRoad
 	local levels = MapConfig.SurfaceLevels
 	local P = MapConfig.Plots
+	local H = MapConfig.Hub
 	local inner, outer = road.InnerHalf, road.OuterHalf
 	local width = road.Width
 	local topY = levels.RingRoadTop
+	local walkTop = levels.RingInteriorTop
 	local roadC = MapConfig.color("Road")
 	local lineC = MapConfig.color("RoadLine")
 	local borderC = MapConfig.color("Border")
+	local pathC = MapConfig.color("Path")
+	local stoneC = MapConfig.color("Stone")
 	local centerOff = (inner + outer) / 2
 	local blockHalf = P.BlockHalf
 	local court = P.CourtHalf
+	local half = P.Size.X / 2
 	local function slab(name: string, cx: number, cz: number, sx: number, sz: number, color: Color3, material: Enum.Material, top: number, collides: boolean)
 		return part({
 			pos = Vector3.new(cx, top / 2, cz),
@@ -296,15 +302,92 @@ do
 	for _, sxn in { -1, 1 } do
 		part({ pos = Vector3.new(sxn * centerOff, ly, 0), size = Vector3.new(0.30, th, inner * 2 - 6), color = lineC, material = Enum.Material.SmoothPlastic, name = "SquareRoadLine", shadow = false, parent = folders.Roads })
 	end
-	-- Двор: каменное основание 2×CourtHalf под круглой площадью хаба.
+	-- Двор: каменное основание 2×CourtHalf (328×328) на уровне дороги.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
-	-- 8 проходов шириной 12 в щелях между базами: из двора на кольцевую.
-	local corridorLen = blockHalf - court
-	local corridorMid = (court + blockHalf) / 2
-	for _, xSide in { -1, 1 } do
-		for _, zSide in { -1, 1 } do
-			slab("CourtWalk", xSide * 85, zSide * corridorMid, 12, corridorLen, borderC, Enum.Material.Cobblestone, topY, true)
-			slab("CourtWalk", zSide * corridorMid, xSide * 85, corridorLen, 12, borderC, Enum.Material.Cobblestone, topY, true)
+
+	-- Дорожки двора: ширина WalkWidth 12, верх RingInteriorTop (0.08 над двором и дорогой).
+	-- Осевые идут от хаба через просветы между парными базами прямо на кольцевую;
+	-- дорожки к воротам — от хаба к центру входа каждого из 8 участков.
+	local walkW = P.WalkWidth
+	local function walkStrip(name: string, dx: number, dz: number, fromR: number, toR: number)
+		local len = toR - fromR
+		local mid = (fromR + toR) / 2
+		return part({
+			pos = CFrame.new(dx * mid, walkTop / 2, dz * mid) * CFrame.Angles(0, math.atan2(dx, dz), 0),
+			size = Vector3.new(walkW, walkTop, len),
+			color = pathC, material = Enum.Material.Concrete,
+			name = name, collide = true, shadow = false, parent = folders.Roads,
+		})
+	end
+	local hubR = H.Radius
+	for _, dir in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		walkStrip("CourtAvenue", dir[1], dir[2], hubR - 3, blockHalf)
+	end
+	-- Дорожки к воротам: конец подрезается так, чтобы торец не выходил за кромку двора.
+	local lim = court - 0.5
+	local hw = walkW / 2
+	for i = 1, P.Count do
+		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
+		local dist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
+		local dx, dz = gate.X / dist, gate.Z / dist
+		local px, pz = -dz, dx
+		local maxD = math.huge
+		for _, sgn in { -1, 1 } do
+			if math.abs(dx) > 1e-4 then maxD = math.min(maxD, (lim - math.abs(px * hw * sgn)) / math.abs(dx)) end
+			if math.abs(dz) > 1e-4 then maxD = math.min(maxD, (lim - math.abs(pz * hw * sgn)) / math.abs(dz)) end
+		end
+		walkStrip("GateWalk", dx, dz, hubR - 3, math.min(dist, maxD))
+	end
+
+	-- Четыре угловые клумбы-сада во дворе (симметрия поворота 90°).
+	local bedOff = court - 36
+	local soilC = Color3.fromHex("#6B4F36")
+	local trunkC = MapConfig.color("WoodDark")
+	local bedCrown = { MapConfig.color("Foliage"), MapConfig.color("FoliageAlt") }
+	local bloomCols = { Color3.fromHex("#FF8FB1"), Color3.fromHex("#FFD166"), Color3.fromHex("#7FE3D2"), Color3.fromHex("#C7A0FF") }
+	local bedIndex = 0
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			bedIndex += 1
+			local bx, bz = sx * bedOff, sz * bedOff
+			local bed = MapBuilder.model(string.format("CourtBed_%02d", bedIndex), folders.Hub)
+			cyl({ pos = Vector3.new(bx, topY + 0.27, bz), diameter = 26, height = 0.54, color = stoneC, material = Enum.Material.Cobblestone, name = "BedCurb", collide = true, shadow = true, parent = bed })
+			cyl({ pos = Vector3.new(bx, topY + 0.66, bz), diameter = 22.4, height = 0.24, color = soilC, material = Enum.Material.SmoothPlastic, name = "BedSoil", collide = false, shadow = false, parent = bed })
+			local baseY = topY + 0.78
+			cyl({ pos = Vector3.new(bx, baseY + 2.4, bz), diameter = 1.5, height = 4.8, color = trunkC, material = Enum.Material.Wood, name = "BedTrunk", collide = true, shadow = true, parent = bed })
+			local crownY = baseY + 4.8
+			ball({ pos = Vector3.new(bx, crownY + 2.1, bz), size = Vector3.new(8.6, 6.4, 8.6), color = bedCrown[1], material = Enum.Material.SmoothPlastic, name = "BedCrown", shadow = true, parent = bed })
+			ball({ pos = Vector3.new(bx - 2.4, crownY + 1.2, bz + 1.4), size = Vector3.new(5.4, 4.6, 5.4), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "BedCrownSide", shadow = true, parent = bed })
+			ball({ pos = Vector3.new(bx + 2.6, crownY + 1.0, bz - 1.6), size = Vector3.new(5.0, 4.2, 5.0), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "BedCrownSide", shadow = true, parent = bed })
+			for f = 1, 6 do
+				local fa = math.rad(f * 60 + (bedIndex % 2) * 15)
+				ball({ pos = Vector3.new(bx + math.cos(fa) * 7.6, baseY + 0.35, bz + math.sin(fa) * 7.6), diameter = 1.15, color = bloomCols[(f + bedIndex) % #bloomCols + 1], material = Enum.Material.Neon, name = "BedBloom", shadow = false, parent = bed })
+			end
+		end
+	end
+	-- Четыре угловых сквера внутри кольцевой (пустые углы квадрата 644×644):
+	-- круглая клумба-газон с деревом и цветами, симметрично по 4 углам.
+	local pocket = (court + blockHalf) / 2   -- 243: центр углового сквера
+	local lawnC = MapConfig.color("GroundLight")
+	local gardenIndex = 0
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			gardenIndex += 1
+			local gx, gz = sx * pocket, sz * pocket
+			local garden = MapBuilder.model(string.format("RingGarden_%02d", gardenIndex), folders.Decor)
+			cyl({ pos = Vector3.new(gx, 0.16, gz), diameter = 54, height = 0.32, color = stoneC, material = Enum.Material.Cobblestone, name = "GardenCurb", collide = false, shadow = true, parent = garden })
+			cyl({ pos = Vector3.new(gx, 0.34, gz), diameter = 49, height = 0.16, color = lawnC, material = Enum.Material.SmoothPlastic, name = "GardenLawn", collide = false, shadow = false, parent = garden })
+			cyl({ pos = Vector3.new(gx, 0.5, gz), diameter = 22, height = 0.3, color = soilC, material = Enum.Material.SmoothPlastic, name = "GardenBed", collide = false, shadow = false, parent = garden })
+			local gTrunkY = 0.65
+			cyl({ pos = Vector3.new(gx, gTrunkY + 2.6, gz), diameter = 1.7, height = 5.2, color = trunkC, material = Enum.Material.Wood, name = "GardenTrunk", collide = false, shadow = true, parent = garden })
+			local gCrownY = gTrunkY + 5.2
+			ball({ pos = Vector3.new(gx, gCrownY + 2.4, gz), size = Vector3.new(10.4, 7.8, 10.4), color = bedCrown[1], material = Enum.Material.SmoothPlastic, name = "GardenCrown", shadow = true, parent = garden })
+			ball({ pos = Vector3.new(gx - 3.0, gCrownY + 1.3, gz + 1.8), size = Vector3.new(6.4, 5.2, 6.4), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "GardenCrownSide", shadow = true, parent = garden })
+			ball({ pos = Vector3.new(gx + 3.2, gCrownY + 1.1, gz - 1.9), size = Vector3.new(6.0, 4.8, 6.0), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "GardenCrownSide", shadow = true, parent = garden })
+			for f = 1, 6 do
+				local fa = math.rad(f * 60 + 30)
+				ball({ pos = Vector3.new(gx + math.cos(fa) * 8.2, 0.86, gz + math.sin(fa) * 8.2), diameter = 1.3, color = bloomCols[f % #bloomCols + 1], material = Enum.Material.Neon, name = "GardenBloom", shadow = false, parent = garden })
+			end
 		end
 	end
 end
@@ -979,7 +1062,7 @@ do
 		pl.Parent = globe
 	end
 
-	-- ── 6.6 АРКА «PET FACTORY» на северном авеню: открытый проём не сужает дорогу
+	-- ── 6.6 АРКА «PET FACTORY» на северной оси двора: открытый проём не сужает дорожку
 	local archAccent = hubAccent
 	local archAngle = math.rad(H.ArchAngle)
 	local direction = Vector3.new(math.cos(archAngle), 0, math.sin(archAngle))
@@ -1172,7 +1255,7 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  8. ДЕСЯТЬ УЧАСТКОВ И СИСТЕМА ВЛАДЕНИЯ
+--  8. ВОСЕМЬ УЧАСТКОВ (2 НА СТОРОНУ) И СИСТЕМА ВЛАДЕНИЯ
 -- ═══════════════════════════════════════════════════════════════
 plots = PlotBuilder.buildAll(MapConfig, folders.Plots)
 -- v6.2.5: зачистка наследия старого интерьера (BullionIngot_*) до аудита:
