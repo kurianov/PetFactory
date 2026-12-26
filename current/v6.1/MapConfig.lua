@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.13-factory-path-colors"
+MapConfig.Version = "8.14-marble-rim"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════

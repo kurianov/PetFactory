@@ -5217,7 +5217,8 @@ function PlotBuilder.build(index: number, config): Model
 	-- полночный центральный диск r=10 и четыре луча-стрелки к фабрикам и воротам.
 	-- v8.5: центр площади/пульта сдвинут к воротам на P.PlazaOffsetZ (-18).
 	local PZ = P.PlazaOffsetZ or 0
-	topDisc(frame, 0, PZ, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, Color3.fromHex("#232D40"), Enum.Material.Concrete, "PlazaTrim", model)
+	-- v8.14: внешняя окружность площади (безель r=20) — из мрамора, как дорожки.
+	topDisc(frame, 0, PZ, P.PlazaTrim * 2, 0.24, config.SurfaceLevels.PlotPlazaTrimTop, Color3.fromHex("#232D40"), Enum.Material.Marble, "PlazaTrim", model)
 	topDisc(frame, 0, PZ, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
 	topDisc(frame, 0, PZ, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, Color3.fromHex("#182133"), Enum.Material.Marble, "PlazaInlay", model)
 
