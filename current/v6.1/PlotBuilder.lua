@@ -136,11 +136,10 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	-- Если блока нет — как в v6.2.4 (тёмная оболочка всех цехов).
 	local style = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
 	local wallC, floorC = theme.wall, d1
-	local floorAlt, floorMat = darken(d1, 0.75), Enum.Material.Metal
+	local floorMat = Enum.Material.Metal
 	if style then
 		wallC = style.Wall
 		floorC = style.Floor
-		floorAlt = style.FloorAlt or darken(floorC, 0.75)
 		floorMat = style.FloorMat or Enum.Material.Metal
 	end
 	local wallTop = H + 0.65
@@ -149,7 +148,7 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	local sideW = (X - 2 * WALL_T - DOOR_W) / 2
 	local cladH = 4.2
 
-	-- Пол: тёмное основание + 2×3 панельной плитки со швами.
+	-- Пол: тёмное основание + сплошная плита покрытия (v6.3.2, без стыков).
 	local floorW = X - 2 * WALL_T - 0.16
 	local floorD = Z - 2 * WALL_T - 0.16
 	local substrateTop = FLOOR_TOP - LEVELS.MinGap
@@ -166,22 +165,15 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	})
 	-- v6.2.5: роль детали для стиля и аудита.
 	m:FindFirstChild("FloorSubstrate"):SetAttribute("Role", "Floor")
-	local tileGap = 0.10
-	local tileCols, tileRows = 2, 2
-	local tileW = (floorW - tileGap * (tileCols - 1)) / tileCols
-	local tileD = (floorD - tileGap * (tileRows - 1)) / tileRows
-	for r = 0, tileRows - 1 do
-		for c = 0, tileCols - 1 do
-			local x = -floorW / 2 + tileW / 2 + c * (tileW + tileGap)
-			local z = -floorD / 2 + tileD / 2 + r * (tileD + tileGap)
-			local tile = surfacePart(
-				cf, x, z, Vector3.new(tileW, LEVELS.MinGap, tileD), FLOOR_TOP,
-				if (r + c) % 2 == 0 then floorC else floorAlt, floorMat, "FloorPanel", m, true
-			)
-			-- v6.2.5: роль детали для стиля и аудита.
-			tile:SetAttribute("Role", "Floor")
-		end
-	end
+	-- v6.3.2: пол — одна сплошная плита без стыков и швов. Раньше это были
+	-- 2×2 панели с зазором 0.10, и на однотонном тёмном мраморе зазор читался
+	-- линией-стыком поперёк зала.
+	local floorPanel = surfacePart(
+		cf, 0, 0, Vector3.new(floorW, LEVELS.MinGap, floorD), FLOOR_TOP,
+		floorC, floorMat, "FloorPanel", m, true
+	)
+	-- v6.2.5: роль детали для стиля и аудита.
+	floorPanel:SetAttribute("Role", "Floor")
 
 	-- Стены: 4 неперекрывающиеся плоскости + перемычка над входом.
 	local function wall(localPos: CFrame, size: Vector3, name: string)
