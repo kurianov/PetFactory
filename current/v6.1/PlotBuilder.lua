@@ -1799,13 +1799,13 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			local xb = sx * (innerX - 0.13)
 			block(plan, Vector3.new(xb, floorY + 0.21, z), Vector3.new(0.26, 0.42, 1.16), capC, Enum.Material.Marble, "MkPilasterBase")
 			block(plan, Vector3.new(sx * (innerX - 0.14), top + 0.21, z), Vector3.new(0.28, 0.42, 1.2), capC, Enum.Material.Metal, "MkPilasterCap")
-			block(plan, Vector3.new(sx * (innerX - 0.53), (bottom + top) / 2 + 0.4, z), Vector3.new(0.06, top - bottom - 1.6, 0.16), trimC, Enum.Material.Metal, "MkPilasterTrim")
+			block(plan, Vector3.new(sx * (innerX - 0.53), (2.94 + 14.5) / 2, z), Vector3.new(0.06, 14.5 - 2.94, 0.16), trimC, Enum.Material.Metal, "MkPilasterTrim")
 			return commit(plan)
 		end
-		for _, z in ipairs({ -12.6, -6.4, 8.4 }) do
+		for _, z in ipairs({ -13.0, -6.4, 8.4 }) do
 			pilaster(-1, z, walnut, brass, gold)
 		end
-		for _, z in ipairs({ -12.6, -6.4, 7.9 }) do
+		for _, z in ipairs({ -12.3, -6.4, 7.9 }) do
 			pilaster(1, z, walnut, brass, gold)
 		end
 
