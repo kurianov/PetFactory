@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.11-linked-roads"
+MapConfig.Version = "8.12-uniform-paths"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -683,11 +683,12 @@ MapConfig.Plots = {
 	},
 	-- Дорожки подходят к ступеням, не заходя под них и под корпус.
 	-- Границы x/z рассчитаны по наружной кромке внешней ступени.
+	-- v8.12: все дорожки базы — шириной 14 (как у жёлтой фабрики/банка): серо-жёлтая плита.
 	Paths = {
-		{ name = "PathMain",  x0 = -5,      z0 = -65,    x1 = 5,       z1 = -38 },
+		{ name = "PathMain",  x0 = -7,      z0 = -65,    x1 = 7,       z1 = -38 },
 		{ name = "PathSideL", x0 = -22.745, z0 = -25,    x1 = -20,     z1 = -11 },
 		{ name = "PathSideR", x0 = 20,      z0 = -25,    x1 = 22.745,  z1 = -11 },
-		{ name = "PathBack",  x0 = -8,      z0 = 2,      x1 = 8,       z1 = 4.745 },
+		{ name = "PathBack",  x0 = -7,      z0 = 2,      x1 = 7,       z1 = 4.745 },
 	},
 
 	Decor   = { Vector2.new(-54, -54), Vector2.new(54, -54), Vector2.new(-54, 54), Vector2.new(54, 54) },

@@ -5078,6 +5078,9 @@ function PlotBuilder.build(index: number, config): Model
 	local brass = Color3.fromHex("#D9A85A")
 	local brassHi = Color3.fromHex("#F0C878")
 	local cream = config.color("Hub")
+	-- v8.12: единый стиль всех дорожек базы — как у жёлтой фабрики (банка):
+	-- мрамор #3B2C1E с золотыми кантами #FFE3A8 и жилой #FFC642.
+	local PATH_BANK = { base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") }
 
 	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
 	-- v7.9: фабрики остаются на штатных местах из MapConfig (расстояние между
@@ -5134,51 +5137,35 @@ function PlotBuilder.build(index: number, config): Model
 		local cx = (bx0 + bx1) / 2
 		local cz = (bz0 + bz1) / 2
 		surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathC, Enum.Material.SmoothPlastic, path.name, model, true)
-		if path.name == "PathMain" then
-			-- Бордюры аллеи тоже доходят до безеля (внутри круга скрыты под ним).
-			if alongX then
-				for _, sz in { -1, 1 } do
-					local zEdge = if sz < 0 then path.z0 - 0.22 else path.z1 + 0.22
-					surfacePart(frame, cx, zEdge, Vector3.new(bx1 - bx0, 0.12, 0.32), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
-				end
-			else
-				for _, sx in { -1, 1 } do
-					local xEdge = if sx < 0 then path.x0 - 0.22 else path.x1 + 0.22
-					surfacePart(frame, xEdge, cz, Vector3.new(0.32, 0.12, bz1 - bz0), borderTop, borderC, Enum.Material.Cobblestone, "PathEdge", model)
-				end
-			end
-		end
 	end
 
-	-- 5а. v7.3 «Парадная аллея»: тёмный мраморный ковёр с латунными кантами,
-	-- звёздами-медальонами и мягкой световой жилой от ворот к площади.
-	-- v7.6: мраморный ковёр и канты доведены до окружности площади (z −19.05)
-	-- и уходят под безель — стык с кругом без разрыва.
+	-- 5а. v8.12: аллея от ворот — в едином стиле жёлтой фабрики (банка):
+	-- мраморная дорожка #3B2C1E (7.2) с золотыми кантами #FFE3A8 и жилой #FFC642,
+	-- звёздами-медальонами; доведена до окружности площади (z −19.05) под безель.
 	do
 		local z0, z1 = -(half - 0.35), (P.PlazaOffsetZ or 0) - 19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
-		local navy = Color3.fromHex("#161E2E")
-		plotSlab("PathMainRunner", 0, cz, 4.7, len, 1.20, 0.10, navy, Enum.Material.Marble)
+		plotSlab("PathMainRunner", 0, cz, 7.2, len, 1.20, 0.10, PATH_BANK.base, Enum.Material.Marble)
 		for _, sx in { -1, 1 } do
-			plotSlab("PathMainBrass", sx * 2.23, cz, 0.2, len, 1.225, 0.06, brass, Enum.Material.Metal)
+			plotSlab("PathMainPiping", sx * 3.49, cz, 0.22, len, 1.225, 0.06, PATH_BANK.inner, Enum.Material.Neon)
 		end
-		plotSlab("PathMainSpine", 0, cz, 0.16, len - 0.5, 1.25, 0.08, accent.color, Enum.Material.Neon, { pulse = 0.07 })
+		plotSlab("PathMainSpine", 0, cz, 0.16, len, 1.27, 0.08, PATH_BANK.rail, Enum.Material.Neon, { pulse = 0.06 })
 		for _, mz in { z0 + len * 0.223, z0 + len * 0.777 } do
-			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.27, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
-			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.30, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
-			topDisc(frame, 0, mz, 0.62, 0.06, 1.33, accent.color, Enum.Material.Neon, "PathMainMedalDot", model)
+			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
+			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
+			topDisc(frame, 0, mz, 0.62, 0.06, 1.35, PATH_BANK.rail, Enum.Material.Neon, "PathMainMedalDot", model)
 		end
 	end
 
 	-- 5б. v7.3 «Ковры трёх цехов»: цветные дорожки от ступеней фабрик до
 	-- безеля площади — продолжение внутренних аллей (те же мраморы и неон).
+	-- v8.12: все дорожки базы (банк, лаборатория, башня ДНК) — одинаковые,
+	-- как у жёлтой фабрики: тот же мрамор #3B2C1E и золотые канты/жила.
 	local pathThemes = {
-		PathSideL = { base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") },
-		PathSideR = { base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") },
-		-- v7.4: бирюзовая окантовка у фиолетовой дорожки читалась как «синяя»;
-		-- теперь кант и печати — светло-аметистовые, в тон баннеру и собору.
-		PathBack  = { base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE") },
+		PathSideL = PATH_BANK,
+		PathSideR = PATH_BANK,
+		PathBack  = PATH_BANK,
 	}
 	do
 		local sideEndInner = 19.05
@@ -5225,11 +5212,12 @@ function PlotBuilder.build(index: number, config): Model
 	topDisc(frame, 0, PZ, P.PlazaRadius * 2, 0.16, config.SurfaceLevels.PlotPlazaTop, config.color("Hub"), Enum.Material.SmoothPlastic, "Plaza", model)
 	topDisc(frame, 0, PZ, P.PlazaRadius * 1.25, 0.16, config.SurfaceLevels.PlotPlazaInlayTop, Color3.fromHex("#182133"), Enum.Material.Marble, "PlazaInlay", model)
 
+	-- v8.12: лучи-стрелки компаса на площади — в едином стиле дорожек (золото/мрамор банка).
 	local axes = {
-		{ a = 0,            rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF"), base = Color3.fromHex("#14324A") }, -- Research (+X)
-		{ a = math.pi / 2,  rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE"), base = Color3.fromHex("#241638") }, -- Upgrade (+Z)
-		{ a = math.pi,      rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8"), base = Color3.fromHex("#3B2C1E") }, -- Money (−X)
-		{ a = -math.pi / 2, rail = accent.color,             inner = lighten(accent.color, 0.6), base = Color3.fromHex("#1A2233") }, -- Gate (−Z)
+		{ a = 0,            rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Research (+X)
+		{ a = math.pi / 2,  rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Upgrade (+Z)
+		{ a = math.pi,      rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Money (−X)
+		{ a = -math.pi / 2, rail = PATH_BANK.rail, inner = PATH_BANK.inner, base = PATH_BANK.base }, -- Gate (−Z)
 	}
 
 	-- 6а. Безель: 8 латунных рисок (через 45°); оси свободны для дорожек-рек,
