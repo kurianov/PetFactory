@@ -4364,18 +4364,13 @@ function PlotBuilder.build(index: number, config): Model
 	local cream = config.color("Hub")
 
 	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
-	-- v7.8: фабрики сдвинуты на FACTORY_SHIFT студов к площади (геометрия
-	-- участка; MapConfig не меняется, аудит опирается на InteriorReferenceFrame):
-	-- расстояние между противоположными фабриками 100 → 88 студов по центрам
-	-- и 66 → 54 между фасадами, а входные ковры становятся компактнее.
-	local FACTORY_SHIFT = 6
+	-- v7.9: фабрики остаются на штатных местах из MapConfig (расстояние между
+	-- фабриками не меняется — сдвиг v7.8 отменён), а дорожки по-прежнему
+	-- строятся от фактической кромки ступеней и примыкают к безелю по всей ширине.
 	local labFrames = {}
 	for _, key in { "Money", "Research", "Upgrade" } do
 		local L = P.Labs[key]
-		local dir = Vector3.new(-L.offset.X, 0, -L.offset.Z)
-		if dir.Magnitude > 0.001 then dir = dir.Unit end
-		local shiftedOffset = L.offset + dir * FACTORY_SHIFT
-		labFrames[key] = frame * CFrame.new(shiftedOffset) * CFrame.Angles(0, math.rad(L.rotY), 0)
+		labFrames[key] = frame * CFrame.new(L.offset) * CFrame.Angles(0, math.rad(L.rotY), 0)
 	end
 	-- Координата внешней кромки входной ступени фабрики в системе участка.
 	local function factoryOuterStep(key: string): Vector3
@@ -4404,7 +4399,7 @@ function PlotBuilder.build(index: number, config): Model
 			alongX = math.abs(path.x1 - path.x0) >= math.abs(path.z1 - path.z0)
 		end
 		local bx0, bx1, bz0, bz1 = path.x0, path.x1, path.z0, path.z1
-		-- Внешний торец — точно по кромке ступеней сдвинутой фабрики.
+		-- Внешний торец — точно по кромке ступеней фабрики.
 		local labKey = pathLabKey[path.name]
 		if labKey then
 			local p = factoryOuterStep(labKey)
@@ -4581,7 +4576,7 @@ function PlotBuilder.build(index: number, config): Model
 		end
 	end
 
-	-- 7. Три фабрики на одинаковом фундаментном модуле (сдвинуты к площади).
+	-- 7. Три фабрики на одинаковом фундаментном модуле (штатные места MapConfig).
 	for _, key in { "Money", "Research", "Upgrade" } do
 		local L = P.Labs[key]
 		local lab = PlotBuilder.buildLab(labFrames[key], L, config, index)
