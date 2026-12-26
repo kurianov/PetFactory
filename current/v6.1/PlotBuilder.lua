@@ -136,9 +136,12 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 	-- Если блока нет — как в v6.2.4 (тёмная оболочка всех цехов).
 	local style = MapConfig.InteriorStyle and MapConfig.InteriorStyle[L.key]
 	local wallC, floorC = theme.wall, d1
+	local floorAlt, floorMat = darken(d1, 0.75), Enum.Material.Metal
 	if style then
 		wallC = style.Wall
 		floorC = style.Floor
+		floorAlt = style.FloorAlt or darken(floorC, 0.75)
+		floorMat = style.FloorMat or Enum.Material.Metal
 	end
 	local wallTop = H + 0.65
 	local wallHeight = wallTop - FLOOR_TOP
@@ -173,7 +176,7 @@ local function buildShell(m: Model, cf: CFrame, L, config)
 			local z = -floorD / 2 + tileD / 2 + r * (tileD + tileGap)
 			local tile = surfacePart(
 				cf, x, z, Vector3.new(tileW, LEVELS.MinGap, tileD), FLOOR_TOP,
-				if (r + c) % 2 == 0 then floorC else darken(floorC, 0.75), Enum.Material.Metal, "FloorPanel", m, true
+				if (r + c) % 2 == 0 then floorC else floorAlt, floorMat, "FloorPanel", m, true
 			)
 			-- v6.2.5: роль детали для стиля и аудита.
 			tile:SetAttribute("Role", "Floor")
@@ -1433,6 +1436,793 @@ local function buildDeco(m: Model, cf: CFrame, L, config)
 end
 
 -- ═══════════════════════════════════════════════════════════════
+--  АРТ-ДЕКОР ЦЕХОВ v6.3 «interior renaissance»
+--  Авторские ансамбли: люстры, портик-колонны и бархатные канаты банка;
+--  атом-голограммы, оранжерея и стеклянная посуда лаборатории; вращающаяся
+--  спираль ДНК, кристаллы и биолюминесцентный сад башни.
+--  Каждый ансамбль — план деталей. Перед постройкой его AABB (с ореолом
+--  анимации) проверяется ситом против уже построенных пропов, границ зала,
+--  прохода и ячеек слотов: ансамбль строится целиком либо пропускается,
+--  поэтому runtime-аудит остаётся чистым.
+-- ═══════════════════════════════════════════════════════════════
+local function buildMakeover(m: Model, cf: CFrame, L, config)
+	local Mk = MapConfig.InteriorStyle and MapConfig.InteriorStyle.Makeover
+	if not Mk or not Mk.Enabled then return end
+	local budget = Mk.MaxPartsPerShop or 0
+	local built = 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Category") == "Makeover" then built += 1 end
+	end
+	if built >= budget then return end
+
+	local B = config.Beauty
+	local wallT = config.Plots.WallThickness
+	local gap0 = config.SurfaceLevels.MinGap
+	local hx, hz = L.size.X / 2, L.size.Z / 2
+	local innerX = hx - wallT - gap0
+	local innerZ = hz - wallT - gap0
+	local floorY = FLOOR_TOP
+	local ceilY = L.size.Y + 0.65 - gap0
+	local BOUND_EPS = 0.01
+	local CLEAR = 0.06
+	local accent = Color3.fromHex(L.accent or "#FFC642")
+
+	-- ── AABB-сито ────────────────────────────────────────────────
+	local function boxOf(localCF: CFrame, size: Vector3)
+		local half = size / 2
+		local right, up, look = localCF.RightVector, localCF.UpVector, localCF.LookVector
+		local ex = math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z
+		local ey = math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z
+		local ez = math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+		local c = localCF.Position
+		return { x0 = c.X - ex, x1 = c.X + ex, y0 = c.Y - ey, y1 = c.Y + ey, z0 = c.Z - ez, z1 = c.Z + ez }
+	end
+	local function penetr(a, b)
+		local px = math.min(a.x1, b.x1) - math.max(a.x0, b.x0)
+		local py = math.min(a.y1, b.y1) - math.max(a.y0, b.y0)
+		local pz = math.min(a.z1, b.z1) - math.max(a.z0, b.z0)
+		return math.min(px, py, pz)
+	end
+	-- Ореол движения (консервативный супермножество проверок аудита).
+	local function haloBox(localCF: CFrame, size: Vector3, mo)
+		local b = boxOf(localCF, size)
+		if not mo or mo.kind == "blink" then return b end
+		if mo.kind == "wave" then
+			local v = mo.vec or Vector3.new(0, 1, 0)
+			local amp = mo.amp or 0
+			return {
+				x0 = b.x0 - math.abs(v.X) * amp, x1 = b.x1 + math.abs(v.X) * amp,
+				y0 = b.y0 - math.abs(v.Y) * amp, y1 = b.y1 + math.abs(v.Y) * amp,
+				z0 = b.z0 - math.abs(v.Z) * amp, z1 = b.z1 + math.abs(v.Z) * amp,
+			}
+		end
+		if mo.kind == "spin" or mo.kind == "orbit" then
+			local pv = mo.pivot or localCF.Position
+			local r = 0
+			for _, cx in ipairs({ b.x0, b.x1 }) do
+				for _, cz in ipairs({ b.z0, b.z1 }) do
+					local d = math.sqrt((cx - pv.X) ^ 2 + (cz - pv.Z) ^ 2)
+					if d > r then r = d end
+				end
+			end
+			return { x0 = pv.X - r, x1 = pv.X + r, y0 = b.y0, y1 = b.y1, z0 = pv.Z - r, z1 = pv.Z + r }
+		end
+		local pad = math.max(b.x1 - b.x0, b.z1 - b.z0)
+		return { x0 = b.x0 - pad, x1 = b.x1 + pad, y0 = b.y0, y1 = b.y1, z0 = b.z0 - pad, z1 = b.z1 + pad }
+	end
+
+	-- Препятствия: все уже построенные детали интерьера и хранилища.
+	-- Плинтус (группа trim) аудит разрешает перекрывать по дизайну.
+	local obstacles = {}
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and (d:GetAttribute("InteriorPart") == true or d:GetAttribute("VaultPart") == true) then
+			local group = d:GetAttribute("InteriorGroup")
+			if group ~= "trim" and d.Name:sub(1, 4) ~= "Trim" then
+				table.insert(obstacles, boxOf(cf:ToObjectSpace(d.CFrame), d.Size))
+			end
+		end
+	end
+	local cells = {}
+	for _, cell in L.slots do
+		table.insert(cells, {
+			x0 = cell.x - config.Slots.CellHalf, x1 = cell.x + config.Slots.CellHalf,
+			y0 = config.SurfaceLevels.SlotPadBottom, y1 = config.SurfaceLevels.SlotLockTop,
+			z0 = cell.z - config.Slots.CellHalf, z1 = cell.z + config.Slots.CellHalf,
+		})
+	end
+	local a = L.aisle
+	local aisle = { x0 = a.x0, x1 = a.x1, y0 = a.y0, y1 = a.y1, z0 = a.z0, z1 = a.z1 }
+
+	local lightCount = 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("PointLight") and d:GetAttribute("LampLight") == true then lightCount += 1 end
+	end
+	local maxLights = (B and B.Lights and B.Lights.MaxPerShop) or 6
+
+	-- Препятствие «задевает» деталь, если пересечение по X и Z глубже CLEAR
+	-- и по высоте глубже 0.04 (касание/посадка на верх разрешены — аудит
+	-- допускает нахлёст до 0.05).
+	local function hits(b, ob)
+		local px = math.min(b.x1, ob.x1) - math.max(b.x0, ob.x0)
+		if px <= -CLEAR then return false end
+		local pz = math.min(b.z1, ob.z1) - math.max(b.z0, ob.z0)
+		if pz <= -CLEAR then return false end
+		local py = math.min(b.y1, ob.y1) - math.max(b.y0, ob.y0)
+		if py <= 0.04 then return false end
+		return true
+	end
+
+	local allowDoorNow = false
+	local previousCallback = MapBuilder.onPartCreated
+	MapBuilder.onPartCreated = function(created)
+		if previousCallback then previousCallback(created) end
+		created:SetAttribute("InteriorPart", true)
+		created:SetAttribute("InteriorGroup", "makeover")
+		created:SetAttribute("InteriorAllowDoor", allowDoorNow)
+		created:SetAttribute("Category", "Makeover")
+		created:SetAttribute("Role", "Accent")
+	end
+
+	-- ── Сито и постройка плана ───────────────────────────────────
+	local function commit(plan)
+		if #plan < 1 or built + #plan > budget then return false end
+		local boxes = {}
+		for _, p in ipairs(plan) do
+			local hb = p.box
+			if hb.x0 < -innerX - BOUND_EPS or hb.x1 > innerX + BOUND_EPS then return false end
+			if hb.z0 < -innerZ - BOUND_EPS or hb.z1 > innerZ + BOUND_EPS then return false end
+			if hb.y0 < floorY - BOUND_EPS or hb.y1 > ceilY + BOUND_EPS then return false end
+			if not p.allowDoor and penetr(hb, aisle) > -CLEAR then return false end
+			for _, cell in ipairs(cells) do
+				if penetr(hb, cell) > -CLEAR then return false end
+			end
+			for _, ob in ipairs(obstacles) do
+				if hits(hb, ob) then return false end
+			end
+			boxes[#boxes + 1] = hb
+		end
+		for _, p in ipairs(plan) do
+			allowDoorNow = p.allowDoor == true
+			local pr = part({
+				pos = cf * p.cf,
+				size = p.size,
+				shape = p.shape or Enum.PartType.Block,
+				color = p.color,
+				material = p.material,
+				transparency = p.transparency or 0,
+				collide = false,
+				shadow = p.shadow == true,
+				name = p.name,
+				parent = m,
+			})
+			if p.motion then
+				local mo = p.motion
+				pr:SetAttribute("MotionKind", mo.kind)
+				pr:SetAttribute("MotionAmp", mo.amp or 1)
+				pr:SetAttribute("MotionPeriod", mo.period or 4)
+				pr:SetAttribute("MotionPhase", mo.phase or 0)
+				if mo.vec then pr:SetAttribute("MotionVector", cf:VectorToWorldSpace(mo.vec)) end
+				if mo.axis then pr:SetAttribute("MotionAxis", cf:VectorToWorldSpace(mo.axis)) end
+				if mo.pivot then pr:SetAttribute("MotionPivot", cf:PointToWorldSpace(mo.pivot)) end
+				if mo.blinkDuty then
+					pr:SetAttribute("MotionBlinkDuty", mo.blinkDuty)
+					pr:SetAttribute("MotionBlinkPeriod", mo.blinkPeriod or mo.period or 2)
+					pr:SetAttribute("MotionBlinkPhase", mo.blinkPhase or 0)
+				end
+				MapBuilder.tag(pr, "Motion")
+			end
+			if p.pulse then
+				pr:SetAttribute("BaseTransparency", p.transparency or 0)
+				MapBuilder.tag(pr, "Pulse")
+				pr:SetAttribute("PulseAmount", p.pulse)
+			end
+			if p.light and lightCount < maxLights then
+				local li = Instance.new("PointLight")
+				li.Color = p.light.color
+				li.Range = p.light.range or 14
+				li.Brightness = p.light.brightness or 1
+				li.Shadows = p.light.shadows == true
+				li:SetAttribute("LampLight", true)
+				li.Parent = pr
+				lightCount += 1
+			end
+			if p.text then
+				addTextFace(pr, p.textFace or Enum.NormalId.Front, p.text, p.textColor or p.color, p.name .. "Text")
+			end
+		end
+		for _, b in ipairs(boxes) do obstacles[#obstacles + 1] = b end
+		built += #plan
+		return true
+	end
+
+	-- ── Конструкторы деталей плана ───────────────────────────────
+	local function block(plan, pos, size, color, material, name, opts)
+		opts = opts or {}
+		local localCF = CFrame.new(pos)
+		if opts.rot then localCF = localCF * opts.rot end
+		local d = {
+			cf = localCF, size = size, color = color, material = material, name = name,
+			shape = Enum.PartType.Block,
+			transparency = opts.transparency, shadow = opts.shadow,
+			pulse = opts.pulse, light = opts.light, text = opts.text,
+			textFace = opts.textFace, textColor = opts.textColor,
+			allowDoor = opts.allowDoor, motion = opts.motion,
+		}
+		d.box = haloBox(d.cf, d.size, opts.motion)
+		plan[#plan + 1] = d
+		return d
+	end
+	local function ballP(plan, pos, size, color, material, name, opts)
+		opts = opts or {}
+		local d = {
+			cf = CFrame.new(pos), size = size, color = color, material = material, name = name,
+			shape = Enum.PartType.Ball,
+			transparency = opts.transparency, shadow = opts.shadow,
+			pulse = opts.pulse, light = opts.light,
+			allowDoor = opts.allowDoor, motion = opts.motion,
+		}
+		if opts.rot then d.cf = d.cf * opts.rot end
+		d.box = haloBox(d.cf, d.size, opts.motion)
+		plan[#plan + 1] = d
+		return d
+	end
+	local function cylP(plan, pos, diameter, height, axis, color, material, name, opts)
+		opts = opts or {}
+		local localCF = CFrame.new(pos)
+		if axis == "Y" then localCF = localCF * CFrame.Angles(0, 0, math.rad(90))
+		elseif axis == "Z" then localCF = localCF * CFrame.Angles(0, math.rad(90), 0)
+		end
+		if opts.rot then localCF = localCF * opts.rot end
+		local d = {
+			cf = localCF, size = Vector3.new(height, diameter, diameter), color = color, material = material,
+			name = name, shape = Enum.PartType.Cylinder,
+			transparency = opts.transparency, shadow = opts.shadow,
+			pulse = opts.pulse, light = opts.light, text = opts.text,
+			textFace = opts.textFace, textColor = opts.textColor,
+			allowDoor = opts.allowDoor, motion = opts.motion,
+		}
+		d.box = haloBox(d.cf, d.size, opts.motion)
+		plan[#plan + 1] = d
+		return d
+	end
+	local function beamP(plan, p0, p1, w, h, color, material, name, opts)
+		opts = opts or {}
+		local len = (p1 - p0).Magnitude
+		if len < 1e-4 then return nil end
+		local d = {
+			cf = CFrame.lookAt((p0 + p1) / 2, p1), size = Vector3.new(w, h, len),
+			color = color, material = material, name = name, shape = Enum.PartType.Block,
+			transparency = opts.transparency, shadow = opts.shadow,
+			pulse = opts.pulse, light = opts.light,
+			allowDoor = opts.allowDoor, motion = opts.motion,
+		}
+		d.box = haloBox(d.cf, d.size, opts.motion)
+		plan[#plan + 1] = d
+		return d
+	end
+	local function ringP(plan, center, r, n, thick, color, material, name, opts)
+		for i = 0, n - 1 do
+			local a0 = (i / n) * 2 * math.pi
+			local a1 = ((i + 1) / n) * 2 * math.pi
+			beamP(plan,
+				Vector3.new(center.X + math.cos(a0) * r, center.Y, center.Z + math.sin(a0) * r),
+				Vector3.new(center.X + math.cos(a1) * r, center.Y, center.Z + math.sin(a1) * r),
+				thick, thick, color, material, name, opts)
+		end
+	end
+	local function ring3P(plan, center, r, u, v, n, thick, color, material, name, opts)
+		for i = 0, n - 1 do
+			local a0 = (i / n) * 2 * math.pi
+			local a1 = ((i + 1) / n) * 2 * math.pi
+			beamP(plan,
+				center + u * (math.cos(a0) * r) + v * (math.sin(a0) * r),
+				center + u * (math.cos(a1) * r) + v * (math.sin(a1) * r),
+				thick, thick, color, material, name, opts)
+		end
+	end
+
+	-- ═══════════════════════════════════════════════════════════════
+	--  БАНК (Money): золотая сокровищница ар-деко
+	-- ═══════════════════════════════════════════════════════════════
+	if L.key == "Money" then
+		local gold = accent
+		local brass = Color3.fromHex("#C08A1E")
+		local brassD = Color3.fromHex("#7E5A16")
+		local cream = Color3.fromHex("#F0E2C0")
+		local emerald = Color3.fromHex("#1F6B50")
+		local emeraldD = Color3.fromHex("#11382B")
+		local burgundy = Color3.fromHex("#7C2038")
+		local warm = Color3.fromHex("#FFE3A8")
+		local walnut = Color3.fromHex("#5A3F2A")
+		local roseTop = ceilY - 0.08
+
+		local function chandelier(cx, cy, cz, r, segs, rich: boolean, lightOn: boolean)
+			local plan = {}
+			ringP(plan, Vector3.new(cx, cy, cz), r, segs, 0.2, brass, Enum.Material.Metal, "MkChandelierRing", { shadow = true })
+			if rich then
+				ringP(plan, Vector3.new(cx, cy - 0.62, cz), r * 0.55, 6, 0.13, brassD, Enum.Material.Metal, "MkChandelierInner")
+			end
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi + math.pi / 4
+				beamP(plan,
+					Vector3.new(cx, cy + 0.14, cz),
+					Vector3.new(cx + math.cos(ang) * r, cy + 0.14, cz + math.sin(ang) * r),
+					0.11, 0.11, brass, Enum.Material.Metal, "MkChandelierSpoke")
+			end
+			local hub = ballP(plan, Vector3.new(cx, cy + 0.18, cz), Vector3.new(0.9, 0.62, 0.9), gold, Enum.Material.Metal, "MkChandelierHub", { shadow = true })
+			if lightOn then
+				hub.light = { color = warm, range = 17, brightness = 1.15 }
+			end
+			for k = 0, 3 do
+				local ang = (k / 4) * 2 * math.pi
+				local px, pz = cx + math.cos(ang) * r, cz + math.sin(ang) * r
+				cylP(plan, Vector3.new(px, cy + 0.34, pz), 0.16, 0.44, "Y", cream, Enum.Material.SmoothPlastic, "MkChandelierCandle")
+				ballP(plan, Vector3.new(px, cy + 0.7, pz), Vector3.new(0.38, 0.46, 0.38), warm, Enum.Material.Neon, "MkChandelierBulb", { pulse = 0.14 })
+			end
+			if rich then
+				for k = 0, 3 do
+					local ang = (k / 4) * 2 * math.pi + math.pi / 4
+					local px, pz = cx + math.cos(ang) * r * 0.92, cz + math.sin(ang) * r * 0.92
+					ballP(plan, Vector3.new(px, cy - 0.66, pz), Vector3.new(0.2, 0.66, 0.2), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, "MkChandelierCrystal", { transparency = 0.2, pulse = 0.22 })
+				end
+			end
+			local rodBottom = cy + 0.18
+			cylP(plan, Vector3.new(cx, (roseTop + rodBottom) / 2, cz), 0.12, roseTop - rodBottom, "Y", brassD, Enum.Material.Metal, "MkChandelierChain")
+			cylP(plan, Vector3.new(cx, roseTop - 0.06, cz), 0.95, 0.14, "Y", brass, Enum.Material.Metal, "MkChandelierRose", { shadow = true })
+			return commit(plan)
+		end
+		chandelier(0, 11.95, -5.6, 2.35, 12, true, true)
+		chandelier(0, 12.75, 12.0, 1.9, 8, false, true)
+
+		local function column(x, z, baseC, shaftC, capC)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.28, z), 1.4, 0.56, "Y", baseC, Enum.Material.Marble, "MkColumnBase", { shadow = true })
+			local shaftBottom = floorY + 0.56
+			local shaftTop = ceilY - 0.5
+			cylP(plan, Vector3.new(x, (shaftBottom + shaftTop) / 2, z), 1.0, shaftTop - shaftBottom, "Y", shaftC, Enum.Material.Marble, "MkColumnShaft", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.08, z), 1.1, 0.22, "Y", gold, Enum.Material.Metal, "MkColumnBand")
+			cylP(plan, Vector3.new(x, ceilY - 0.27, z), 1.5, 0.5, "Y", capC, Enum.Material.Metal, "MkColumnCapital", { shadow = true })
+			return commit(plan)
+		end
+		column(-21.15, -15.1, brass, cream, brass)
+		column(21.15, -15.1, brass, cream, brass)
+		column(-21.15, 15.1, brass, cream, brass)
+		column(21.15, 15.1, brass, cream, brass)
+
+		-- Пилястры: ствол вынесен вперёд старых настенных полос (v6.2.5).
+		local function pilaster(sx, z, shaftC, capC, trimC)
+			local plan = {}
+			local xShaft = sx * (innerX - 0.41)
+			local bottom, top = floorY + 0.42, ceilY - 0.52
+			block(plan, Vector3.new(xShaft, (bottom + top) / 2, z), Vector3.new(0.18, top - bottom, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
+			local xb = sx * (innerX - 0.13)
+			block(plan, Vector3.new(xb, floorY + 0.21, z), Vector3.new(0.26, 0.42, 1.16), capC, Enum.Material.Marble, "MkPilasterBase")
+			block(plan, Vector3.new(xb, top + 0.21, z), Vector3.new(0.28, 0.42, 1.2), capC, Enum.Material.Metal, "MkPilasterCap")
+			block(plan, Vector3.new(sx * (innerX - 0.53), (bottom + top) / 2 + 0.4, z), Vector3.new(0.06, top - bottom - 1.6, 0.16), trimC, Enum.Material.Metal, "MkPilasterTrim")
+			return commit(plan)
+		end
+		for _, z in ipairs({ -12.6, -6.4, 8.4 }) do
+			pilaster(-1, z, walnut, brass, gold)
+			pilaster(1, z, walnut, brass, gold)
+		end
+
+		-- Очередь к кассе: латунные столбики с бархатными канатами.
+		do
+			local plan = {}
+			local px = 5.95
+			local pz = { -10.6, -5.6, -0.6 }
+			for _, z in ipairs(pz) do
+				cylP(plan, Vector3.new(px, floorY + 0.07, z), 1.0, 0.14, "Y", brassD, Enum.Material.Metal, "MkStanchionBase", { shadow = true })
+				cylP(plan, Vector3.new(px, floorY + 1.12, z), 0.15, 2.1, "Y", brass, Enum.Material.Metal, "MkStanchionPost")
+				ballP(plan, Vector3.new(px, floorY + 2.12, z), Vector3.new(0.3, 0.3, 0.3), gold, Enum.Material.Metal, "MkStanchionCollar")
+				ballP(plan, Vector3.new(px, floorY + 2.36, z), Vector3.new(0.46, 0.46, 0.46), gold, Enum.Material.Metal, "MkStanchionTop", { shadow = true })
+			end
+			local ropeY = floorY + 2.3
+			for i = 1, #pz - 1 do
+				local z1, z2 = pz[i], pz[i + 1]
+				local mid = (z1 + z2) / 2
+				beamP(plan, Vector3.new(px, ropeY, z1 + 0.18), Vector3.new(px, ropeY - 0.38, mid), 0.11, 0.11, burgundy, Enum.Material.Fabric, "MkVelvetRope")
+				beamP(plan, Vector3.new(px, ropeY - 0.38, mid), Vector3.new(px, ropeY, z2 - 0.18), 0.11, 0.11, burgundy, Enum.Material.Fabric, "MkVelvetRope")
+			end
+			commit(plan)
+		end
+
+		-- Брачные бра-светильники на стенах (тёплые шары в латуни).
+		local function sconce(sx, z, withLight: boolean)
+			local plan = {}
+			block(plan, Vector3.new(sx * (innerX - 0.05), 8.6, z), Vector3.new(0.1, 0.9, 0.42), brassD, Enum.Material.Metal, "MkSconcePlate", { shadow = true })
+			block(plan, Vector3.new(sx * (innerX - 0.26), 8.24, z), Vector3.new(0.44, 0.1, 0.1), brass, Enum.Material.Metal, "MkSconceArm")
+			ballP(plan, Vector3.new(sx * (innerX - 0.56), 8.62, z), Vector3.new(0.62, 0.72, 0.62), warm, Enum.Material.Neon, "MkSconceGlobe", { pulse = 0.12, light = withLight and { color = warm, range = 13, brightness = 0.9 } or nil })
+			return commit(plan)
+		end
+		sconce(-1, -9.6, false)
+		sconce(-1, 0.0, false)
+		sconce(-1, 9.6, false)
+		sconce(1, -9.6, false)
+		sconce(1, 5.6, false)
+
+		-- Бархатные знамёна с золотым подбоем на верхней части задней стены.
+		local function banner(x, y, z, clothC, fringeC, emblemC)
+			local plan = {}
+			local w, h = 2.5, 2.5
+			cylP(plan, Vector3.new(x, y + h / 2 + 0.1, z), 0.16, w + 0.5, "X", brass, Enum.Material.Metal, "MkBannerRod", { shadow = true })
+			block(plan, Vector3.new(x, y, z - 0.08), Vector3.new(w, h, 0.08), clothC, Enum.Material.Fabric, "MkBannerCloth", { shadow = true })
+			block(plan, Vector3.new(x, y - h / 2 - 0.08, z - 0.08), Vector3.new(w, 0.2, 0.1), fringeC, Enum.Material.Metal, "MkBannerFringe")
+			ballP(plan, Vector3.new(x, y + 0.15, z - 0.16), Vector3.new(0.62, 0.62, 0.2), emblemC, Enum.Material.Metal, "MkBannerEmblem")
+			return commit(plan)
+		end
+		banner(-2.0, 14.15, 15.95, emerald, gold, gold)
+		banner(5.6, 14.15, 15.95, burgundy, gold, gold)
+
+		-- Банкирские лампы с зелёными абажурами на кассе.
+		local function bankerLamp(x, z, withLight: boolean)
+			local plan = {}
+			local baseY = 3.56
+			cylP(plan, Vector3.new(x, baseY + 0.05, z), 0.52, 0.1, "Y", gold, Enum.Material.Metal, "MkBankerLampBase")
+			cylP(plan, Vector3.new(x, baseY + 0.36, z), 0.09, 0.56, "Y", brass, Enum.Material.Metal, "MkBankerLampStem")
+			ballP(plan, Vector3.new(x, baseY + 0.72, z), Vector3.new(0.78, 0.4, 0.46), Color3.fromHex("#2E9E6B"), Enum.Material.Glass, "MkBankerLampShade", { transparency = 0.2, shadow = true })
+			local glow = ballP(plan, Vector3.new(x, baseY + 0.55, z), Vector3.new(0.62, 0.12, 0.34), warm, Enum.Material.Neon, "MkBankerLampGlow", { pulse = 0.08 })
+			if withLight then glow.light = { color = Color3.fromHex("#FFE9B8"), range = 9, brightness = 0.9 } end
+			return commit(plan)
+		end
+		bankerLamp(16.9, -2.85, true)
+		bankerLamp(17.55, 2.85, true)
+
+		-- Золотая медаль-эмблема «$» на полу у входа.
+		do
+			local plan = {}
+			local cx, cz = 0, -15.05
+			cylP(plan, Vector3.new(cx, floorY + 0.03, cz), 2.1, 0.06, "Y", emeraldD, Enum.Material.Marble, "MkBankMedallion", { allowDoor = true })
+			ringP(plan, Vector3.new(cx, floorY + 0.062, cz), 1.06, 8, 0.07, gold, Enum.Material.Neon, "MkBankMedallionRing", { allowDoor = true })
+			local face = cylP(plan, Vector3.new(cx, floorY + 0.062, cz), 1.86, 0.064, "Y", Color3.fromHex("#10141F"), Enum.Material.Metal, "MkBankMedallionFace", { allowDoor = true })
+			face.text = "$"
+			face.textFace = Enum.NormalId.Top
+			face.textColor = gold
+			commit(plan)
+		end
+
+		-- Подвесные кашпо с зеленью у входа в хранилище.
+		local function hangingPlant(x, y, z, leafC)
+			local plan = {}
+			cylP(plan, Vector3.new(x, (roseTop + y + 0.3) / 2, z), 0.07, roseTop - y - 0.3, "Y", brassD, Enum.Material.Metal, "MkHangingRod")
+			cylP(plan, Vector3.new(x, y, z), 1.05, 0.5, "Y", brass, Enum.Material.Metal, "MkHangingPot", { shadow = true })
+			ballP(plan, Vector3.new(x, y + 0.42, z), Vector3.new(1.5, 0.95, 1.5), leafC, Enum.Material.Grass, "MkHangingLeaves")
+			ballP(plan, Vector3.new(x + 0.55, y - 0.25, z + 0.2), Vector3.new(0.55, 0.95, 0.55), Color3.fromHex("#2F7D45"), Enum.Material.Grass, "MkHangingVine")
+			ballP(plan, Vector3.new(x - 0.5, y - 0.45, z - 0.15), Vector3.new(0.5, 1.1, 0.5), Color3.fromHex("#3B8F52"), Enum.Material.Grass, "MkHangingVine")
+			return commit(plan)
+		end
+		hangingPlant(-17.2, 13.05, -13.4, Color3.fromHex("#3E8A46"))
+		hangingPlant(17.2, 13.05, -13.4, Color3.fromHex("#3E8A46"))
+
+		-- Ореховые филёнки с латунным поясом по бокам зала.
+		do
+			local plan = {}
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, span in ipairs({ { -15.4, -4.4 }, { 4.4, 15.4 } }) do
+					local z0, z1 = span[1], span[2]
+					block(plan, Vector3.new(sx * (innerX - 0.05), 3.57, (z0 + z1) / 2), Vector3.new(0.1, 3.46, z1 - z0), walnut, Enum.Material.WoodPlanks, "MkWainscot", { shadow = true })
+					block(plan, Vector3.new(sx * (innerX - 0.08), 5.4, (z0 + z1) / 2), Vector3.new(0.16, 0.16, z1 - z0), brass, Enum.Material.Metal, "MkWainscotRail")
+				end
+			end
+			commit(plan)
+		end
+
+	-- ═══════════════════════════════════════════════════════════════
+	--  ЛАБОРАТОРИЯ (Research): атом-голограммы и оранжерея
+	-- ═══════════════════════════════════════════════════════════════
+	elseif L.key == "Research" then
+		local cyan = accent
+		local ice = Color3.fromHex("#7DE8FF")
+		local white = Color3.fromHex("#E8F4FB")
+		local teal = Color3.fromHex("#4FD1A5")
+		local violet = Color3.fromHex("#A97DF0")
+		local deep = Color3.fromHex("#0C1826")
+		local steel = Color3.fromHex("#8E99A8")
+
+		-- Атом-голограмма над колбой: ядро и две наклонные орбиты.
+		do
+			local plan = {}
+			local c = Vector3.new(0, 12.75, 11)
+			local mo = { kind = "spin", amp = 0.45, period = 4, phase = 0, pivot = c, axis = Vector3.new(0, 1, 0) }
+			ballP(plan, c, Vector3.new(1.15, 1.15, 1.15), ice, Enum.Material.Neon, "MkAtomNucleus", {
+				motion = mo, pulse = 0.16,
+				light = { color = Color3.fromHex("#8FE6FF"), range = 16, brightness = 1.1 },
+			})
+			local t1, t2 = math.rad(28), math.rad(32)
+			local uA, vA = Vector3.new(1, 0, 0), Vector3.new(0, math.sin(t1), math.cos(t1))
+			local uB, vB = Vector3.new(math.cos(t2), math.sin(t2), 0), Vector3.new(0, 0, 1)
+			ring3P(plan, c, 2.5, uA, vA, 10, 0.13, cyan, Enum.Material.Neon, "MkAtomOrbit", { motion = mo })
+			ring3P(plan, c, 2.5, uB, vB, 10, 0.13, ice, Enum.Material.Neon, "MkAtomOrbit", { motion = mo })
+			ballP(plan, c + uA * (math.cos(0.9) * 2.5) + vA * (math.sin(0.9) * 2.5), Vector3.new(0.42, 0.42, 0.42), Color3.fromHex("#FFFFFF"), Enum.Material.Neon, "MkAtomElectron", { motion = mo })
+			ballP(plan, c + uB * (math.cos(3.9) * 2.5) + vB * (math.sin(3.9) * 2.5), Vector3.new(0.42, 0.42, 0.42), violet, Enum.Material.Neon, "MkAtomElectron", { motion = mo })
+			local topY = 15.22
+			cylP(plan, Vector3.new(c.X, (topY + c.Y + 0.5) / 2, c.Z), 0.12, topY - c.Y - 0.5, "Y", steel, Enum.Material.Metal, "MkAtomRod", { motion = mo })
+			cylP(plan, Vector3.new(c.X, topY + 0.03, c.Z), 0.8, 0.1, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkAtomRose")
+			commit(plan)
+		end
+
+		-- Гироскоп-молекула над проходом.
+		do
+			local plan = {}
+			local c = Vector3.new(0, 11.6, -6.2)
+			local mo = { kind = "spin", amp = 0.5, period = 4, phase = 0, pivot = c, axis = Vector3.new(0, 1, 0) }
+			ballP(plan, c, Vector3.new(0.85, 0.85, 0.85), cyan, Enum.Material.Neon, "MkGyroCore", {
+				motion = mo, pulse = 0.14,
+				light = { color = Color3.fromHex("#6FD8FF"), range = 14, brightness = 1.0 },
+			})
+			ring3P(plan, c, 1.8, Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), 8, 0.12, ice, Enum.Material.Neon, "MkGyroRing", { motion = mo })
+			ring3P(plan, c, 2.15, Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), 8, 0.12, violet, Enum.Material.Neon, "MkGyroRing", { motion = mo })
+			ballP(plan, c + Vector3.new(math.cos(0.8) * 2.15, math.sin(0.8) * 2.15, 0), Vector3.new(0.34, 0.34, 0.34), Color3.fromHex("#FFFFFF"), Enum.Material.Neon, "MkGyroSatellite", { motion = mo })
+			ballP(plan, c + Vector3.new(math.cos(2.4) * 1.8, 0, math.sin(2.4) * 1.8), Vector3.new(0.3, 0.3, 0.3), teal, Enum.Material.Neon, "MkGyroSatellite", { motion = mo })
+			local topY = 15.22
+			cylP(plan, Vector3.new(c.X, (topY + c.Y + 0.42) / 2, c.Z), 0.1, topY - c.Y - 0.42, "Y", steel, Enum.Material.Metal, "MkGyroRod", { motion = mo })
+			cylP(plan, Vector3.new(c.X, topY + 0.03, c.Z), 0.75, 0.1, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkGyroRose")
+			commit(plan)
+		end
+
+		-- Световое кольцо-гало на потолке над проходом.
+		do
+			local plan = {}
+			cylP(plan, Vector3.new(0, 15.1, 0), 8.8, 0.07, "Y", cyan, Enum.Material.Neon, "MkCeilHalo")
+			cylP(plan, Vector3.new(0, 15.075, 0), 7.7, 0.09, "Y", deep, Enum.Material.SmoothPlastic, "MkCeilHaloInner")
+			cylP(plan, Vector3.new(0, 15.05, 0), 1.5, 0.08, "Y", ice, Enum.Material.Neon, "MkCeilHaloCore", { pulse = 0.1 })
+			commit(plan)
+		end
+
+		-- Вьющиеся растения у стен.
+		local function vine(x, z, top, bottom, leafC)
+			local plan = {}
+			local n = 5
+			for i = 0, n - 1 do
+				local t = i / (n - 1)
+				local y = top + (bottom - top) * t
+				local zz = z + math.sin(i * 1.7) * 0.22
+				local d = 0.52 - 0.04 * i
+				local leaf = ballP(plan, Vector3.new(x, y, zz), Vector3.new(d * 0.8, d, d),
+					if i % 2 == 0 then leafC else Color3.fromHex("#2F8F6A"), Enum.Material.Grass, "MkVineLeaf")
+				if i == n - 1 then
+					leaf.pulse = 0.16
+					leaf.material = Enum.Material.Neon
+					leaf.color = Color3.fromHex("#5FF2D0")
+				end
+			end
+			cylP(plan, Vector3.new(x, (top + 0.26 + ceilY - 0.05) / 2, z), 0.07, ceilY - 0.05 - (top + 0.2), "Y", Color3.fromHex("#4A5261"), Enum.Material.Metal, "MkVineRod")
+			return commit(plan)
+		end
+		vine(-21.7, 4.5, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(-21.7, 12.9, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(21.7, -12.6, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(21.7, 12.8, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+
+		-- Уголки биолюминесцентных грибов в кадках.
+		local function planting(x, z, potC, rimC, capC, cap2, cap3, withLight: boolean)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.6, z), 1.5, 1.2, "Y", potC, Enum.Material.Metal, "MkPlanterPot", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.24, z), 1.66, 0.16, "Y", rimC, Enum.Material.Metal, "MkPlanterRim")
+			ballP(plan, Vector3.new(x, floorY + 1.28, z), Vector3.new(1.35, 0.3, 1.35), Color3.fromHex("#151B26"), Enum.Material.SmoothPlastic, "MkPlanterSoil")
+			local yBase = floorY + 1.4
+			local specs = {
+				{ dx = 0.0, dz = 0.0, h = 1.05, d = 1.15, c = capC, light = withLight },
+				{ dx = 0.55, dz = 0.35, h = 0.7, d = 0.8, c = cap2 },
+				{ dx = -0.5, dz = 0.25, h = 0.5, d = 0.62, c = cap3 },
+			}
+			for _, s in ipairs(specs) do
+				cylP(plan, Vector3.new(x + s.dx, yBase + s.h / 2, z + s.dz), 0.2, s.h, "Y", white, Enum.Material.SmoothPlastic, "MkMushroomStem", { shadow = true })
+				local cap = ballP(plan, Vector3.new(x + s.dx, yBase + s.h + 0.02, z + s.dz), Vector3.new(s.d, s.d * 0.42, s.d), s.c, Enum.Material.Neon, "MkMushroomCap", { transparency = 0.12, pulse = 0.15 })
+				if s.light then cap.light = { color = s.c, range = 12, brightness = 0.85 } end
+			end
+			return commit(plan)
+		end
+		planting(-20.5, -15.0, Color3.fromHex("#1C2433"), Color3.fromHex("#5FA8D8"), teal, Color3.fromHex("#7DE8FF"), violet, true)
+		planting(20.5, -15.0, Color3.fromHex("#1C2433"), Color3.fromHex("#5FA8D8"), cyan, violet, teal, false)
+
+		-- Колбы с реактивами на лабораторном столе.
+		local function flask(x, yBase, z, liquidC)
+			local plan = {}
+			ballP(plan, Vector3.new(x, yBase + 0.48, z), Vector3.new(0.95, 0.95, 0.95), Color3.fromHex("#CFE9F5"), Enum.Material.Glass, "MkFlaskBody", { transparency = 0.38 })
+			ballP(plan, Vector3.new(x, yBase + 0.36, z), Vector3.new(0.66, 0.48, 0.66), liquidC, Enum.Material.Neon, "MkFlaskLiquid", { transparency = 0.15, pulse = 0.1 })
+			cylP(plan, Vector3.new(x, yBase + 1.06, z), 0.3, 0.5, "Y", Color3.fromHex("#CFE9F5"), Enum.Material.Glass, "MkFlaskNeck", { transparency = 0.35 })
+			cylP(plan, Vector3.new(x, yBase + 1.34, z), 0.42, 0.12, "Y", steel, Enum.Material.Metal, "MkFlaskStopper")
+			return commit(plan)
+		end
+		flask(-19.3, 2.65, -5.55, Color3.fromHex("#FFB347"))
+		flask(-18.3, 2.65, -1.7, teal)
+
+		-- Светящиеся научные стенды-панно на боковых стенах.
+		local function wallBoard(sx, z, y, w, h, text, frameC, textColor)
+			local plan = {}
+			if sx > 0 then
+				block(plan, Vector3.new(innerX - 0.08, y, z), Vector3.new(0.12, h + 0.3, w + 0.3), frameC, Enum.Material.Metal, "MkBoardFrame", { shadow = true })
+				local face = block(plan, Vector3.new(innerX - 0.16, y, z), Vector3.new(0.06, h, w), deep, Enum.Material.SmoothPlastic, "MkBoardFace")
+				face.text = text
+				face.textFace = Enum.NormalId.Left
+				face.textColor = textColor
+			else
+				block(plan, Vector3.new(-(innerX - 0.08), y, z), Vector3.new(0.12, h + 0.3, w + 0.3), frameC, Enum.Material.Metal, "MkBoardFrame", { shadow = true })
+				local face = block(plan, Vector3.new(-(innerX - 0.16), y, z), Vector3.new(0.06, h, w), deep, Enum.Material.SmoothPlastic, "MkBoardFace")
+				face.text = text
+				face.textFace = Enum.NormalId.Right
+				face.textColor = textColor
+			end
+			return commit(plan)
+		end
+		wallBoard(-1, -2.0, 11.3, 5.4, 2.2, "НАУКА · ЗНАНИЯ · ОТКРЫТИЯ", Color3.fromHex("#5FA8D8"), cyan)
+		wallBoard(1, -1.5, 11.4, 4.8, 2.2, "DNA · РНК · БЕЛОК", Color3.fromHex("#5FA8D8"), ice)
+
+		-- Неоновые магистрали-дорожки на полу (вдоль прохода).
+		do
+			local plan = {}
+			for _, sx in ipairs({ -1, 1 }) do
+				block(plan, Vector3.new(sx * 4.72, floorY + 0.035, -5.1), Vector3.new(0.14, 0.05, 19.8), teal, Enum.Material.Neon, "MkCircuitLine", { allowDoor = true, transparency = 0.1 })
+				for _, z in ipairs({ -12.5, -8.0, -3.5, 1.0 }) do
+					block(plan, Vector3.new(sx * 4.72, floorY + 0.036, z), Vector3.new(0.42, 0.055, 0.42), ice, Enum.Material.Neon, "MkCircuitNode", { allowDoor = true, rot = CFrame.Angles(0, math.rad(45), 0) })
+				end
+			end
+			commit(plan)
+		end
+
+	-- ═══════════════════════════════════════════════════════════════
+	--  БАШНЯ ДНК (Upgrade): биолюминесцентный сад эволюции
+	-- ═══════════════════════════════════════════════════════════════
+	else
+		local violet = accent
+		local purple = Color3.fromHex("#A855F7")
+		local pink = Color3.fromHex("#FF6AD5")
+		local teal = Color3.fromHex("#5FF2D0")
+		local pale = Color3.fromHex("#E3CBFF")
+		local crystalC = Color3.fromHex("#C77DFF")
+		local deep = Color3.fromHex("#120A1F")
+		local obsidian = Color3.fromHex("#1B1430")
+
+		-- Вращающаяся двойная спираль ДНК над колбой.
+		do
+			local plan = {}
+			local baseZ = 11.5
+			local y0, y1 = 13.08, 15.82
+			local r = 1.38
+			local pv = Vector3.new(0, (y0 + y1) / 2, baseZ)
+			local mo = { kind = "spin", amp = 0.55, period = 4, phase = 0, pivot = pv, axis = Vector3.new(0, 1, 0) }
+			local n = 8
+			for i = 0, n - 1 do
+				local t = i / (n - 1)
+				local y = y0 + (y1 - y0) * t
+				local ang = i * 0.88
+				local pa = Vector3.new(math.cos(ang) * r, y, baseZ + math.sin(ang) * r)
+				local pb = Vector3.new(-math.cos(ang) * r, y, baseZ - math.sin(ang) * r)
+				ballP(plan, pa, Vector3.new(0.56, 0.56, 0.56), purple, Enum.Material.Neon, "MkDnaNodeA", { motion = mo, pulse = if i % 2 == 0 then 0.12 else nil })
+				ballP(plan, pb, Vector3.new(0.56, 0.56, 0.56), teal, Enum.Material.Neon, "MkDnaNodeB", { motion = mo, pulse = if i % 2 == 1 then 0.12 else nil })
+				beamP(plan, pa, pb, 0.14, 0.14, pale, Enum.Material.SmoothPlastic, "MkDnaRung", { motion = mo })
+			end
+			local axis = cylP(plan, Vector3.new(0, (y0 + y1) / 2, baseZ), 0.12, y1 - y0 + 0.5, "Y", pale, Enum.Material.Neon, "MkDnaAxis", { motion = mo, transparency = 0.25 })
+			axis.light = { color = Color3.fromHex("#E3CBFF"), range = 16, brightness = 1.05 }
+			cylP(plan, Vector3.new(0, ceilY - 0.07, baseZ), 0.85, 0.12, "Y", Color3.fromHex("#2E3A52"), Enum.Material.Metal, "MkDnaRose")
+			commit(plan)
+		end
+
+		-- Биолюминесцентные кадки с грибами и парящими спорами у входа.
+		local function bioPlanter(x, z, capMainC, sporeC, withLight: boolean)
+			local plan = {}
+			cylP(plan, Vector3.new(x, floorY + 0.62, z), 1.2, 1.24, "Y", obsidian, Enum.Material.Metal, "MkBioPot", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.28, z), 1.34, 0.14, "Y", purple, Enum.Material.Neon, "MkBioPotRim", { transparency = 0.15, pulse = 0.1 })
+			local top = floorY + 1.34
+			local specs = {
+				{ dx = 0.0, dz = 0.0, h = 1.15, d = 1.05, c = capMainC, light = withLight },
+				{ dx = 0.28, dz = 0.16, h = 0.72, d = 0.72, c = purple },
+				{ dx = -0.26, dz = 0.12, h = 0.5, d = 0.58, c = teal },
+			}
+			for _, s in ipairs(specs) do
+				cylP(plan, Vector3.new(x + s.dx, top + s.h / 2, z + s.dz), 0.17, s.h, "Y", Color3.fromHex("#EAD9FF"), Enum.Material.SmoothPlastic, "MkBioStem")
+				local cap = ballP(plan, Vector3.new(x + s.dx, top + s.h + 0.02, z + s.dz), Vector3.new(s.d, s.d * 0.44, s.d), s.c, Enum.Material.Neon, "MkBioCap", { transparency = 0.1, pulse = 0.15 })
+				if s.light then cap.light = { color = s.c, range = 13, brightness = 0.9 } end
+			end
+			for k = 0, 1 do
+				ballP(plan, Vector3.new(x + (if k == 0 then -0.45 else 0.4), top + 1.75 + k * 0.45, z + 0.1 * k), Vector3.new(0.2, 0.2, 0.2), sporeC, Enum.Material.Neon, "MkBioSpore", {
+					pulse = 0.3,
+					motion = { kind = "wave", amp = 0.22, period = 2.8 + k * 0.6, phase = k * 0.35, vec = Vector3.new(0, 1, 0) },
+				})
+			end
+			return commit(plan)
+		end
+		bioPlanter(-6.4, -15.3, pink, Color3.fromHex("#FFB3F0"), true)
+		bioPlanter(6.4, -15.3, teal, Color3.fromHex("#A9FFEF"), true)
+
+		-- Кристаллические друзы.
+		local function crystalCluster(x, z, crystalCol, withLight: boolean)
+			local plan = {}
+			ballP(plan, Vector3.new(x, floorY + 0.25, z), Vector3.new(1.5, 0.5, 1.5), obsidian, Enum.Material.Slate, "MkCrystalBase", { shadow = true })
+			local specs = {
+				{ dx = 0, dz = 0, h = 2.5, w = 0.5, tilt = 6, yaw = 0 },
+				{ dx = 0.42, dz = 0.12, h = 1.7, w = 0.38, tilt = -16, yaw = 35 },
+				{ dx = -0.4, dz = 0.2, h = 1.25, w = 0.32, tilt = 18, yaw = -40 },
+				{ dx = 0.1, dz = -0.4, h = 1.0, w = 0.28, tilt = -12, yaw = 100 },
+			}
+			for _, s in ipairs(specs) do
+				local rot = CFrame.Angles(0, math.rad(s.yaw), 0) * CFrame.Angles(0, 0, math.rad(s.tilt))
+				block(plan, Vector3.new(x + s.dx, floorY + 0.35 + s.h / 2, z + s.dz), Vector3.new(s.w, s.h, s.w), crystalCol, Enum.Material.Glass, "MkCrystal", { transparency = 0.22, rot = rot, shadow = true })
+			end
+			local core = ballP(plan, Vector3.new(x, floorY + 0.95, z), Vector3.new(0.55, 0.55, 0.55), pale, Enum.Material.Neon, "MkCrystalCore", { pulse = 0.2 })
+			if withLight then core.light = { color = crystalCol, range = 13, brightness = 0.95 } end
+			return commit(plan)
+		end
+		crystalCluster(-20.0, 1.9, crystalC, true)
+		crystalCluster(20.0, 3.4, Color3.fromHex("#FF8AE2"), false)
+		crystalCluster(19.8, 14.4, teal, false)
+		crystalCluster(-14.6, -15.15, crystalC, false)
+
+		-- Медузы-фонарики под потолком.
+		local function jelly(x, z, bottomY, color)
+			local plan = {}
+			local topY = 16.28
+			cylP(plan, Vector3.new(x, (topY + bottomY) / 2, z), 0.06, topY - bottomY, "Y", Color3.fromHex("#4A5261"), Enum.Material.Metal, "MkJellyRod")
+			local mo = { kind = "wave", amp = 0.16, period = 3.8, phase = (math.abs(x) * 0.07 + math.abs(z) * 0.03) % 1, vec = Vector3.new(0, 1, 0) }
+			ballP(plan, Vector3.new(x, bottomY, z), Vector3.new(1.15, 0.8, 1.15), color, Enum.Material.Glass, "MkJellyBell", { transparency = 0.4, motion = mo })
+			ballP(plan, Vector3.new(x, bottomY - 0.02, z), Vector3.new(0.46, 0.46, 0.46), Color3.fromHex("#FFE3FF"), Enum.Material.Neon, "MkJellyCore", { pulse = 0.22, motion = mo })
+			beamP(plan, Vector3.new(x - 0.32, bottomY - 0.22, z), Vector3.new(x - 0.42, bottomY - 1.1, z + 0.1), 0.07, 0.07, color, Enum.Material.Neon, "MkJellyTentacle", { transparency = 0.3, motion = mo })
+			beamP(plan, Vector3.new(x + 0.32, bottomY - 0.22, z), Vector3.new(x + 0.42, bottomY - 1.0, z - 0.1), 0.07, 0.07, color, Enum.Material.Neon, "MkJellyTentacle", { transparency = 0.3, motion = mo })
+			beamP(plan, Vector3.new(x, bottomY - 0.28, z), Vector3.new(x, bottomY - 1.22, z), 0.07, 0.07, color, Enum.Material.Neon, "MkJellyTentacle", { transparency = 0.3, motion = mo })
+			return commit(plan)
+		end
+		jelly(-15.5, -14.3, 12.4, crystalC)
+		jelly(15.5, -14.3, 12.4, Color3.fromHex("#FF8AE2"))
+		jelly(-15.0, 14.3, 12.8, Color3.fromHex("#FF8AE2"))
+		jelly(15.0, 14.3, 12.8, crystalC)
+
+		-- Неоновые жилы на боковых стенах.
+		local function wallLine(sx, z, y0, y1, color)
+			local plan = {}
+			block(plan, Vector3.new(sx * (innerX - 0.06), (y0 + y1) / 2, z), Vector3.new(0.1, y1 - y0, 0.18), color, Enum.Material.Neon, "MkBioWallLine", { pulse = 0.1 })
+			return commit(plan)
+		end
+		wallLine(-1, -14.6, 4.2, 13.8, teal)
+		wallLine(-1, -3.9, 5.0, 13.4, purple)
+		wallLine(-1, 1.6, 5.0, 13.4, teal)
+		wallLine(-1, 8.6, 9.4, 14.0, purple)
+		wallLine(1, -14.6, 4.2, 13.8, purple)
+		wallLine(1, -3.9, 5.0, 13.4, teal)
+		wallLine(1, 1.6, 5.0, 13.4, purple)
+		wallLine(1, 8.6, 7.2, 14.0, teal)
+
+		-- Аметистовое гало на потолке.
+		do
+			local plan = {}
+			cylP(plan, Vector3.new(0, 16.08, -6.5), 9.6, 0.07, "Y", purple, Enum.Material.Neon, "MkCeilHalo")
+			cylP(plan, Vector3.new(0, 16.055, -6.5), 8.5, 0.09, "Y", deep, Enum.Material.SmoothPlastic, "MkCeilHaloInner")
+			cylP(plan, Vector3.new(0, 16.03, -6.5), 1.2, 0.08, "Y", pale, Enum.Material.Neon, "MkCeilHaloCore", { pulse = 0.1 })
+			commit(plan)
+		end
+
+		-- Светящиеся линии-дорожки на полу.
+		do
+			local plan = {}
+			for _, sx in ipairs({ -1, 1 }) do
+				block(plan, Vector3.new(sx * 4.68, floorY + 0.035, -5.0), Vector3.new(0.13, 0.05, 20.0), teal, Enum.Material.Neon, "MkBioFloorLine", { allowDoor = true, transparency = 0.1 })
+				for _, z in ipairs({ -12.5, -7.5, -2.5, 2.5 }) do
+					block(plan, Vector3.new(sx * 4.68, floorY + 0.036, z), Vector3.new(0.36, 0.055, 0.36), Color3.fromHex("#FF8AE2"), Enum.Material.Neon, "MkBioFloorNode", { allowDoor = true, rot = CFrame.Angles(0, math.rad(45), 0) })
+				end
+			end
+			commit(plan)
+		end
+
+		-- Девиз над залом на задней стене.
+		do
+			local plan = {}
+			block(plan, Vector3.new(2.0, 14.35, 16.0), Vector3.new(10.2, 2.5, 0.14), purple, Enum.Material.Metal, "MkQuoteFrame", { shadow = true })
+			local face = block(plan, Vector3.new(2.0, 14.35, 15.91), Vector3.new(9.8, 2.1, 0.08), deep, Enum.Material.SmoothPlastic, "MkQuoteFace")
+			face.text = "ЭВОЛЮЦИЯ НЕ ЖДЁТ"
+			face.textFace = Enum.NormalId.Front
+			face.textColor = pale
+			commit(plan)
+		end
+	end
+
+	MapBuilder.onPartCreated = previousCallback
+	if built > 0 then
+		print(string.format("[PlotBuilder] v6.3 makeover %s: собрано деталей %d (бюджет %d)", L.key, built, budget))
+	end
+end
+
+
+-- ═══════════════════════════════════════════════════════════════
 --  RUNTIME-АУДИТ ИНТЕРЬЕРОВ
 --  Проверяются фактически построенные BasePart: стены, пол, потолок,
 --  проход, ячейки слотов, нахлёст деталей разных групп и то, что
@@ -2040,6 +2830,23 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						end
 					end
 
+					-- v6.3 makeover_budget: арт-декор не должен превышать
+					-- Makeover.MaxPartsPerShop на цех.
+					local Mkk = config.InteriorStyle and config.InteriorStyle.Makeover
+					if Mkk and Mkk.Enabled then
+						local mkN = 0
+						for _, item in factory:GetDescendants() do
+							if item:IsA("BasePart") and item:GetAttribute("Category") == "Makeover" then
+								mkN += 1
+							end
+						end
+						checks += 1
+						if mkN > Mkk.MaxPartsPerShop then
+							table.insert(problems, string.format("Plot %02d/%s: арт-декор %d деталей (лимит %d)",
+								plot:GetAttribute("PlotIndex") or 0, key, mkN, Mkk.MaxPartsPerShop))
+						end
+					end
+
 					-- v6.2.5: в жёлтом цеху ровно один конвейер и один пресс —
 					-- дубли означали бы старую постройку рядом с новой.
 					if key == "Money" then
@@ -2165,6 +2972,7 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	buildDeco(m, labFrame, L, config)
 	buildVault(m, labFrame, L, config)
 	buildExterior(m, labFrame, L, config)
+	buildMakeover(m, labFrame, L, config)
 
 	-- 10 мест питомцев: 3 открыты сразу, следующее — «призрачная» плита
 	-- с кристаллом-замком (её можно купить), остальные скрыты целиком.

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "6.2.5-legacy-cleanup-interior-style"
+MapConfig.Version = "6.3-interior-renaissance"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -240,10 +240,10 @@ MapConfig.Beauty = {
 	},
 	Lights = {
 		Enabled = true,
-		Range = 14,          -- радиус PointLight, studs
-		Brightness = 1,
+		Range = 16,          -- радиус PointLight, studs (v6.3: шире и мягче)
+		Brightness = 1.15,
 		Shadows = false,     -- мягкий свет без теней
-		MaxPerShop = 6,      -- точек света на цех (строим 4 — по одной на лампу)
+		MaxPerShop = 8,      -- v6.3: 4 лампы + до 4 цветных акцентов арт-декора
 	},
 }
 
@@ -268,26 +268,32 @@ MapConfig.LegacyCleanup = {
 -- декор-набора DecoKit, это не влияет.
 MapConfig.InteriorStyle = {
 	Enabled = true,
-	Money = {  -- жёлтый: тепло, латунь, мрамор
-		Wall   = Color3.fromHex("#22273A"),  -- графит с золотым оттенком
-		Floor  = Color3.fromHex("#3A2E22"),  -- тёплый тёмный мрамор
-		Trim   = Color3.fromHex("#C08A1E"),  -- латунь
-		Accent = Color3.fromHex("#FFC642"),  -- золото
-		Light  = Color3.fromHex("#FFE3A8"),  -- тёплый свет
+	Money = {  -- жёлтый: тёплый мрамор, латунь, изумрудный бархат
+		Wall      = Color3.fromHex("#252B45"),  -- синий графит
+		Floor     = Color3.fromHex("#C9B08C"),  -- светлый тёплый мрамор (шахматка)
+		FloorAlt  = Color3.fromHex("#6B5137"),  -- тёмный орех
+		FloorMat  = Enum.Material.Marble,       -- v6.3: полированный мрамор
+		Trim      = Color3.fromHex("#C08A1E"),  -- латунь
+		Accent    = Color3.fromHex("#FFC642"),  -- золото
+		Light     = Color3.fromHex("#FFE3A8"),  -- тёплый свет
 	},
-	Research = { -- синий: холод, стекло, наука
-		Wall   = Color3.fromHex("#16233A"),  -- индиго
-		Floor  = Color3.fromHex("#22324A"),  -- холодный пол
-		Trim   = Color3.fromHex("#5FA8D8"),  -- холодная стальная лента
-		Accent = Color3.fromHex("#35C9F2"),  -- голубой неон
-		Light  = Color3.fromHex("#CFE8FF"),  -- холодный свет
+	Research = { -- синий: фарфор, сталь, лабораторное стекло
+		Wall      = Color3.fromHex("#182A45"),
+		Floor     = Color3.fromHex("#A9C0D2"),  -- светлый холодный мрамор
+		FloorAlt  = Color3.fromHex("#2F4E69"),
+		FloorMat  = Enum.Material.Marble,
+		Trim      = Color3.fromHex("#5FA8D8"),
+		Accent    = Color3.fromHex("#35C9F2"),
+		Light     = Color3.fromHex("#CFE8FF"),
 	},
-	Upgrade = {  -- фиолетовый: неон, «ДНК»
-		Wall   = Color3.fromHex("#211A38"),  -- аметист
-		Floor  = Color3.fromHex("#2E2447"),  -- фиолетовый пол
-		Trim   = Color3.fromHex("#A855F7"),  -- неоновая лента
-		Accent = Color3.fromHex("#D9A6FF"),  -- яркий акцент
-		Light  = Color3.fromHex("#E3C8FF"),  -- фиолетовый свет
+	Upgrade = {  -- фиолетовый: аметистовый мрамор, биолюминесценция
+		Wall      = Color3.fromHex("#241C3E"),
+		Floor     = Color3.fromHex("#5A4784"),
+		FloorAlt  = Color3.fromHex("#241C3A"),
+		FloorMat  = Enum.Material.Marble,
+		Trim      = Color3.fromHex("#A855F7"),
+		Accent    = Color3.fromHex("#D9A6FF"),
+		Light     = Color3.fromHex("#E3C8FF"),
 	},
 		-- DecoKit: декор-наборы красоты (детали на цех, группа "deco").
 		-- 3 детали × 3 цеха × 10 участков = 90 → в рамках HardLimit.
@@ -295,9 +301,17 @@ MapConfig.InteriorStyle = {
 			Enabled         = true,
 			MaxPartsPerShop = 3,
 			PaletteOnly     = true, -- цвета — из InteriorStyle/Palette (наследует v6.2.4)
-			-- база сметы до декор-наборов (факт v6.2.4): декор должен
-			-- уложиться в оставшийся запас до HardLimit.
-			BaseServerParts = 9787,
+			-- база сметы до декора (факт v6.2.6 после чистки CashPack): 9847 − 90.
+			BaseServerParts = 9757,
+		},
+		-- v6.3 «interior renaissance»: авторский арт-декор цехов
+		-- (люстры, колонны, атом-голограммы, спираль ДНК, сады). Каждый
+		-- ансамбль проходит AABB-сито PlotBuilder.buildMakeover; бюджет —
+		-- MaxPartsPerShop на цех, смета — в пределах HardLimit.
+		Makeover = {
+			Enabled         = true,
+			MaxPartsPerShop = 190,
+			BaseServerParts = 9757,
 		},
 }
 
@@ -967,7 +981,7 @@ MapConfig.Slots = {
 --  сервер держит только данные и ростер в ReplicatedStorage.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v6.2.5-legacy-cleanup-interior-style",
+	Version = "v6.3-interior-renaissance",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -1049,14 +1063,14 @@ MapConfig.LOD = {
 }
 
 MapConfig.Budgets = {
-	ServerParts      = 9880,   -- цель v6.1: 30 фабрик с тематическими интерьерами Igra
-					  -- v6.2.4: +150 (плинтус 5 × 30 цехов) → факт 9787
-					  -- v6.2.5: +90 (декор-наборы 3 × 30 цехов) → факт 9877
-	HardLimit        = 9900,   -- жёсткий предел с запасом для 3D-декора и эффектов
-	PerPlot          = 920,    -- v6.2.5: +декор-наборы DecoKit (4 × 3 цеха на участок)
+	ServerParts      = 15550,  -- цель v6.3: 30 фабрик + арт-декор «interior renaissance»
+					  -- v6.2.6 факт: 9847; v6.3: до 190 деталей арт-декора на цех
+					  -- (3 цеха × 10 участков) = до +5700 → предел сметы 15547
+	HardLimit        = 15600,  -- жёсткий предел с запасом для 3D-декора и эффектов
+	PerPlot          = 1500,   -- v6.3: 892 база + 3 × (3 DecoKit + 190 Makeover)
 	DecorPerPlotMax  = 6,
-	MaxPointLights   = 180,    -- v6.2.4: мягкий свет потолочных ламп (LampLight),
-					  -- 4 лампы × 30 цехов; BasePart-бюджеты не трогает
+	MaxPointLights   = 240,    -- v6.3: MaxPerShop 8 × 3 цеха × 10 участков;
+					  -- мягкий свет ламп (LampLight), BasePart-бюджеты не трогает
 	MaxEmitters      = 8,
 	MaxHighlights    = 2,
 	YieldEveryNParts = 150,
@@ -2009,6 +2023,31 @@ function MapConfig.validate(): boolean
 			-- сметы до декора не должны пробить жёсткий предел.
 			if Dk.MaxPartsPerShop * 3 * MapConfig.Plots.Count + (Dk.BaseServerParts or 0) > MapConfig.Budgets.HardLimit then
 				table.insert(problems, "InteriorStyle.DecoKit: бюджет декор-наборов пробивает HardLimit")
+			end
+		end
+		-- v6.3: арт-декор цехов
+		local Mkk = IS.Makeover
+		pairs += 1
+		if type(Mkk) ~= "table" then
+			table.insert(problems, "InteriorStyle.Makeover: блок отсутствует")
+		else
+			pairs += 1
+			if Mkk.Enabled ~= true then
+				table.insert(problems, "InteriorStyle.Makeover.Enabled: должен быть true")
+			end
+			pairs += 1
+			if not (type(Mkk.MaxPartsPerShop) == "number" and Mkk.MaxPartsPerShop >= 1 and Mkk.MaxPartsPerShop <= 200) then
+				table.insert(problems, "InteriorStyle.Makeover.MaxPartsPerShop: 1..200")
+			end
+			pairs += 1
+			if type(Mkk.BaseServerParts) ~= "number" or Mkk.BaseServerParts < 0 then
+				table.insert(problems, "InteriorStyle.Makeover.BaseServerParts: должен быть ≥ 0")
+			end
+			pairs += 1
+			local mkParts = if type(Mkk.MaxPartsPerShop) == "number" then Mkk.MaxPartsPerShop else 0
+			local dkParts = if type(Dk.MaxPartsPerShop) == "number" then Dk.MaxPartsPerShop else 0
+			if (mkParts + dkParts) * 3 * MapConfig.Plots.Count + (Mkk.BaseServerParts or 0) > MapConfig.Budgets.HardLimit then
+				table.insert(problems, "InteriorStyle.Makeover: бюджет арт-декора пробивает HardLimit")
 			end
 		end
 	end
