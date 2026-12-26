@@ -4152,19 +4152,31 @@ local function buildBannerTheme(theme, plotFrame, m, accent, brass, brassHi)
 		k.orb("BannerDogNose", 0, 14.38, -3.72, 0.36, D)
 		k.box("BannerDogTongue", 0, 13.98, -3.72, 0.32, 0.48, 0.16, theme.extra)
 	elseif key == "parrot" then
+		-- v8.9.3: попугай-какаду: высокий хохолок из 5 перьев, белые щёки с оранжевыми
+		-- пятнами, крупные глаза и загнутый клюв (надклювье + крючок + подклювье) с восковицей.
 		paws(C, theme.extra2)
+		local beak = Color3.fromHex("#FF9F1C")
+		local beakDark = Color3.fromHex("#C56A12")
 		k.orb("BannerParrotHead", 0, 14.72, -3.05, 2.0, C)
-		local cols = { theme.extra, theme.extra2, theme.extra3 }
-		for i, a in { -0.55, 0, 0.55 } do
-			k.box("BannerParrotCrest", math.sin(a) * 0.68, 15.68 + math.cos(a) * 0.32, -3.05, 0.42, 1.08, 0.42, cols[i], nil, { rot = rotZ(-math.deg(a)) })
+		local crest = {
+			{ -0.8, 1.10, theme.extra3 }, { -0.4, 1.38, theme.extra2 }, { 0, 1.55, theme.extra },
+			{ 0.4, 1.38, theme.extra2 }, { 0.8, 1.10, theme.extra3 },
+		}
+		for _, f in crest do
+			k.box("BannerParrotCrest", math.sin(f[1]) * 0.68, 15.62 + math.cos(f[1]) * 0.26 + (f[2] - 1.10) * 0.32, -3.05, 0.44, f[2], 0.44, f[3], nil, { rot = rotZ(-math.deg(f[1])) })
 		end
-		k.box("BannerParrotBeak", 0, 14.45, -4.02, 0.76, 0.76, 0.62, Color3.fromHex("#FF9F1C"), nil, { rot = R45 })
 		for _, sx in { -1, 1 } do
-			k.orb("BannerParrotEye", sx * 0.55, 14.86, -3.9, 0.32, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
-			k.orb("BannerParrotPupil", sx * 0.55, 14.86, -4.04, 0.16, Color3.fromHex("#1A1410"))
+			k.orb("BannerParrotCheek", sx * 0.68, 14.52, -3.62, 0.8, Color3.fromHex("#FFF6E0"))
+			k.orb("BannerParrotSpot", sx * 0.76, 14.4, -3.97, 0.36, Color3.fromHex("#FF7A3D"))
+			k.orb("BannerParrotEye", sx * 0.48, 14.98, -3.80, 0.5, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			k.orb("BannerParrotPupil", sx * 0.48, 14.98, -3.98, 0.26, Color3.fromHex("#1A1410"))
 		end
+		k.box("BannerParrotBeakTop", 0, 14.58, -3.98, 0.86, 0.62, 0.66, beak)
+		k.box("BannerParrotBeakHook", 0, 14.16, -4.0, 0.62, 0.62, 0.58, beak, nil, { rot = R45 })
+		k.box("BannerParrotBeakLow", 0, 13.86, -3.86, 0.48, 0.26, 0.44, beakDark)
+		k.orb("BannerParrotCere", 0, 15.0, -3.95, 0.34, Color3.fromHex("#FFE8A3"))
 	elseif key == "fish" then
-		paws(C, theme.extra)
+		-- v8.9.3: у рыбки нет лапок — на баннере только сама рыбка с пузырями.
 		k.orb("BannerFishBody", 0, 14.85, -3.05, 1.8, C)
 		k.orb("BannerFishBody", 0.85, 14.85, -3.05, 1.3, C)
 		k.orb("BannerFishBody", -0.75, 14.85, -3.05, 1.25, C)
@@ -4298,21 +4310,33 @@ local function buildGateTheme(theme, frame, model, accent)
 		ak.box("GateBannerDogTongue", 0, -0.95, -0.46, 0.34, 0.56, 0.18, theme.extra)
 		cornerBall(S)
 	elseif key == "parrot" then
+		-- v8.9.3: попугай-какаду и на баннере ворот: хохолок из 5 перьев, белые щёки
+		-- с оранжевыми пятнами, крупные глаза, загнутый клюв с восковицей.
+		local beak = Color3.fromHex("#FF9F1C")
+		local beakDark = Color3.fromHex("#C56A12")
 		ak.orb("GateBannerParrotHead", 0, 0, 0, 2.2, C)
-		local cols = { theme.extra, theme.extra2, S }
-		for i, a in { -0.5, 0, 0.5 } do
-			ak.box("GateBannerParrotCrest", math.sin(a) * 0.7, 1.12 + math.cos(a) * 0.38, 0, 0.42, 1.05, 0.42, cols[i], nil, { rot = rotZ(-math.deg(a)) })
+		local crest = {
+			{ -0.8, 0.95, theme.extra3 }, { -0.4, 1.15, theme.extra2 }, { 0, 1.25, theme.extra },
+			{ 0.4, 1.15, theme.extra2 }, { 0.8, 0.95, theme.extra3 },
+		}
+		for _, f in crest do
+			ak.box("GateBannerParrotCrest", math.sin(f[1]) * 0.66, 1.08 + math.cos(f[1]) * 0.24 + (f[2] - 0.95) * 0.28, 0, 0.42, f[2], 0.42, f[3], nil, { rot = rotZ(-math.deg(f[1])) })
 		end
-		ak.box("GateBannerParrotBeak", 0.1, -0.25, -0.62, 0.78, 0.78, 0.66, Color3.fromHex("#FF9F1C"), nil, { rot = R45 })
 		for _, sx in { -1, 1 } do
-			ak.orb("GateBannerParrotEye", sx * 0.55, 0.25, -0.86, 0.32, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
-			ak.orb("GateBannerParrotPupil", sx * 0.55, 0.25, -1.02, 0.16, Color3.fromHex("#1A1410"))
+			ak.orb("GateBannerParrotCheek", sx * 0.68, -0.28, -0.55, 0.78, Color3.fromHex("#FFF6E0"))
+			ak.orb("GateBannerParrotSpot", sx * 0.78, -0.4, -0.78, 0.36, Color3.fromHex("#FF7A3D"))
+			ak.orb("GateBannerParrotEye", sx * 0.55, 0.25, -0.80, 0.5, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			ak.orb("GateBannerParrotPupil", sx * 0.55, 0.25, -1.0, 0.24, Color3.fromHex("#1A1410"))
 			k.box("GateParrotPostFeather", sx * 11.33, 9.7, gateZ, 0.5, 1.7, 0.45, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 18) })
 			k.box("GateParrotPostFeather2", sx * 11.95, 9.4, gateZ, 0.42, 1.35, 0.42, S, nil, { rot = rotZ(sx * 42) })
 			local px = sx * 30.5
 			k.box("GateParrotPlaque", px, 2.9, -64.93, 0.62, 2.1, 0.14, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 24) })
 			k.box("GateParrotPlaque2", px + sx * 0.75, 2.65, -64.93, 0.52, 1.75, 0.14, if sx < 0 then S else theme.extra3, nil, { rot = rotZ(sx * 52) })
 		end
+		ak.box("GateBannerParrotBeakTop", 0, -0.18, -0.82, 0.86, 0.66, 0.66, beak)
+		ak.box("GateBannerParrotBeakHook", 0, -0.6, -0.9, 0.62, 0.62, 0.58, beak, nil, { rot = R45 })
+		ak.box("GateBannerParrotBeakLow", 0, -0.84, -0.62, 0.48, 0.28, 0.46, beakDark)
+		ak.orb("GateBannerParrotCere", 0, 0.2, -1.0, 0.34, Color3.fromHex("#FFE8A3"))
 		cornerBall(C)
 	elseif key == "fish" then
 		ak.orb("GateBannerFishBody", 0, 0, 0, 1.85, C)

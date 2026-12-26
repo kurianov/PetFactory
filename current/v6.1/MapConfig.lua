@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.9.2-panda-clean"
+MapConfig.Version = "8.9.3-parrot-fish"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
