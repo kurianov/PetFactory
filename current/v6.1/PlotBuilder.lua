@@ -851,23 +851,23 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 	-- Купол-ротонда на коньке: мраморный барабан, золотой купол, шпиль и орб.
 	local drumBottom = ridgeY + 0.52
 	cyl({
-		pos = cf * CFrame.new(0, drumBottom + 0.60, 0), diameter = 3.4, height = 1.2,
+		pos = cf * CFrame.new(0, drumBottom + 0.75, 0), diameter = 4.0, height = 1.5,
 		color = cream, material = Enum.Material.Marble,
 		name = "CupolaDrum", shadow = true, parent = m,
 	})
 	ball({
-		pos = cf * CFrame.new(0, drumBottom + 1.2 + 0.95, 0), diameter = 3.5,
+		pos = cf * CFrame.new(0, drumBottom + 1.5 + 0.95, 0), diameter = 4.2,
 		color = gold, material = Enum.Material.Metal,
 		name = "CupolaDome", shadow = true, parent = m,
 	})
-	local domeTop = drumBottom + 1.2 + 0.95 + 1.75
+	local domeTop = drumBottom + 1.5 + 0.95 + 2.1
 	cyl({
-		pos = cf * CFrame.new(0, domeTop + 0.75, 0), diameter = 0.24, height = 1.8,
+		pos = cf * CFrame.new(0, domeTop + 0.8, 0), diameter = 0.26, height = 2.0,
 		color = brassHi, material = Enum.Material.Metal,
 		name = "CupolaSpire", shadow = true, parent = m,
 	})
 	local cupolaOrb = ball({
-		pos = cf * CFrame.new(0, domeTop + 1.8, 0), diameter = 0.62,
+		pos = cf * CFrame.new(0, domeTop + 1.9, 0), diameter = 0.7,
 		color = Color3.fromHex("#FFF1C4"), material = Enum.Material.Neon,
 		name = "CupolaOrb", parent = m,
 	})
@@ -1182,17 +1182,7 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 			color = brassHi, material = Enum.Material.Metal,
 			name = "BankCornice", shadow = true, parent = m,
 		})
-		-- Задняя стена: одно окно и золотой пояс.
-		part({
-			pos = cf * CFrame.new(0, 8.6, hz + 0.16), size = Vector3.new(3.2, 6.4, 0.32),
-			color = walnut, material = Enum.Material.Marble,
-			name = "BankWindowFrame", shadow = true, parent = m,
-		})
-		part({
-			pos = cf * CFrame.new(0, 8.6, hz + 0.34), size = Vector3.new(2.2, 5.2, 0.10),
-			color = warm, material = Enum.Material.Neon, transparency = 0.25,
-			name = "BankWindowPane", parent = m,
-		})
+		-- Задняя стена: золотой пояс.
 		part({
 			pos = cf * CFrame.new(0, 15.9, hz + 0.22), size = Vector3.new(X - 4.0, 0.36, 0.4),
 			color = brassHi, material = Enum.Material.Metal,
@@ -1203,7 +1193,7 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 		local hull = Color3.fromHex("#3E6288")
 		local cyan = Color3.fromHex("#35C9F2")
 		local ice = Color3.fromHex("#CFE8FF")
-		local deep = Color3.fromHex("#1F8FC4")
+		local deep = Color3.fromHex("#0E4A78")
 
 		-- Иллюминатор: стальной обод, светящаяся вода, стекло (и рыбка).
 		local function porthole(plane: string, x: number, y: number, z: number, diameter: number, fish: boolean?)
@@ -1225,7 +1215,7 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 			rim.CanCollide = false
 			local water = cyl({
 				pos = at(0, 0.27), diameter = inner, height = 0.16, axis = axis,
-				color = deep, material = Enum.Material.Neon, transparency = 0.25,
+				color = deep, material = Enum.Material.SmoothPlastic,
 				name = "PortholeWater", parent = m,
 			})
 			water.CanCollide = false
@@ -1237,13 +1227,13 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 			glass.CanCollide = false
 			if fish and plane == "-Z" then
 				local body = part({
-					pos = at(-0.5, 0.36, y + 0.35), size = Vector3.new(1.0, 0.40, 0.09),
+					pos = at(-0.5, 0.345, y + 0.35), size = Vector3.new(1.0, 0.40, 0.09),
 					color = ice, material = Enum.Material.SmoothPlastic,
 					name = "PortholeFish", parent = m,
 				})
 				body.CanCollide = false
 				local tail = part({
-					pos = at(0.12, 0.36, y + 0.35) * CFrame.Angles(0, 0, math.rad(35)),
+					pos = at(0.12, 0.345, y + 0.35) * CFrame.Angles(0, 0, math.rad(35)),
 					size = Vector3.new(0.42, 0.34, 0.08),
 					color = ice, material = Enum.Material.SmoothPlastic,
 					name = "PortholeFishTail", parent = m,
@@ -1261,19 +1251,20 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 				{ color = hull, material = Enum.Material.Metal, name = "CanopyStrut", parent = m }
 			)
 		end
+		local buoyZ = -(hz + 3.6)
 		cyl({
-			pos = cf * CFrame.new(0, 15.99, -(hz + 2.5)), diameter = 2.8, height = 0.2,
+			pos = cf * CFrame.new(0, 15.99, buoyZ), diameter = 2.8, height = 0.2,
 			color = hull, material = Enum.Material.Metal,
 			name = "SonarBuoyBase", shadow = true, parent = m,
 		})
 		local buoyGlass = ball({
-			pos = cf * CFrame.new(0, 17.15, -(hz + 2.5)), diameter = 2.5,
+			pos = cf * CFrame.new(0, 17.15, buoyZ), diameter = 2.4,
 			color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.55,
 			name = "SonarBuoyGlass", parent = m,
 		})
 		buoyGlass.CanCollide = false
 		local buoyCore = ball({
-			pos = cf * CFrame.new(0, 17.15, -(hz + 2.5)), diameter = 1.1,
+			pos = cf * CFrame.new(0, 17.15, buoyZ), diameter = 1.15,
 			color = cyan, material = Enum.Material.Neon,
 			name = "SonarBuoyCore", parent = m,
 		})
@@ -1293,18 +1284,18 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 		for _, sx in { -1, 1 } do
 			local lx, lz = sx * 11.8, -(hz + 1.35)
 			cyl({
-				pos = cf * CFrame.new(lx, 2.7, lz), diameter = 0.3, height = 3.4,
+				pos = cf * CFrame.new(lx, 2.85, lz), diameter = 0.3, height = 3.7,
 				color = hull, material = Enum.Material.Metal,
 				name = "BubbleLampPole", collide = true, shadow = true, parent = m,
 			})
 			local lg = ball({
-				pos = cf * CFrame.new(lx, 4.8, lz), diameter = 1.1,
+				pos = cf * CFrame.new(lx, 4.95, lz), diameter = 1.36,
 				color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.55,
 				name = "BubbleLampGlass", parent = m,
 			})
 			lg.CanCollide = false
 			local lc = ball({
-				pos = cf * CFrame.new(lx, 4.8, lz), diameter = 0.44,
+				pos = cf * CFrame.new(lx, 4.95, lz), diameter = 0.54,
 				color = cyan, material = Enum.Material.Neon,
 				name = "BubbleLampCore", parent = m,
 			})
@@ -1318,11 +1309,6 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 		porthole("+X", hx, 9.2, 7.5, 4.4, false)
 		part({
 			pos = cf * CFrame.new(hx + 0.07, 15.15, 0), size = Vector3.new(0.12, 0.18, 31.5),
-			color = cyan, material = Enum.Material.Neon, name = "HullStrip", parent = m,
-		})
-		porthole("-X", -hx, 9.2, 0, 5.4, false)
-		part({
-			pos = cf * CFrame.new(-(hx + 0.07), 15.15, 0), size = Vector3.new(0.12, 0.18, 31.5),
 			color = cyan, material = Enum.Material.Neon, name = "HullStrip", parent = m,
 		})
 		porthole("+Z", 0, 9.4, hz, 4.6, false)
@@ -1394,7 +1380,7 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 				name = "TowerSpire", shadow = true, parent = m,
 			})
 			local orb = ball({
-				pos = cf * CFrame.new(tx, 22.05, tz), diameter = 0.68,
+				pos = cf * CFrame.new(tx, 22.08, tz), diameter = 0.82,
 				color = lavender, material = Enum.Material.Neon,
 				name = "TowerOrb", parent = m,
 			})
