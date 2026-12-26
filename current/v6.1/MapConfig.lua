@@ -268,27 +268,27 @@ MapConfig.LegacyCleanup = {
 -- декор-набора DecoKit, это не влияет.
 MapConfig.InteriorStyle = {
 	Enabled = true,
-	Money = {  -- жёлтый: тёплый мрамор, латунь, изумрудный бархат
+	Money = {  -- жёлтый: тёмный мрамор, латунь, изумрудный бархат
 		Wall      = Color3.fromHex("#252B45"),  -- синий графит
-		Floor     = Color3.fromHex("#C9B08C"),  -- светлый тёплый мрамор (шахматка)
-		FloorAlt  = Color3.fromHex("#6B5137"),  -- тёмный орех
+		Floor     = Color3.fromHex("#6B5137"),  -- v6.3.1: весь пол — тёмный ореховый мрамор
+		FloorAlt  = Color3.fromHex("#6B5137"),  -- (из двух цветов оставлен тёмный)
 		FloorMat  = Enum.Material.Marble,       -- v6.3: полированный мрамор
 		Trim      = Color3.fromHex("#C08A1E"),  -- латунь
 		Accent    = Color3.fromHex("#FFC642"),  -- золото
 		Light     = Color3.fromHex("#FFE3A8"),  -- тёплый свет
 	},
-	Research = { -- синий: фарфор, сталь, лабораторное стекло
+	Research = { -- синий: тёмный мрамор, сталь, лабораторное стекло
 		Wall      = Color3.fromHex("#182A45"),
-		Floor     = Color3.fromHex("#A9C0D2"),  -- светлый холодный мрамор
+		Floor     = Color3.fromHex("#2F4E69"),  -- v6.3.1: весь пол — тёмный синий мрамор
 		FloorAlt  = Color3.fromHex("#2F4E69"),
 		FloorMat  = Enum.Material.Marble,
 		Trim      = Color3.fromHex("#5FA8D8"),
 		Accent    = Color3.fromHex("#35C9F2"),
 		Light     = Color3.fromHex("#CFE8FF"),
 	},
-	Upgrade = {  -- фиолетовый: аметистовый мрамор, биолюминесценция
+	Upgrade = {  -- фиолетовый: тёмный аметистовый мрамор, биолюминесценция
 		Wall      = Color3.fromHex("#241C3E"),
-		Floor     = Color3.fromHex("#5A4784"),
+		Floor     = Color3.fromHex("#241C3A"),  -- v6.3.1: весь пол — тёмный аметистовый мрамор
 		FloorAlt  = Color3.fromHex("#241C3A"),
 		FloorMat  = Enum.Material.Marble,
 		Trim      = Color3.fromHex("#A855F7"),
