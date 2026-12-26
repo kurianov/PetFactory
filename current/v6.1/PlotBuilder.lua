@@ -1776,18 +1776,17 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 
 		local function column(x, z, baseC, shaftC, capC)
 			local plan = {}
-			cylP(plan, Vector3.new(x, floorY + 0.28, z), 1.4, 0.56, "Y", baseC, Enum.Material.Marble, "MkColumnBase", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 0.28, z), 1.1, 0.56, "Y", baseC, Enum.Material.Marble, "MkColumnBase", { shadow = true })
 			local shaftBottom = floorY + 0.56
 			local shaftTop = ceilY - 0.5
-			cylP(plan, Vector3.new(x, (shaftBottom + shaftTop) / 2, z), 1.0, shaftTop - shaftBottom, "Y", shaftC, Enum.Material.Marble, "MkColumnShaft", { shadow = true })
-			cylP(plan, Vector3.new(x, floorY + 1.08, z), 1.1, 0.22, "Y", gold, Enum.Material.Metal, "MkColumnBand")
-			cylP(plan, Vector3.new(x, ceilY - 0.27, z), 1.5, 0.5, "Y", capC, Enum.Material.Metal, "MkColumnCapital", { shadow = true })
+			cylP(plan, Vector3.new(x, (shaftBottom + shaftTop) / 2, z), 0.8, shaftTop - shaftBottom, "Y", shaftC, Enum.Material.Marble, "MkColumnShaft", { shadow = true })
+			cylP(plan, Vector3.new(x, floorY + 1.08, z), 0.9, 0.22, "Y", gold, Enum.Material.Metal, "MkColumnBand")
+			cylP(plan, Vector3.new(x, ceilY - 0.27, z), 1.25, 0.5, "Y", capC, Enum.Material.Metal, "MkColumnCapital", { shadow = true })
 			return commit(plan)
 		end
-		column(-21.15, -15.1, brass, cream, brass)
-		column(21.15, -15.1, brass, cream, brass)
-		column(-21.15, 15.1, brass, cream, brass)
-		column(21.15, 15.1, brass, cream, brass)
+		column(-20.75, -15.0, brass, cream, brass)
+		column(-20.75, 15.0, brass, cream, brass)
+		column(20.75, 15.0, brass, cream, brass)
 
 		-- Пилястры: ствол вынесен вперёд старых настенных полос (v6.2.5).
 		local function pilaster(sx, z, shaftC, capC, trimC)
@@ -1797,7 +1796,7 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			block(plan, Vector3.new(xShaft, (bottom + top) / 2, z), Vector3.new(0.18, top - bottom, 0.92), shaftC, Enum.Material.WoodPlanks, "MkPilaster", { shadow = true })
 			local xb = sx * (innerX - 0.13)
 			block(plan, Vector3.new(xb, floorY + 0.21, z), Vector3.new(0.26, 0.42, 1.16), capC, Enum.Material.Marble, "MkPilasterBase")
-			block(plan, Vector3.new(xb, top + 0.21, z), Vector3.new(0.28, 0.42, 1.2), capC, Enum.Material.Metal, "MkPilasterCap")
+			block(plan, Vector3.new(sx * (innerX - 0.14), top + 0.21, z), Vector3.new(0.28, 0.42, 1.2), capC, Enum.Material.Metal, "MkPilasterCap")
 			block(plan, Vector3.new(sx * (innerX - 0.53), (bottom + top) / 2 + 0.4, z), Vector3.new(0.06, top - bottom - 1.6, 0.16), trimC, Enum.Material.Metal, "MkPilasterTrim")
 			return commit(plan)
 		end
@@ -1871,10 +1870,10 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		-- Золотая медаль-эмблема «$» на полу у входа.
 		do
 			local plan = {}
-			local cx, cz = 0, -15.05
-			cylP(plan, Vector3.new(cx, floorY + 0.03, cz), 2.1, 0.06, "Y", emeraldD, Enum.Material.Marble, "MkBankMedallion", { allowDoor = true })
-			ringP(plan, Vector3.new(cx, floorY + 0.062, cz), 1.06, 8, 0.07, gold, Enum.Material.Neon, "MkBankMedallionRing", { allowDoor = true })
-			local face = cylP(plan, Vector3.new(cx, floorY + 0.062, cz), 1.86, 0.064, "Y", Color3.fromHex("#10141F"), Enum.Material.Metal, "MkBankMedallionFace", { allowDoor = true })
+			local cx, cz = 0, -14.9
+			cylP(plan, Vector3.new(cx, floorY + 0.03, cz), 1.8, 0.06, "Y", emeraldD, Enum.Material.Marble, "MkBankMedallion", { allowDoor = true })
+			ringP(plan, Vector3.new(cx, floorY + 0.062, cz), 0.86, 8, 0.07, gold, Enum.Material.Neon, "MkBankMedallionRing", { allowDoor = true })
+			local face = cylP(plan, Vector3.new(cx, floorY + 0.062, cz), 1.62, 0.064, "Y", Color3.fromHex("#10141F"), Enum.Material.Metal, "MkBankMedallionFace", { allowDoor = true })
 			face.text = "$"
 			face.textFace = Enum.NormalId.Top
 			face.textColor = gold
@@ -1989,10 +1988,10 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			cylP(plan, Vector3.new(x, (top + 0.26 + ceilY - 0.05) / 2, z), 0.07, ceilY - 0.05 - (top + 0.2), "Y", Color3.fromHex("#4A5261"), Enum.Material.Metal, "MkVineRod")
 			return commit(plan)
 		end
-		vine(-21.7, 4.5, 13.7, 10.3, Color3.fromHex("#3E9A63"))
-		vine(-21.7, 12.9, 13.7, 10.3, Color3.fromHex("#3E9A63"))
-		vine(21.7, -12.6, 13.7, 10.3, Color3.fromHex("#3E9A63"))
-		vine(21.7, 12.8, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(-20.9, 4.5, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(-20.9, 12.9, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(20.9, -12.6, 13.7, 10.3, Color3.fromHex("#3E9A63"))
+		vine(20.9, 12.8, 13.7, 10.3, Color3.fromHex("#3E9A63"))
 
 		-- Уголки биолюминесцентных грибов в кадках.
 		local function planting(x, z, potC, rimC, capC, cap2, cap3, withLight: boolean)
@@ -2168,9 +2167,19 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 		jelly(15.0, 14.3, 12.8, crystalC)
 
 		-- Неоновые жилы на боковых стенах.
+		-- Линия у стены; старую настенную полосу (y 5.85..6.15) обходит
+		-- двумя отрезками, чтобы не спорить с декор-набором v6.2.5.
 		local function wallLine(sx, z, y0, y1, color)
 			local plan = {}
-			block(plan, Vector3.new(sx * (innerX - 0.06), (y0 + y1) / 2, z), Vector3.new(0.1, y1 - y0, 0.18), color, Enum.Material.Neon, "MkBioWallLine", { pulse = 0.1 })
+			local x = sx * (innerX - 0.06)
+			if y0 < 6.2 and y1 > 5.8 then
+				if 5.72 - y0 > 0.6 then
+					block(plan, Vector3.new(x, (y0 + 5.72) / 2, z), Vector3.new(0.1, 5.72 - y0, 0.18), color, Enum.Material.Neon, "MkBioWallLine", { pulse = 0.1 })
+				end
+				block(plan, Vector3.new(x, (6.28 + y1) / 2, z), Vector3.new(0.1, y1 - 6.28, 0.18), color, Enum.Material.Neon, "MkBioWallLine", { pulse = 0.1 })
+			else
+				block(plan, Vector3.new(x, (y0 + y1) / 2, z), Vector3.new(0.1, y1 - y0, 0.18), color, Enum.Material.Neon, "MkBioWallLine", { pulse = 0.1 })
+			end
 			return commit(plan)
 		end
 		wallLine(-1, -14.6, 4.2, 13.8, teal)
@@ -2203,11 +2212,11 @@ local function buildMakeover(m: Model, cf: CFrame, L, config)
 			commit(plan)
 		end
 
-		-- Девиз над залом на задней стене.
+		-- Девиз над экраном биолаборатории (правый верх задней стены).
 		do
 			local plan = {}
-			block(plan, Vector3.new(2.0, 14.35, 16.0), Vector3.new(10.2, 2.5, 0.14), purple, Enum.Material.Metal, "MkQuoteFrame", { shadow = true })
-			local face = block(plan, Vector3.new(2.0, 14.35, 15.91), Vector3.new(9.8, 2.1, 0.08), deep, Enum.Material.SmoothPlastic, "MkQuoteFace")
+			block(plan, Vector3.new(12.2, 14.2, 16.0), Vector3.new(8.0, 2.3, 0.14), purple, Enum.Material.Metal, "MkQuoteFrame", { shadow = true })
+			local face = block(plan, Vector3.new(12.2, 14.2, 15.91), Vector3.new(7.6, 1.9, 0.08), deep, Enum.Material.SmoothPlastic, "MkQuoteFace")
 			face.text = "ЭВОЛЮЦИЯ НЕ ЖДЁТ"
 			face.textFace = Enum.NormalId.Front
 			face.textColor = pale
