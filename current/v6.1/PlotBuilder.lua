@@ -609,23 +609,41 @@ end
 local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, plotIndex: number)
 	local X, Z = L.size.X, L.size.Z
 	local hx, hz = X / 2, Z / 2
-	local frameColor = config.color("Shell4")
-	local pilasterColor = config.color("Pilaster")
 	local frontFace = -(hz + 0.42)
+	-- v7.4: входная группа в цветах и материале концепции каждого цеха.
+	local theme = ({
+		Money = {
+			frame = Color3.fromHex("#9A7434"), trim = Color3.fromHex("#E0B15A"),
+			pilaster = Color3.fromHex("#E9DCC0"), pilasterCap = Color3.fromHex("#E0B15A"), pilasterDx = 11.0,
+			signBg = Color3.fromHex("#2A1F14"), signText = accent, signW = math.min(X * 0.44, 22), signH = 2.60, signY = DOOR_TOP + 1.90,
+			canopy = Color3.fromHex("#3B2C1E"), coping = Color3.fromHex("#E0B15A"), doorNeon = accent,
+		},
+		Research = {
+			frame = Color3.fromHex("#5F82A2"), trim = Color3.fromHex("#8FB0CC"),
+			pilaster = Color3.fromHex("#3E6288"), pilasterCap = Color3.fromHex("#35C9F2"), pilasterDx = 15.2,
+			signBg = Color3.fromHex("#0B2238"), signText = accent, signW = math.min(X * 0.44, 22), signH = 2.60, signY = DOOR_TOP + 1.90,
+			canopy = Color3.fromHex("#2C4866"), coping = Color3.fromHex("#35C9F2"), doorNeon = accent,
+		},
+		Upgrade = {
+			frame = Color3.fromHex("#3A2D5C"), trim = Color3.fromHex("#9B7BD4"),
+			signBg = Color3.fromHex("#1A1230"), signText = Color3.fromHex("#D8B4FE"), signW = 14.4, signH = 1.65, signY = 15.95,
+			canopy = nil, doorNeon = Color3.fromHex("#D8B4FE"),
+		},
+	})[L.key]
 
 	-- Портал двери.
 	for _, sx in { -1, 1 } do
 		part({
 			pos = cf * CFrame.new(sx * (DOOR_W / 2 + 0.35), (FLOOR_TOP + DOOR_TOP) / 2, frontFace),
 			size = Vector3.new(0.50, DOOR_TOP - FLOOR_TOP, 0.28),
-			color = frameColor, material = Enum.Material.Metal,
+			color = theme.frame, material = Enum.Material.Metal,
 			name = "DoorJamb", shadow = true, parent = m,
 		})
 	end
 	part({
 		pos = cf * CFrame.new(0, DOOR_TOP + 0.40, frontFace),
 		size = Vector3.new(DOOR_W + 1.0, 0.32, 0.28),
-		color = frameColor, material = Enum.Material.Metal,
+		color = theme.trim, material = Enum.Material.Metal,
 		name = "DoorLintelTrim", shadow = true, parent = m,
 	})
 	part({
@@ -635,20 +653,21 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 		name = "Threshold", collide = true, shadow = true, parent = m,
 	})
 
-	-- Пилястры: широкий фасад расчленён на четыре вертикальных поля.
-	for _, sx in { -1, 1 } do
-		for _, dx in { 11.0 } do
-			local px = sx * (DOOR_W / 2 + dx)
+	-- Пилястры: у банка — мраморные с латунными капителями, у лаборатории —
+	-- стальные рёбра обшивки; у башни ДНК их заменяют готические башни.
+	if theme.pilaster then
+		for _, sx in { -1, 1 } do
+			local px = sx * (DOOR_W / 2 + theme.pilasterDx)
 			part({
 				pos = cf * CFrame.new(px, FLOOR_TOP + (DOOR_TOP - FLOOR_TOP) / 2 + 0.6, -(hz + 0.30)),
 				size = Vector3.new(1.5, DOOR_TOP - FLOOR_TOP + 1.2, 0.55),
-				color = pilasterColor, material = Enum.Material.Marble,
+				color = theme.pilaster, material = Enum.Material.Marble,
 				name = "FacadePilaster", shadow = true, parent = m,
 			})
 			part({
 				pos = cf * CFrame.new(px, DOOR_TOP + 1.35, -(hz + 0.30)),
 				size = Vector3.new(1.9, 0.45, 0.70),
-				color = accent, material = Enum.Material.Metal,
+				color = theme.pilasterCap, material = Enum.Material.Metal,
 				name = "FacadePilasterCap", shadow = true, parent = m,
 			})
 		end
@@ -657,18 +676,18 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 	-- Крупная вывеска: английское имя цеха и русский номер.
 	local signText = string.format("%s\n%s  ·  №%02d", L.signEn or "PET FACTORY", L.label, plotIndex)
 	local sign = part({
-		pos = cf * CFrame.new(0, DOOR_TOP + 1.90, frontFace),
-		size = Vector3.new(math.min(X * 0.44, 22), 2.60, 0.50),
-		color = Color3.fromHex("#0E131E"), material = Enum.Material.Metal,
+		pos = cf * CFrame.new(0, theme.signY, frontFace),
+		size = Vector3.new(theme.signW, theme.signH, 0.50),
+		color = theme.signBg, material = Enum.Material.Metal,
 		name = "LabSign", shadow = true, parent = m,
 	})
-	doubleSidedText(sign, signText, accent, "LabSignText")
+	doubleSidedText(sign, signText, theme.signText, "LabSignText")
 
 	-- Неоновая полоса над дверью.
 	local doorNeon = part({
 		pos = cf * CFrame.new(0, DOOR_TOP + 0.30, -(hz + 0.84)),
 		size = Vector3.new(DOOR_W + 1.2, 0.14, 0.14),
-		color = accent, material = Enum.Material.Neon,
+		color = theme.doorNeon, material = Enum.Material.Neon,
 		name = "DoorNeon", parent = m,
 	})
 	doorNeon.CanCollide = false
@@ -692,7 +711,7 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 		local carpetTheme = ({
 			Money    = { base = Color3.fromHex("#3B2C1E"), line = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") },
 			Research = { base = Color3.fromHex("#14324A"), line = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") },
-			Upgrade  = { base = Color3.fromHex("#241638"), line = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#5FF2D0") },
+			Upgrade  = { base = Color3.fromHex("#241638"), line = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE") },
 		})[L.key]
 		local function carpetSlab(name: string, yCenter: number, size: Vector3, zCenter: number, collide: boolean, castShadow: boolean?)
 			return part({
@@ -724,45 +743,26 @@ local function buildEntrance(m: Model, cf: CFrame, L, config, accent: Color3, pl
 		carpetPiping(1.36, 1.06, doorwayZ)
 	end
 
-	-- Навес над дверью.
-	local canopyY = DOOR_TOP + 3.85
-	local canopyZ = -(hz + 2.50)
-	part({
-		pos = cf * CFrame.new(0, canopyY, canopyZ),
-		size = Vector3.new(DOOR_W + 10.0, 0.40, 5.00),
-		color = config.color("Shell3"), material = Enum.Material.Metal,
-		name = "EntryCanopy", shadow = true, parent = m,
-	})
-	part({
-		pos = cf * CFrame.new(0, canopyY + 0.36, canopyZ),
-		size = Vector3.new(DOOR_W + 9.0, 0.16, 4.80),
-		color = accent, material = Enum.Material.SmoothPlastic,
-		name = "CanopyCoping", shadow = true, parent = m,
-	})
-
-	-- Фонари по сторонам входа (Neon-рассеиватель, без PointLight).
-	for _, sx in { -1, 1 } do
-		MapBuilder.lamp(localPoint(cf, sx * 11.8, LEVELS.PlotFloorTop, -(hz + 1.35)), accent, m, 5.2)
-	end
-
-	-- Технические болларды вместо клумб.
-	for _, sx in { -1, 1 } do
-		local px = sx * (DOOR_W / 2 + 4.5)
-		local pz = -(hz + 4.4)
+	-- Навес над дверью: у банка — ореховый с латунью, у лаборатории — стальной
+	-- с голубым кантом; у башни ДНК его заменяет готический вимперг (dressOutside).
+	if theme.canopy then
+		local canopyY = DOOR_TOP + 3.85
+		local canopyZ = -(hz + 2.50)
 		part({
-			pos = cf * CFrame.new(px, LEVELS.PlotFloorTop + 0.55, pz),
-			size = Vector3.new(0.5, 1.1, 0.5),
-			color = config.color("Shell3"), material = Enum.Material.Metal,
-			name = "Bollard", collide = true, shadow = true, parent = m,
+			pos = cf * CFrame.new(0, canopyY, canopyZ),
+			size = Vector3.new(DOOR_W + 10.0, 0.40, 5.00),
+			color = theme.canopy, material = Enum.Material.Metal,
+			name = "EntryCanopy", shadow = true, parent = m,
 		})
-		local cap = part({
-			pos = cf * CFrame.new(px, LEVELS.PlotFloorTop + 1.18, pz),
-			size = Vector3.new(0.42, 0.16, 0.42),
-			color = accent, material = Enum.Material.Neon,
-			name = "BollardCap", parent = m,
+		part({
+			pos = cf * CFrame.new(0, canopyY + 0.36, canopyZ),
+			size = Vector3.new(DOOR_W + 9.0, 0.16, 4.80),
+			color = theme.coping, material = Enum.Material.SmoothPlastic,
+			name = "CanopyCoping", shadow = true, parent = m,
 		})
-		cap.CanCollide = false
 	end
+	-- v7.4: типовые болларды и фонари убраны — их роли исполняют
+	-- концептуальные детали фасадов (колонны, пузырьковые фонари, башни).
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -772,8 +772,12 @@ end
 local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallTop: number)
 	local X, Z = L.size.X, L.size.Z
 	local hx, hz = X / 2, Z / 2
-	local d2 = config.color("Shell2")
-	local d3 = config.color("Shell3")
+	local walnut = Color3.fromHex("#3A2A1E")
+	local walnutDark = Color3.fromHex("#2E2118")
+	local brass = Color3.fromHex("#C08A1E")
+	local brassHi = Color3.fromHex("#E8BD6A")
+	local gold = Color3.fromHex("#FFC642")
+	local cream = Color3.fromHex("#EFE2C6")
 	local angle = math.rad(16)
 	local run = hx + 0.45
 	local rise = run * math.tan(angle)
@@ -781,13 +785,14 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 	local ridgeY = wallTop + rise
 	local roofDepth = Z + 0.70
 
+	-- v7.4 «Золотая ротонда»: ореховая кровля с золотыми швами и куполом-ротондой.
 	for _, sx in { -1, 1 } do
 		local tilt = -16 * sx
 		slope({
 			pos = cf * CFrame.new(sx * run / 2, wallTop + rise / 2 + 0.16, 0),
 			size = Vector3.new(slopeLen, 0.24, roofDepth),
 			tilt = tilt, tiltAxis = "Z",
-			color = d2, material = Enum.Material.Metal,
+			color = walnut, material = Enum.Material.Metal,
 			name = "RoofSlope", shadow = true, parent = m,
 		})
 		local x = sx * run * 0.58
@@ -795,7 +800,7 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 		local seam = part({
 			pos = cf * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.rad(tilt)),
 			size = Vector3.new(0.16, 0.08, Z + 0.40),
-			color = accent, material = Enum.Material.Neon,
+			color = gold, material = Enum.Material.Neon,
 			name = "RoofSeam", parent = m,
 		})
 		seam.CanCollide = false
@@ -807,7 +812,7 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 		part({
 			pos = cf * CFrame.new(sx * (hx - WALL_T / 2), wallTop + 0.10, 0),
 			size = Vector3.new(WALL_T + 0.26, 0.30, Z - 0.4),
-			color = d3, material = Enum.Material.Metal,
+			color = brass, material = Enum.Material.Metal,
 			name = "RoofEaveTrim", shadow = true, parent = m,
 		})
 	end
@@ -815,7 +820,7 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 	part({
 		pos = cf * CFrame.new(0, ridgeY + 0.34, 0),
 		size = Vector3.new(1.30, 0.36, Z + 1.0),
-		color = d3, material = Enum.Material.Metal,
+		color = brassHi, material = Enum.Material.Metal,
 		name = "RoofRidge", shadow = true, parent = m,
 	})
 
@@ -827,54 +832,65 @@ local function dressMoney(m: Model, cf: CFrame, L, config, accent: Color3, wallT
 				pos = cf * CFrame.new(sx * run / 2, wallTop + rise / 2, z) * CFrame.Angles(0, math.rad(if sx < 0 then 90 else -90), 0),
 				size = Vector3.new(0.24, rise, run),
 				shape = Enum.PartType.Wedge,
-				color = d2, material = Enum.Material.Metal,
+				color = walnutDark, material = Enum.Material.Metal,
 				name = "GableInfill", shadow = true, parent = m,
 			})
 		end
 		MapBuilder.beam(
 			localPoint(cf, -run, wallTop + 0.16, z), localPoint(cf, 0, ridgeY + 0.16, z),
 			0.22, 0.22,
-			{ color = accent, material = Enum.Material.Neon, name = "GableFascia", parent = m }
+			{ color = gold, material = Enum.Material.Neon, name = "GableFascia", parent = m }
 		)
 		MapBuilder.beam(
 			localPoint(cf, 0, ridgeY + 0.16, z), localPoint(cf, run, wallTop + 0.16, z),
 			0.22, 0.22,
-			{ color = accent, material = Enum.Material.Neon, name = "GableFascia", parent = m }
+			{ color = gold, material = Enum.Material.Neon, name = "GableFascia", parent = m }
 		)
 	end
 
-	-- Эмблема-монетa над коньком.
-	part({
-		pos = cf * CFrame.new(0, ridgeY + 1.10, 0),
-		size = Vector3.new(0.55, 1.50, 0.55),
-		color = d3, material = Enum.Material.Metal,
-		name = "CoinStand", shadow = true, parent = m,
-	})
+	-- Купол-ротонда на коньке: мраморный барабан, золотой купол, шпиль и орб.
+	local drumBottom = ridgeY + 0.52
 	cyl({
-		pos = cf * CFrame.new(0, ridgeY + 2.60, 0), diameter = 6.0, height = 0.35, axis = "Z",
-		color = d3, material = Enum.Material.Metal,
-		name = "CoinEmblem", shadow = true, parent = m,
+		pos = cf * CFrame.new(0, drumBottom + 0.60, 0), diameter = 3.4, height = 1.2,
+		color = cream, material = Enum.Material.Marble,
+		name = "CupolaDrum", shadow = true, parent = m,
 	})
-	local face = part({
-		pos = cf * CFrame.new(0, ridgeY + 2.60, -0.26),
-		size = Vector3.new(4.6, 4.6, 0.12),
-		color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic,
-		name = "CoinEmblemFace", parent = m,
+	ball({
+		pos = cf * CFrame.new(0, drumBottom + 1.2 + 0.95, 0), diameter = 3.5,
+		color = gold, material = Enum.Material.Metal,
+		name = "CupolaDome", shadow = true, parent = m,
 	})
-	doubleSidedText(face, "$", accent, "CoinEmblemText")
+	local domeTop = drumBottom + 1.2 + 0.95 + 1.75
+	cyl({
+		pos = cf * CFrame.new(0, domeTop + 0.75, 0), diameter = 0.24, height = 1.8,
+		color = brassHi, material = Enum.Material.Metal,
+		name = "CupolaSpire", shadow = true, parent = m,
+	})
+	local cupolaOrb = ball({
+		pos = cf * CFrame.new(0, domeTop + 1.8, 0), diameter = 0.62,
+		color = Color3.fromHex("#FFF1C4"), material = Enum.Material.Neon,
+		name = "CupolaOrb", parent = m,
+	})
+	cupolaOrb.CanCollide = false
+	MapBuilder.tag(cupolaOrb, "Pulse")
+	cupolaOrb:SetAttribute("PulseAmount", 0.12)
 end
 
 local function dressResearch(m: Model, cf: CFrame, L, config, accent: Color3, roofTop: number)
 	local X, Z = L.size.X, L.size.Z
 	local hx, hz = X / 2, Z / 2
-	local d2 = config.color("Shell2")
-	local d3 = config.color("Shell3")
+	local steel = Color3.fromHex("#3E6288")
+	local steelHi = Color3.fromHex("#8FB0CC")
+	local cyan = Color3.fromHex("#35C9F2")
+	local ice = Color3.fromHex("#CFE8FF")
 
+	-- v7.4 «Голубая бездна»: купол-батисфера со стальными шпангоутами,
+	-- маяком-глазом и пузырями, всплывающими у левого края.
 	for _, sx in { -1, 1 } do
 		part({
 			pos = cf * CFrame.new(sx * (hx - 0.65), roofTop + 0.62, 0),
 			size = Vector3.new(0.9, 1.24, Z - 1.3),
-			color = d3, material = Enum.Material.Metal,
+			color = steel, material = Enum.Material.Metal,
 			name = "RoofParapet", shadow = true, parent = m,
 		})
 	end
@@ -882,28 +898,29 @@ local function dressResearch(m: Model, cf: CFrame, L, config, accent: Color3, ro
 		part({
 			pos = cf * CFrame.new(0, roofTop + 0.62, sz * (hz - 0.65)),
 			size = Vector3.new(X - 1.3, 1.24, 0.9),
-			color = d3, material = Enum.Material.Metal,
+			color = steel, material = Enum.Material.Metal,
 			name = "RoofParapet", shadow = true, parent = m,
 		})
 	end
 
 	cyl({
 		pos = cf * CFrame.new(0, roofTop + 0.48, 0), diameter = 19, height = 0.8,
-		color = d2, material = Enum.Material.Metal,
+		color = Color3.fromHex("#2C4866"), material = Enum.Material.Metal,
 		name = "DomeBase", shadow = true, parent = m,
 	})
 	local dome = ball({
 		pos = cf * CFrame.new(0, roofTop + 5.15, 0),
 		size = Vector3.new(18, 10.2, 18),
-		color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.42,
+		color = Color3.fromHex("#BFEFFF"), material = Enum.Material.Glass, transparency = 0.40,
 		name = "Dome", shadow = true, parent = m,
 	})
 	dome.CanCollide = false
 	local domeCore = ball({
 		pos = cf * CFrame.new(0, roofTop + 3.3, 0), diameter = 4.2,
-		color = accent, material = Enum.Material.Neon,
+		color = cyan, material = Enum.Material.Neon,
 		name = "DomeCore", parent = m,
 	})
+	domeCore.CanCollide = false
 	MapBuilder.tag(domeCore, "Pulse")
 	domeCore:SetAttribute("PulseAmount", 0.05)
 
@@ -913,26 +930,74 @@ local function dressResearch(m: Model, cf: CFrame, L, config, accent: Color3, ro
 			localPoint(cf, math.cos(a) * 8.6, roofTop + 0.82, math.sin(a) * 8.6),
 			localPoint(cf, math.cos(a) * 1.1, roofTop + 9.8, math.sin(a) * 1.1),
 			0.22, 0.22,
-			{ color = accent, material = Enum.Material.Neon, name = "DomeRib", parent = m }
+			{ color = cyan, material = Enum.Material.Neon, name = "DomeRib", parent = m }
+		)
+		local a2 = math.rad(i * 90 + 45)
+		MapBuilder.beam(
+			localPoint(cf, math.cos(a2) * 8.6, roofTop + 0.82, math.sin(a2) * 8.6),
+			localPoint(cf, math.cos(a2) * 1.1, roofTop + 9.8, math.sin(a2) * 1.1),
+			0.24, 0.24,
+			{ color = steelHi, material = Enum.Material.Metal, name = "DomeHullRib", parent = m }
 		)
 	end
 	cyl({
 		pos = cf * CFrame.new(0, roofTop + 9.9, 0), diameter = 2.8, height = 0.38,
-		color = d3, material = Enum.Material.Metal,
+		color = steel, material = Enum.Material.Metal,
 		name = "DomeCrown", shadow = true, parent = m,
 	})
+	cyl({
+		pos = cf * CFrame.new(0, roofTop + 10.75, 0), diameter = 0.26, height = 1.4,
+		color = steelHi, material = Enum.Material.Metal,
+		name = "DomeLanternMast", parent = m,
+	})
+	local lanternOrb = ball({
+		pos = cf * CFrame.new(0, roofTop + 11.95, 0), diameter = 0.98,
+		color = Color3.fromHex("#BDEFFF"), material = Enum.Material.Neon,
+		name = "DomeLanternOrb", parent = m,
+	})
+	lanternOrb.CanCollide = false
+	MapBuilder.tag(lanternOrb, "Pulse")
+	lanternOrb:SetAttribute("PulseAmount", 0.12)
+
+	local bubbles = {
+		{ x = -9.9, y = roofTop + 3.3, z = -8.3, d = 1.30, glow = 0.42 },
+		{ x = -10.9, y = roofTop + 5.0, z = -7.5, d = 0.86, glow = 0 },
+		{ x = -9.2, y = roofTop + 6.3, z = -9.0, d = 0.62, glow = 0.24 },
+		{ x = -10.3, y = roofTop + 7.5, z = -8.0, d = 0.44, glow = 0 },
+	}
+	for _, b in bubbles do
+		local shell = ball({
+			pos = cf * CFrame.new(b.x, b.y, b.z), diameter = b.d,
+			color = ice, material = Enum.Material.Glass, transparency = 0.55,
+			name = "Bubble", parent = m,
+		})
+		shell.CanCollide = false
+		if b.glow > 0 then
+			local core = ball({
+				pos = cf * CFrame.new(b.x, b.y, b.z), diameter = b.glow * 2,
+				color = cyan, material = Enum.Material.Neon,
+				name = "BubbleGlow", parent = m,
+			})
+			core.CanCollide = false
+		end
+	end
 end
 
 local function dressUpgrade(m: Model, cf: CFrame, L, config, accent: Color3, roofTop: number)
 	local X, Z = L.size.X, L.size.Z
 	local hx, hz = X / 2, Z / 2
-	local d3 = config.color("Shell3")
+	local amethyst = Color3.fromHex("#241C3A")
+	local stone = Color3.fromHex("#2E2448")
+	local violet = Color3.fromHex("#6B34B8")
+	local lavender = Color3.fromHex("#D8B4FE")
 
+	-- v7.4 «Аметистовый собор»: средокрестие со шпилем-кристаллом,
+	-- угловые пинакли и летящие контрфорсы.
 	for _, sx in { -1, 1 } do
 		part({
 			pos = cf * CFrame.new(sx * (hx - 0.55), roofTop + 0.58, 0),
 			size = Vector3.new(0.8, 1.16, Z - 1.1),
-			color = d3, material = Enum.Material.Metal,
+			color = stone, material = Enum.Material.Metal,
 			name = "RoofParapet", shadow = true, parent = m,
 		})
 	end
@@ -940,35 +1005,524 @@ local function dressUpgrade(m: Model, cf: CFrame, L, config, accent: Color3, roo
 		part({
 			pos = cf * CFrame.new(0, roofTop + 0.58, sz * (hz - 0.55)),
 			size = Vector3.new(X - 1.1, 1.16, 0.8),
-			color = d3, material = Enum.Material.Metal,
+			color = stone, material = Enum.Material.Metal,
 			name = "RoofParapet", shadow = true, parent = m,
 		})
 	end
 
-	-- Неоновое кольцо-эмблема «молекулы» и шпиль с маяком.
+	local baseY = roofTop
 	cyl({
-		pos = cf * CFrame.new(0, roofTop + 1.40, 0), diameter = 10.2, height = 0.18,
-		color = d3, material = Enum.Material.Metal,
-		name = "TowerEmblemBase", shadow = true, parent = m,
+		pos = cf * CFrame.new(0, baseY + 0.80, 0), diameter = 6.4, height = 1.6,
+		color = amethyst, material = Enum.Material.Marble,
+		name = "SpireDrum", shadow = true, parent = m,
 	})
-	local ring = cyl({
-		pos = cf * CFrame.new(0, roofTop + 1.40, 0), diameter = 9.0, height = 0.24,
-		color = accent, material = Enum.Material.Neon,
-		name = "TowerEmblemRing", parent = m,
-	})
-	ring.CanCollide = false
 	cyl({
-		pos = cf * CFrame.new(0, roofTop + 3.20, 0), diameter = 0.42, height = 3.4,
-		color = d3, material = Enum.Material.Metal,
-		name = "TowerMast", shadow = true, parent = m,
+		pos = cf * CFrame.new(0, baseY + 1.71, 0), diameter = 6.95, height = 0.22,
+		color = violet, material = Enum.Material.Metal,
+		name = "SpireCollar", shadow = true, parent = m,
 	})
-	local tip = ball({
-		pos = cf * CFrame.new(0, roofTop + 5.10, 0), diameter = 1.3,
-		color = accent, material = Enum.Material.Neon,
-		name = "TowerBeacon", parent = m,
+	local tiers = { { size = 5.0, h = 3.0 }, { size = 3.7, h = 3.0 }, { size = 2.5, h = 3.0 }, { size = 1.4, h = 3.0 } }
+	local y = baseY + 1.82
+	for i, t in tiers do
+		part({
+			pos = cf * CFrame.new(0, y + t.h / 2, 0) * CFrame.Angles(0, math.rad(45), 0),
+			size = Vector3.new(t.size, t.h, t.size),
+			color = if i % 2 == 0 then stone else amethyst,
+			material = Enum.Material.Marble,
+			name = "SpireTier", shadow = true, parent = m,
+		})
+		y += t.h
+	end
+	local crystal = ball({
+		pos = cf * CFrame.new(0, y + 0.62, 0), diameter = 1.55,
+		color = lavender, material = Enum.Material.Neon,
+		name = "SpireCrystal", parent = m,
 	})
-	MapBuilder.tag(tip, "Pulse")
-	tip:SetAttribute("PulseAmount", 0.12)
+	crystal.CanCollide = false
+	MapBuilder.tag(crystal, "Pulse")
+	crystal:SetAttribute("PulseAmount", 0.14)
+
+	local corners = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+	for _, c in corners do
+		local px, pz = c[1] * 19.6, c[2] * 14.0
+		part({
+			pos = cf * CFrame.new(px, baseY + 1.65, pz) * CFrame.Angles(0, math.rad(45), 0),
+			size = Vector3.new(1.1, 3.3, 1.1),
+			color = stone, material = Enum.Material.Metal,
+			name = "RoofPinnacle", shadow = true, parent = m,
+		})
+		local pinOrb = ball({
+			pos = cf * CFrame.new(px, baseY + 3.62, pz), diameter = 0.56,
+			color = lavender, material = Enum.Material.Neon,
+			name = "RoofPinnacleOrb", parent = m,
+		})
+		pinOrb.CanCollide = false
+		MapBuilder.tag(pinOrb, "Pulse")
+		pinOrb:SetAttribute("PulseAmount", 0.08)
+		MapBuilder.beam(
+			localPoint(cf, px, baseY + 2.9, pz),
+			localPoint(cf, c[1] * 1.8, baseY + 4.05, c[2] * 1.8),
+			0.34, 0.34,
+			{ color = violet, material = Enum.Material.Metal, name = "FlyingButtress", parent = m }
+		)
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v7.4 НАРУЖНЫЙ ОБЛИК ЦЕХОВ: фасады и боковые стены в стиле
+--  интерьерных концепций (портик-ротонда банка, иллюминаторы
+--  «Голубой бездны», готический портал и башни «Аметистового собора»).
+-- ═══════════════════════════════════════════════════════════════
+local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wallTop: number, roofTop: number)
+	local X, Z = L.size.X, L.size.Z
+	local hx, hz = X / 2, Z / 2
+	local frontFace = -(hz + 0.42)
+
+	if L.key == "Money" then
+		local cream = Color3.fromHex("#E9DCC0")
+		local walnut = Color3.fromHex("#33261B")
+		local brass = Color3.fromHex("#C08A1E")
+		local brassHi = Color3.fromHex("#E8BD6A")
+		local gold = Color3.fromHex("#FFC642")
+		local warm = Color3.fromHex("#FFE3A8")
+
+		-- Портик: две мраморные колонны с тёплыми лампами.
+		for _, sx in { -1, 1 } do
+			local cx, cz = sx * 9.4, -20.9
+			part({
+				pos = cf * CFrame.new(cx, 1.25, cz), size = Vector3.new(1.5, 0.5, 1.5),
+				color = cream, material = Enum.Material.Marble,
+				name = "PorticoBase", collide = true, shadow = true, parent = m,
+			})
+			cyl({
+				pos = cf * CFrame.new(cx, 8.15, cz), diameter = 1.02, height = 13.3,
+				color = cream, material = Enum.Material.Marble,
+				name = "PorticoColumn", collide = true, shadow = true, parent = m,
+			})
+			part({
+				pos = cf * CFrame.new(cx, 15.025, cz), size = Vector3.new(1.45, 0.45, 1.45),
+				color = brassHi, material = Enum.Material.Metal,
+				name = "PorticoCapital", shadow = true, parent = m,
+			})
+			local lamp = ball({
+				pos = cf * CFrame.new(cx, 14.5, cz - 0.86), diameter = 0.52,
+				color = warm, material = Enum.Material.Neon,
+				name = "PorticoLamp", parent = m,
+			})
+			lamp.CanCollide = false
+			MapBuilder.tag(lamp, "Pulse")
+			lamp:SetAttribute("PulseAmount", 0.10)
+		end
+
+		-- Фронтон над портиком: латунный контур, тёмное дерево, медальон «$».
+		local pz = -21.0
+		local pBaseY, pRise, pHalf = 15.9, 2.7, 11.2
+		for _, sx in { -1, 1 } do
+			part({
+				pos = cf * CFrame.new(sx * pHalf / 2, pBaseY + pRise / 2, pz) * CFrame.Angles(0, math.rad(if sx < 0 then 90 else -90), 0),
+				size = Vector3.new(0.44, pRise, pHalf),
+				shape = Enum.PartType.Wedge, color = walnut, material = Enum.Material.Metal,
+				name = "PedimentFill", shadow = true, parent = m,
+			})
+			MapBuilder.beam(
+				localPoint(cf, sx * pHalf, pBaseY, pz - 0.3), localPoint(cf, 0, pBaseY + pRise + 0.04, pz - 0.3),
+				0.34, 0.34,
+				{ color = brassHi, material = Enum.Material.Metal, name = "PedimentTrim", parent = m }
+			)
+		end
+		MapBuilder.beam(
+			localPoint(cf, -pHalf, pBaseY, pz - 0.3), localPoint(cf, pHalf, pBaseY, pz - 0.3),
+			0.34, 0.34,
+			{ color = brassHi, material = Enum.Material.Metal, name = "PedimentBase", parent = m }
+		)
+		cyl({
+			pos = cf * CFrame.new(0, 17.2, pz - 0.30), diameter = 2.5, height = 0.2, axis = "Z",
+			color = brassHi, material = Enum.Material.Metal,
+			name = "PedimentCoin", shadow = true, parent = m,
+		})
+		local coinFace = part({
+			pos = cf * CFrame.new(0, 17.2, pz - 0.43), size = Vector3.new(1.85, 1.85, 0.08),
+			color = Color3.fromHex("#10141F"), material = Enum.Material.SmoothPlastic,
+			name = "PedimentCoinFace", parent = m,
+		})
+		doubleSidedText(coinFace, "$", gold, "PedimentCoinText")
+
+		-- Латунные канты вывески.
+		for _, sy in { -1, 1 } do
+			part({
+				pos = cf * CFrame.new(0, DOOR_TOP + 1.90 + sy * 1.36, frontFace - 0.34),
+				size = Vector3.new(math.min(X * 0.44, 22) + 0.5, 0.22, 0.26),
+				color = brassHi, material = Enum.Material.Metal,
+				name = "LabSignFrame", shadow = true, parent = m,
+			})
+		end
+
+		-- Тёплые окна-витражи и латунные пилястры на левой и задней стенах.
+		for _, wz in { -10.5, 0, 10.5 } do
+			part({
+				pos = cf * CFrame.new(-(hx + 0.16), 8.6, wz), size = Vector3.new(0.32, 6.4, 3.2),
+				color = walnut, material = Enum.Material.Marble,
+				name = "BankWindowFrame", shadow = true, parent = m,
+			})
+			part({
+				pos = cf * CFrame.new(-(hx + 0.34), 8.6, wz), size = Vector3.new(0.10, 5.2, 2.2),
+				color = warm, material = Enum.Material.Neon, transparency = 0.25,
+				name = "BankWindowPane", parent = m,
+			})
+		end
+		for _, pz2 in { -13.6, -5.25, 5.25, 13.6 } do
+			part({
+				pos = cf * CFrame.new(-(hx + 0.22), 8.9, pz2), size = Vector3.new(0.4, 14.2, 0.7),
+				color = brass, material = Enum.Material.Metal,
+				name = "BankWallPilaster", shadow = true, parent = m,
+			})
+		end
+		part({
+			pos = cf * CFrame.new(-(hx + 0.22), 15.9, 0), size = Vector3.new(0.4, 0.36, 32.4),
+			color = brassHi, material = Enum.Material.Metal,
+			name = "BankCornice", shadow = true, parent = m,
+		})
+		-- Задняя стена: одно окно и золотой пояс.
+		part({
+			pos = cf * CFrame.new(0, 8.6, hz + 0.16), size = Vector3.new(3.2, 6.4, 0.32),
+			color = walnut, material = Enum.Material.Marble,
+			name = "BankWindowFrame", shadow = true, parent = m,
+		})
+		part({
+			pos = cf * CFrame.new(0, 8.6, hz + 0.34), size = Vector3.new(2.2, 5.2, 0.10),
+			color = warm, material = Enum.Material.Neon, transparency = 0.25,
+			name = "BankWindowPane", parent = m,
+		})
+		part({
+			pos = cf * CFrame.new(0, 15.9, hz + 0.22), size = Vector3.new(X - 4.0, 0.36, 0.4),
+			color = brassHi, material = Enum.Material.Metal,
+			name = "BankCornice", shadow = true, parent = m,
+		})
+	elseif L.key == "Research" then
+		local steel = Color3.fromHex("#8FB0CC")
+		local hull = Color3.fromHex("#3E6288")
+		local cyan = Color3.fromHex("#35C9F2")
+		local ice = Color3.fromHex("#CFE8FF")
+		local deep = Color3.fromHex("#1F8FC4")
+
+		-- Иллюминатор: стальной обод, светящаяся вода, стекло (и рыбка).
+		local function porthole(plane: string, x: number, y: number, z: number, diameter: number, fish: boolean?)
+			local axis = if plane == "-Z" or plane == "+Z" then "Z" else "X"
+			local s = if plane == "-Z" or plane == "-X" then -1 else 1
+			local inner = diameter - 1.0
+			local function at(dx: number, out: number, yy: number?): CFrame
+				local o = out * s
+				if axis == "Z" then
+					return cf * CFrame.new(x + dx, yy or y, z + o)
+				end
+				return cf * CFrame.new(x + o, yy or y, z + dx)
+			end
+			local rim = cyl({
+				pos = at(0, 0.16), diameter = diameter, height = 0.32, axis = axis,
+				color = steel, material = Enum.Material.Metal,
+				name = "PortholeRim", shadow = true, parent = m,
+			})
+			rim.CanCollide = false
+			local water = cyl({
+				pos = at(0, 0.27), diameter = inner, height = 0.16, axis = axis,
+				color = deep, material = Enum.Material.Neon, transparency = 0.25,
+				name = "PortholeWater", parent = m,
+			})
+			water.CanCollide = false
+			local glass = cyl({
+				pos = at(0, 0.44), diameter = inner, height = 0.10, axis = axis,
+				color = Color3.fromHex("#DFF4FF"), material = Enum.Material.Glass, transparency = 0.72,
+				name = "PortholeGlass", parent = m,
+			})
+			glass.CanCollide = false
+			if fish and plane == "-Z" then
+				local body = part({
+					pos = at(-0.5, 0.36, y + 0.35), size = Vector3.new(1.0, 0.40, 0.09),
+					color = ice, material = Enum.Material.SmoothPlastic,
+					name = "PortholeFish", parent = m,
+				})
+				body.CanCollide = false
+				local tail = part({
+					pos = at(0.12, 0.36, y + 0.35) * CFrame.Angles(0, 0, math.rad(35)),
+					size = Vector3.new(0.42, 0.34, 0.08),
+					color = ice, material = Enum.Material.SmoothPlastic,
+					name = "PortholeFishTail", parent = m,
+				})
+				tail.CanCollide = false
+			end
+		end
+
+		-- Фасад: два иллюминатора-аквариума с рыбками, откосы навеса, сонар-буй.
+		for _, sx in { -1, 1 } do
+			porthole("-Z", sx * 13.5, 12.65, -hz, 5.2, true)
+			MapBuilder.beam(
+				localPoint(cf, sx * 10.6, 12.8, -hz - 0.12), localPoint(cf, sx * 10.6, 15.22, -hz - 4.2),
+				0.28, 0.28,
+				{ color = hull, material = Enum.Material.Metal, name = "CanopyStrut", parent = m }
+			)
+		end
+		cyl({
+			pos = cf * CFrame.new(0, 15.99, -(hz + 2.5)), diameter = 2.8, height = 0.2,
+			color = hull, material = Enum.Material.Metal,
+			name = "SonarBuoyBase", shadow = true, parent = m,
+		})
+		local buoyGlass = ball({
+			pos = cf * CFrame.new(0, 17.15, -(hz + 2.5)), diameter = 2.5,
+			color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.55,
+			name = "SonarBuoyGlass", parent = m,
+		})
+		buoyGlass.CanCollide = false
+		local buoyCore = ball({
+			pos = cf * CFrame.new(0, 17.15, -(hz + 2.5)), diameter = 1.1,
+			color = cyan, material = Enum.Material.Neon,
+			name = "SonarBuoyCore", parent = m,
+		})
+		buoyCore.CanCollide = false
+		MapBuilder.tag(buoyCore, "Pulse")
+		buoyCore:SetAttribute("PulseAmount", 0.12)
+		for _, sy in { -1, 1 } do
+			part({
+				pos = cf * CFrame.new(0, DOOR_TOP + 1.90 + sy * 1.36, frontFace - 0.34),
+				size = Vector3.new(math.min(X * 0.44, 22) + 0.5, 0.22, 0.26),
+				color = steel, material = Enum.Material.Metal,
+				name = "LabSignFrame", shadow = true, parent = m,
+			})
+		end
+
+		-- Пузырьковые фонари у входа (вместо типовых ламп).
+		for _, sx in { -1, 1 } do
+			local lx, lz = sx * 11.8, -(hz + 1.35)
+			cyl({
+				pos = cf * CFrame.new(lx, 2.7, lz), diameter = 0.3, height = 3.4,
+				color = hull, material = Enum.Material.Metal,
+				name = "BubbleLampPole", collide = true, shadow = true, parent = m,
+			})
+			local lg = ball({
+				pos = cf * CFrame.new(lx, 4.8, lz), diameter = 1.1,
+				color = config.color("Glass"), material = Enum.Material.Glass, transparency = 0.55,
+				name = "BubbleLampGlass", parent = m,
+			})
+			lg.CanCollide = false
+			local lc = ball({
+				pos = cf * CFrame.new(lx, 4.8, lz), diameter = 0.44,
+				color = cyan, material = Enum.Material.Neon,
+				name = "BubbleLampCore", parent = m,
+			})
+			lc.CanCollide = false
+			MapBuilder.tag(lc, "Pulse")
+			lc:SetAttribute("PulseAmount", 0.14)
+		end
+
+		-- Боковые стены и корма: иллюминаторы и световые полосы обшивки.
+		porthole("+X", hx, 9.2, -7.5, 4.4, false)
+		porthole("+X", hx, 9.2, 7.5, 4.4, false)
+		part({
+			pos = cf * CFrame.new(hx + 0.07, 15.15, 0), size = Vector3.new(0.12, 0.18, 31.5),
+			color = cyan, material = Enum.Material.Neon, name = "HullStrip", parent = m,
+		})
+		porthole("-X", -hx, 9.2, 0, 5.4, false)
+		part({
+			pos = cf * CFrame.new(-(hx + 0.07), 15.15, 0), size = Vector3.new(0.12, 0.18, 31.5),
+			color = cyan, material = Enum.Material.Neon, name = "HullStrip", parent = m,
+		})
+		porthole("+Z", 0, 9.4, hz, 4.6, false)
+		part({
+			pos = cf * CFrame.new(0, 15.15, hz + 0.07), size = Vector3.new(31.5, 0.18, 0.12),
+			color = cyan, material = Enum.Material.Neon, name = "HullStrip", parent = m,
+		})
+	else
+		-- Upgrade — «Аметистовый собор».
+		local amethyst = Color3.fromHex("#241C3A")
+		local dark = Color3.fromHex("#1E1832")
+		local stone = Color3.fromHex("#2E2448")
+		local violet = Color3.fromHex("#6B34B8")
+		local neonViolet = Color3.fromHex("#A855F7")
+		local lavender = Color3.fromHex("#D8B4FE")
+		local light = Color3.fromHex("#E3C8FF")
+
+		-- Стрельчатая арка портала с замковым кристаллом.
+		for _, sx in { -1, 1 } do
+			MapBuilder.beam(
+				localPoint(cf, sx * 6.05, 11.92, -17.46), localPoint(cf, 0, 14.55, -17.46),
+				0.34, 0.34,
+				{ color = neonViolet, material = Enum.Material.Neon, name = "GothicArch", parent = m }
+			)
+		end
+		local keystone = ball({
+			pos = cf * CFrame.new(0, 14.62, -17.5), diameter = 0.78,
+			color = light, material = Enum.Material.Neon,
+			name = "GothicKeystone", parent = m,
+		})
+		keystone.CanCollide = false
+		MapBuilder.tag(keystone, "Pulse")
+		keystone:SetAttribute("PulseAmount", 0.12)
+
+		-- Две башни-пинакля, фланкирующие портал.
+		for _, sx in { -1, 1 } do
+			local tx, tz = sx * 15.6, -18.0
+			part({
+				pos = cf * CFrame.new(tx, 1.65, tz), size = Vector3.new(3.1, 1.3, 3.1),
+				color = dark, material = Enum.Material.Marble,
+				name = "TowerBase", collide = true, shadow = true, parent = m,
+			})
+			part({
+				pos = cf * CFrame.new(tx, 8.5, tz), size = Vector3.new(2.3, 12.4, 2.3),
+				color = amethyst, material = Enum.Material.Marble,
+				name = "TowerShaft", collide = true, shadow = true, parent = m,
+			})
+			part({
+				pos = cf * CFrame.new(tx, 14.925, tz), size = Vector3.new(2.9, 0.45, 2.9),
+				color = violet, material = Enum.Material.Metal,
+				name = "TowerBelt", shadow = true, parent = m,
+			})
+			part({
+				pos = cf * CFrame.new(tx, 16.15, tz), size = Vector3.new(1.7, 2.0, 1.7),
+				color = dark, material = Enum.Material.Marble,
+				name = "TowerLantern", shadow = true, parent = m,
+			})
+			local glow = part({
+				pos = cf * CFrame.new(tx, 16.15, tz - 0.89), size = Vector3.new(0.72, 1.25, 0.1),
+				color = lavender, material = Enum.Material.Neon,
+				name = "TowerLanternGlow", parent = m,
+			})
+			glow.CanCollide = false
+			MapBuilder.tag(glow, "Pulse")
+			glow:SetAttribute("PulseAmount", 0.08)
+			part({
+				pos = cf * CFrame.new(tx, 19.45, tz) * CFrame.Angles(0, math.rad(45), 0), size = Vector3.new(1.2, 4.6, 1.2),
+				color = stone, material = Enum.Material.Metal,
+				name = "TowerSpire", shadow = true, parent = m,
+			})
+			local orb = ball({
+				pos = cf * CFrame.new(tx, 22.05, tz), diameter = 0.68,
+				color = lavender, material = Enum.Material.Neon,
+				name = "TowerOrb", parent = m,
+			})
+			orb.CanCollide = false
+			MapBuilder.tag(orb, "Pulse")
+			orb:SetAttribute("PulseAmount", 0.12)
+		end
+
+		-- Вимперг над порталом с окном-розой.
+		local gy = 17.0
+		local gh, gp = 5.35, 10.6
+		for _, sx in { -1, 1 } do
+			MapBuilder.beam(
+				localPoint(cf, sx * gp, gy, -17.5), localPoint(cf, 0, gy + gh, -17.5),
+				0.38, 0.38,
+				{ color = neonViolet, material = Enum.Material.Neon, name = "WimpergTrim", parent = m }
+			)
+		end
+		MapBuilder.beam(
+			localPoint(cf, -gp, gy, -17.5), localPoint(cf, gp, gy, -17.5),
+			0.34, 0.34,
+			{ color = violet, material = Enum.Material.Metal, name = "WimpergBase", parent = m }
+		)
+		local finial = part({
+			pos = cf * CFrame.new(0, gy + gh + 0.65, -17.5), size = Vector3.new(0.24, 1.55, 0.24),
+			color = light, material = Enum.Material.Neon,
+			name = "WimpergFinial", parent = m,
+		})
+		finial.CanCollide = false
+		MapBuilder.tag(finial, "Pulse")
+		finial:SetAttribute("PulseAmount", 0.10)
+
+		-- Роза вимперга: тёмный диск, сияющее стекло, спицы и ядро.
+		cyl({
+			pos = cf * CFrame.new(0, 19.6, -17.56), diameter = 3.3, height = 0.22, axis = "Z",
+			color = dark, material = Enum.Material.Marble,
+			name = "WimpergRoseBack", shadow = true, parent = m,
+		})
+		local roseGlass = cyl({
+			pos = cf * CFrame.new(0, 19.6, -17.69), diameter = 2.65, height = 0.10, axis = "Z",
+			color = neonViolet, material = Enum.Material.Neon, transparency = 0.10,
+			name = "WimpergRoseGlass", parent = m,
+		})
+		roseGlass.CanCollide = false
+		for _, ang in { 0, 45, 90, 135 } do
+			part({
+				pos = cf * CFrame.new(0, 19.6, -17.75) * CFrame.Angles(0, 0, math.rad(ang)),
+				size = Vector3.new(0.14, 2.55, 0.08),
+				color = dark, material = Enum.Material.Metal,
+				name = "WimpergRoseSpoke", parent = m,
+			})
+		end
+		local roseCore = cyl({
+			pos = cf * CFrame.new(0, 19.6, -17.80), diameter = 1.05, height = 0.10, axis = "Z",
+			color = light, material = Enum.Material.Neon,
+			name = "WimpergRoseCore", parent = m,
+		})
+		roseCore.CanCollide = false
+		MapBuilder.tag(roseCore, "Pulse")
+		roseCore:SetAttribute("PulseAmount", 0.12)
+
+		-- Лавандовые канты вывески.
+		for _, sy in { -1, 1 } do
+			part({
+				pos = cf * CFrame.new(0, 15.95 + sy * 0.925, frontFace - 0.34),
+				size = Vector3.new(15.3, 0.2, 0.26),
+				color = violet, material = Enum.Material.Metal,
+				name = "LabSignFrame", shadow = true, parent = m,
+			})
+		end
+
+		-- Боковые стены: контрфорсы, ланцетные окна, неоновая полоса.
+		for _, sx in { -1, 1 } do
+			for _, bz in { -11.6, 11.6 } do
+				part({
+					pos = cf * CFrame.new(sx * (hx + 0.22), 7.9, bz), size = Vector3.new(0.44, 13.2, 0.92),
+					color = Color3.fromHex("#2D2447"), material = Enum.Material.Marble,
+					name = "GothicButtress", shadow = true, parent = m,
+				})
+			end
+			for _, lz in { -5.7, 5.7 } do
+				part({
+					pos = cf * CFrame.new(sx * (hx + 0.15), 7.6, lz), size = Vector3.new(0.3, 6.6, 1.9),
+					color = Color3.fromHex("#1B1430"), material = Enum.Material.Marble,
+					name = "GothicLancetFrame", shadow = true, parent = m,
+				})
+				local pane = part({
+					pos = cf * CFrame.new(sx * (hx + 0.34), 7.6, lz), size = Vector3.new(0.1, 5.5, 1.05),
+					color = violet, material = Enum.Material.Neon,
+					name = "GothicLancet", parent = m,
+				})
+				pane.CanCollide = false
+			end
+			part({
+				pos = cf * CFrame.new(sx * (hx + 0.07), 15.15, 0), size = Vector3.new(0.1, 0.16, 31.5),
+				color = neonViolet, material = Enum.Material.Neon, name = "GothicStrip", parent = m,
+			})
+		end
+
+		-- Алтарная (задняя) стена: большая роза.
+		cyl({
+			pos = cf * CFrame.new(0, 9.2, hz + 0.16), diameter = 6.8, height = 0.26, axis = "Z",
+			color = dark, material = Enum.Material.Marble,
+			name = "ApseRoseBack", shadow = true, parent = m,
+		})
+		local apseGlass = cyl({
+			pos = cf * CFrame.new(0, 9.2, hz + 0.31), diameter = 5.8, height = 0.12, axis = "Z",
+			color = violet, material = Enum.Material.Neon,
+			name = "ApseRoseGlass", parent = m,
+		})
+		apseGlass.CanCollide = false
+		for _, ang in { 0, 45, 90, 135 } do
+			part({
+				pos = cf * CFrame.new(0, 9.2, hz + 0.38) * CFrame.Angles(0, 0, math.rad(ang)),
+				size = Vector3.new(0.16, 5.5, 0.1),
+				color = dark, material = Enum.Material.Metal,
+				name = "ApseRoseSpoke", parent = m,
+			})
+		end
+		local apseCore = cyl({
+			pos = cf * CFrame.new(0, 9.2, hz + 0.40), diameter = 1.4, height = 0.10, axis = "Z",
+			color = light, material = Enum.Material.Neon,
+			name = "ApseRoseCore", parent = m,
+		})
+		apseCore.CanCollide = false
+		MapBuilder.tag(apseCore, "Pulse")
+		apseCore:SetAttribute("PulseAmount", 0.12)
+	end
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -3031,6 +3585,7 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	end
 
 	buildEntrance(m, labFrame, L, config, accent, plotIndex)
+	dressOutside(m, labFrame, L, config, accent, wallTop, roofTop)
 	buildInterior(m, labFrame, L, config)
 	buildDeco(m, labFrame, L, config)
 	buildVault(m, labFrame, L, config)
@@ -3631,8 +4186,7 @@ function PlotBuilder.build(index: number, config): Model
 			plotSlab("PathMainBrassThin", sx * 4.55, cz, 0.12, len, 1.185, 0.05, brass, Enum.Material.Metal)
 		end
 		plotSlab("PathMainSpine", 0, cz, 0.16, len - 0.5, 1.25, 0.08, accent.color, Enum.Material.Neon, { pulse = 0.07 })
-		for k = 0, 4 do
-			local mz = -70.5 + k * 11.25
+		for _, mz in { -68.0, -49.5, -31.0 } do
 			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.27, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
 			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.30, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
 			topDisc(frame, 0, mz, 0.62, 0.06, 1.33, accent.color, Enum.Material.Neon, "PathMainMedalDot", model)
@@ -3644,7 +4198,9 @@ function PlotBuilder.build(index: number, config): Model
 	local pathThemes = {
 		PathSideL = { base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8") },
 		PathSideR = { base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF") },
-		PathBack  = { base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#5FF2D0") },
+		-- v7.4: бирюзовая окантовка у фиолетовой дорожки читалась как «синяя»;
+		-- теперь кант и печати — светло-аметистовые, в тон баннеру и собору.
+		PathBack  = { base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE") },
 	}
 	do
 		local sideEndInner = 19.05
@@ -3665,7 +4221,7 @@ function PlotBuilder.build(index: number, config): Model
 				strip("PathPiping", mid, s * 3.49, len, 0.22, 1.225, 0.06, theme.inner, Enum.Material.Neon)
 			end
 			strip("PathSpine", mid, 0, len, 0.16, 1.27, 0.08, theme.rail, Enum.Material.Neon, { pulse = 0.06 })
-			for _, dist in { 2.45, 7.25 } do
+			for _, dist in { 4.85 } do
 				local a = a0 + dir * dist
 				strip("PathMedalRim", a, 0, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
 				strip("PathMedal", a, 0, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
@@ -3687,15 +4243,15 @@ function PlotBuilder.build(index: number, config): Model
 
 	local axes = {
 		{ a = 0,            rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#7DE8FF"), base = Color3.fromHex("#14324A") }, -- Research (+X)
-		{ a = math.pi / 2,  rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#5FF2D0"), base = Color3.fromHex("#241638") }, -- Upgrade (+Z)
+		{ a = math.pi / 2,  rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#D8B4FE"), base = Color3.fromHex("#241638") }, -- Upgrade (+Z)
 		{ a = math.pi,      rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFE3A8"), base = Color3.fromHex("#3B2C1E") }, -- Money (−X)
 		{ a = -math.pi / 2, rail = accent.color,             inner = lighten(accent.color, 0.6), base = Color3.fromHex("#1A2233") }, -- Gate (−Z)
 	}
 
-	-- 6а. Безель: 16 латунных рисок (нечётные деления) и 4 больших ромба
+	-- 6а. Безель: 8 латунных рисок (через 45°) и 4 больших ромба
 	-- на диагоналях; оси свободны для дорожек-рек.
 	do
-		for k = 1, 31, 2 do
+		for k = 2, 30, 4 do
 			local a = k * (2 * math.pi / 32)
 			plotSlab("PlazaBezelTick", math.cos(a) * 19.2, math.sin(a) * 19.2, 1.05, 0.24, 1.28, 0.06, brass, Enum.Material.Metal, { yaw = -a })
 		end
