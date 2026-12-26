@@ -975,55 +975,58 @@ local function dressResearch(m: Model, cf: CFrame, L, config, accent: Color3, ro
 	MapBuilder.tag(lanternOrb, "Pulse")
 	lanternOrb:SetAttribute("PulseAmount", 0.12)
 
-	local bubbles = {
-		{ x = -9.9, y = roofTop + 3.3, z = -8.3, d = 1.30, glow = 0.42 },
-		{ x = -10.9, y = roofTop + 5.0, z = -7.5, d = 0.86, glow = 0 },
-		{ x = -9.2, y = roofTop + 6.3, z = -9.0, d = 0.62, glow = 0.24 },
-		{ x = -10.3, y = roofTop + 7.5, z = -8.0, d = 0.44, glow = 0 },
-		{ x = 9.6, y = roofTop + 3.8, z = -8.6, d = 1.05, glow = 0.32 },
-		{ x = 10.6, y = roofTop + 5.5, z = -7.8, d = 0.72, glow = 0 },
-		{ x = 9.0, y = roofTop + 6.9, z = -9.2, d = 0.52, glow = 0 },
+	-- Пузыри поднимаются зеркальными стаями с обеих сторон купола.
+	local bubbleSpecs = {
+		{ x = 9.9, y = 3.3, z = -8.3, d = 1.30, glow = 0.42 },
+		{ x = 10.9, y = 5.0, z = -7.5, d = 0.86, glow = 0 },
+		{ x = 9.2, y = 6.3, z = -9.0, d = 0.62, glow = 0.24 },
+		{ x = 10.3, y = 7.5, z = -8.0, d = 0.44, glow = 0 },
 	}
-	for _, b in bubbles do
-		local shell = ball({
-			pos = cf * CFrame.new(b.x, b.y, b.z), diameter = b.d,
-			color = ice, material = Enum.Material.Glass, transparency = 0.55,
-			name = "Bubble", parent = m,
-		})
-		shell.CanCollide = false
-		if b.glow > 0 then
-			local core = ball({
-				pos = cf * CFrame.new(b.x, b.y, b.z), diameter = b.glow * 2,
-				color = cyan, material = Enum.Material.Neon,
-				name = "BubbleGlow", parent = m,
+	for _, sx in { -1, 1 } do
+		for _, b in bubbleSpecs do
+			local bx, by = sx * b.x, roofTop + b.y
+			local shell = ball({
+				pos = cf * CFrame.new(bx, by, b.z), diameter = b.d,
+				color = ice, material = Enum.Material.Glass, transparency = 0.55,
+				name = "Bubble", parent = m,
 			})
-			core.CanCollide = false
+			shell.CanCollide = false
+			if b.glow > 0 then
+				local core = ball({
+					pos = cf * CFrame.new(bx, by, b.z), diameter = b.glow * 2,
+					color = cyan, material = Enum.Material.Neon,
+					name = "BubbleGlow", parent = m,
+				})
+				core.CanCollide = false
+			end
 		end
 	end
-	-- Сонар-диск на правом скате крыши (напротив пузырей).
-	cyl({
-		pos = cf * CFrame.new(15.5, roofTop + 0.25, -9.0), diameter = 1.6, height = 0.5,
-		color = steel, material = Enum.Material.Metal,
-		name = "SonarBase", shadow = true, parent = m,
-	})
-	cyl({
-		pos = cf * CFrame.new(15.5, roofTop + 1.6, -9.0), diameter = 0.26, height = 2.2,
-		color = steelHi, material = Enum.Material.Metal,
-		name = "SonarMast", parent = m,
-	})
-	cyl({
-		pos = cf * CFrame.new(15.2, roofTop + 2.62, -8.8) * CFrame.Angles(math.rad(-35), 0, math.rad(25)),
-		diameter = 2.8, height = 0.22, color = Color3.fromHex("#BFEFFF"), material = Enum.Material.Metal,
-		name = "SonarDish", shadow = true, parent = m,
-	})
-	local sonarOrb = ball({
-		pos = cf * CFrame.new(14.87, roofTop + 3.33, -9.35), diameter = 0.42,
-		color = cyan, material = Enum.Material.Neon,
-		name = "SonarOrb", parent = m,
-	})
-	sonarOrb.CanCollide = false
-	MapBuilder.tag(sonarOrb, "Pulse")
-	sonarOrb:SetAttribute("PulseAmount", 0.12)
+	-- Пара сонар-дисков на скатах крыши (зеркально по сторонам купола).
+	for _, sx in { -1, 1 } do
+		cyl({
+			pos = cf * CFrame.new(sx * 16.3, roofTop + 0.25, -9.0), diameter = 1.6, height = 0.5,
+			color = steel, material = Enum.Material.Metal,
+			name = "SonarBase", shadow = true, parent = m,
+		})
+		cyl({
+			pos = cf * CFrame.new(sx * 16.3, roofTop + 1.6, -9.0), diameter = 0.26, height = 2.2,
+			color = steelHi, material = Enum.Material.Metal,
+			name = "SonarMast", parent = m,
+		})
+		cyl({
+			pos = cf * CFrame.new(sx * 16.0, roofTop + 2.62, -8.8) * CFrame.Angles(math.rad(-35), 0, math.rad(25 * sx)),
+			diameter = 2.8, height = 0.22, color = Color3.fromHex("#BFEFFF"), material = Enum.Material.Metal,
+			name = "SonarDish", shadow = true, parent = m,
+		})
+		local sonarOrb = ball({
+			pos = cf * CFrame.new(sx * 15.67, roofTop + 3.33, -9.35), diameter = 0.42,
+			color = cyan, material = Enum.Material.Neon,
+			name = "SonarOrb", parent = m,
+		})
+		sonarOrb.CanCollide = false
+		MapBuilder.tag(sonarOrb, "Pulse")
+		sonarOrb:SetAttribute("PulseAmount", 0.12)
+	end
 end
 
 local function dressUpgrade(m: Model, cf: CFrame, L, config, accent: Color3, roofTop: number)
@@ -1391,14 +1394,16 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 		buoyCore.CanCollide = false
 		MapBuilder.tag(buoyCore, "Pulse")
 		buoyCore:SetAttribute("PulseAmount", 0.12)
-		-- Пузырьки, всплывающие от сонар-буя.
-		for _, fb in { { 0.95, 18.85, 0.5 }, { -0.6, 19.95, 0.36 }, { 0.35, 20.85, 0.26 } } do
-			local bb = ball({
-				pos = cf * CFrame.new(fb[1], fb[2], buoyZ + 0.25), diameter = fb[3],
-				color = ice, material = Enum.Material.Glass, transparency = 0.45,
-				name = "BuoyBubble", parent = m,
-			})
-			bb.CanCollide = false
+		-- Пузырьки, всплывающие симметричной парой от сонар-буя.
+		for _, sx in { -1, 1 } do
+			for _, fb in { { 0.95, 18.85, 0.46 }, { 0.5, 20.0, 0.34 } } do
+				local bb = ball({
+					pos = cf * CFrame.new(sx * fb[1], fb[2], buoyZ + 0.25), diameter = fb[3],
+					color = ice, material = Enum.Material.Glass, transparency = 0.45,
+					name = "BuoyBubble", parent = m,
+				})
+				bb.CanCollide = false
+			end
 		end
 		for _, sy in { -1, 1 } do
 			part({
@@ -4073,9 +4078,8 @@ function PlotBuilder.totem(plotFrame: CFrame, index: number, config, parent: Ins
 			{ x = -3.15, z = CZ, color = Color3.fromHex("#FFC642") },
 		}
 		for _, d in docks do
-			topDisc(plotFrame, d.x, d.z, 0.82, 0.16, 1.78, brassHi, Enum.Material.Metal, "ConsoleDockBase", console)
 			local orb = ball({
-				pos = plotFrame * CFrame.new(d.x, 2.06, d.z), diameter = 0.46,
+				pos = plotFrame * CFrame.new(d.x, 1.98, d.z), diameter = 0.46,
 				color = d.color, material = Enum.Material.Neon, name = "ConsoleDockOrb", parent = console,
 			})
 			orb.CanCollide = false
@@ -4412,7 +4416,6 @@ function PlotBuilder.build(index: number, config): Model
 		plotSlab("PathMainRunner", 0, cz, 4.7, len, 1.20, 0.10, navy, Enum.Material.Marble)
 		for _, sx in { -1, 1 } do
 			plotSlab("PathMainBrass", sx * 2.23, cz, 0.2, len, 1.225, 0.06, brass, Enum.Material.Metal)
-			plotSlab("PathMainBrassThin", sx * 4.55, cz, 0.12, len, 1.185, 0.05, brass, Enum.Material.Metal)
 		end
 		plotSlab("PathMainSpine", 0, cz, 0.16, len - 0.5, 1.25, 0.08, accent.color, Enum.Material.Neon, { pulse = 0.07 })
 		for _, mz in { -65.35, -32.35 } do
@@ -4450,14 +4453,13 @@ function PlotBuilder.build(index: number, config): Model
 				strip("PathPiping", mid, s * 3.49, len, 0.22, 1.225, 0.06, theme.inner, Enum.Material.Neon)
 			end
 			strip("PathSpine", mid, 0, len, 0.16, 1.27, 0.08, theme.rail, Enum.Material.Neon, { pulse = 0.06 })
-			for _, dist in { 4.85 } do
-				local a = a0 + dir * dist
-				strip("PathMedalRim", a, 0, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
-				strip("PathMedal", a, 0, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
-				local dx, dz = 0, a
-				if not alongZ then dx, dz = a, 0 end
-				topDisc(frame, dx, dz, 0.62, 0.06, 1.35, theme.rail, Enum.Material.Neon, "PathMedalDot", model)
-			end
+			-- Печать ровно по центру ковра (симметрично относительно ступеней и площади).
+			local a = mid
+			strip("PathMedalRim", a, 0, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
+			strip("PathMedal", a, 0, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
+			local mdx, mdz = 0, a
+			if not alongZ then mdx, mdz = a, 0 end
+			topDisc(frame, mdx, mdz, 0.62, 0.06, 1.35, theme.rail, Enum.Material.Neon, "PathMedalDot", model)
 		end
 		buildCarpet("PathSideL", -29.745, -sideEndInner, false)
 		buildCarpet("PathSideR", 29.745, sideEndInner, false)
@@ -4477,16 +4479,12 @@ function PlotBuilder.build(index: number, config): Model
 		{ a = -math.pi / 2, rail = accent.color,             inner = lighten(accent.color, 0.6), base = Color3.fromHex("#1A2233") }, -- Gate (−Z)
 	}
 
-	-- 6а. Безель: 8 латунных рисок (через 45°) и 4 больших ромба
-	-- на диагоналях; оси свободны для дорожек-рек.
+	-- 6а. Безель: 8 латунных рисок (через 45°); оси свободны для дорожек-рек,
+	-- диагонали отмечены бирюзовыми розетками.
 	do
 		for k = 2, 30, 4 do
 			local a = k * (2 * math.pi / 32)
 			plotSlab("PlazaBezelTick", math.cos(a) * 19.2, math.sin(a) * 19.2, 1.05, 0.24, 1.28, 0.06, brass, Enum.Material.Metal, { yaw = -a })
-		end
-		for _, k in { 4, 12, 20, 28 } do
-			local a = k * (2 * math.pi / 32)
-			plotSlab("PlazaBezelPoint", math.cos(a) * 18.9, math.sin(a) * 18.9, 1.75, 0.46, 1.30, 0.07, brassHi, Enum.Material.Metal, { yaw = -a })
 		end
 	end
 
