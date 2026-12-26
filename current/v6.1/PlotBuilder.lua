@@ -1433,7 +1433,7 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 			local gem = part({
 				pos = cf * CFrame.new(sx * 9.6, 3.15, -19.1) * CFrame.Angles(0, math.rad(45), 0),
 				size = Vector3.new(0.52, 1.9, 0.52),
-				color = Color3.fromHex("#C084FC"), material = Enum.Material.Neon,
+				color = Color3.fromHex("#8B4BE0"), material = Enum.Material.Neon,
 				name = "CrystalPlinthGem", parent = m,
 			})
 			gem.CanCollide = false
@@ -1587,8 +1587,8 @@ local function dressOutside(m: Model, cf: CFrame, L, config, accent: Color3, wal
 				-- Стрельчатое завершение ланцета.
 				for _, sz in { -1, 1 } do
 					MapBuilder.beam(
-						localPoint(cf, sx * (hx + 0.36), 10.9, lz + sz * 0.55),
-						localPoint(cf, sx * (hx + 0.36), 11.95, lz),
+						localPoint(cf, sx * (hx + 0.36), 10.42, lz + sz * 0.55),
+						localPoint(cf, sx * (hx + 0.36), 11.72, lz),
 						0.16, 0.16,
 						{ color = lavender, material = Enum.Material.Neon, name = "GothicLancetTip", parent = m }
 					)
