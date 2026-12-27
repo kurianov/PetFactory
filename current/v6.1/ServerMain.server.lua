@@ -217,32 +217,83 @@ do
 	-- Двор: каменное основание 2×CourtHalf (260×260) на уровне улицы.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
 
-	-- Дорожки двора v8.22: снова простая серая плита в оттенке своей базы —
-	-- без мрамора, неона и медальонов после выхода из базы (мраморная аллея
-	-- остаётся только внутри участка, PathMain). Дорожка идёт по лучу
-	-- «центр хаба → ворота участка»: к воротам она подходит под углом к оси
-	-- PathMain (излом, как до v8.20), а к кругу хаба выходит точно на луче
-	-- к телепорт-паду своего участка (r = 84). Верх RingInteriorTop (0.08 над
-	-- двором), ширина WalkWidth 12; от r = hubR - 3 (под кольцом брусчатки
-	-- хаба) до ворот + 1.6 (под полом участка, скрыто).
+	-- Дорожки двора v8.24: простая плита в оттенке забора своей базы — без
+	-- мрамора, неона и медальонов после выхода из базы (мраморная аллея
+	-- остаётся внутри участка, PathMain). Дорожка идёт по лучу «центр хаба →
+	-- ворота участка» (излом, как до v8.20), но теперь полностью и заподлицо
+	-- примыкает к PathMain: у ворот — треугольный клин GateWalkKink с верхом
+	-- на уровне PathMain (PlotPathTop − BaseDrop = 0.76) и шириной ровно по
+	-- торцу плиты PathMain (EntryPathWidth 14, от угла до угла), дальше — прямая
+	-- полоса GateWalk постоянной ширины 14·cos θ ≈ 12.52, спускающаяся от 0.76
+	-- у ворот до 0.68 (RingInteriorTop) на круге хаба r = 104, где она уходит
+	-- под кольцо брусчатки (r = 90…104), и выходящая к кругу точно на луче к
+	-- телепорт-паду своего участка (r = 84).
 	local hubR = H.Radius
-	local walkW = P.WalkWidth
-	local GATE_OVERLAP = 1.6
-	local function walkStrip(name: string, dx: number, dz: number, fromR: number, toR: number, color: Color3): Part
-		local len = toR - fromR
-		local mid = (fromR + toR) / 2
-		return part({
-			pos = CFrame.new(dx * mid, walkTop / 2, dz * mid) * CFrame.Angles(0, math.atan2(dx, dz), 0),
-			size = Vector3.new(walkW, walkTop, len),
-			color = color, material = Enum.Material.SmoothPlastic,
-			name = name, collide = true, shadow = false, parent = folders.Roads,
-		})
-	end
+	local SLAB_HALF = P.EntryPathWidth / 2                  -- 7: полуширина плиты PathMain
+	local WALK_TOP = levels.PlotPathTop - P.BaseDrop        -- 0.76: верх PathMain в мире
+	local WALK_THICK = 0.26                                 -- как у плиты PathMain
+	local HUB_GATE_TOP = walkTop                            -- 0.68 у круга хаба (0.08 над двором)
+	local KINK_ROT_Z = CFrame.Angles(0, 0, math.rad(90))    -- WedgePart: треугольник в плане, толщина по вертикали
 	for i = 1, P.Count do
 		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
-		local dist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
-		local dx, dz = gate.X / dist, gate.Z / dist
-		walkStrip("GateWalk", dx, dz, hubR - 3, dist + GATE_OVERLAP, P.avenueSlabColor(i))
+		local gx, gz = gate.X, gate.Z
+		local dist = math.sqrt(gx * gx + gz * gz)
+		local ux, uz = -gx / dist, -gz / dist               -- ворота → центр хаба (наружу)
+		local px, pz = -uz, ux                              -- перпендикуляр к лучу
+		local gv = P.frame(i).RightVector                   -- вдоль линии ворот (локальная X участка)
+		local glinex, glinez = gv.X, gv.Z
+		local cosT = math.abs(glinex * px + glinez * pz)    -- |g·p| = cos угла луча с нормалью ворот (0.8944)
+		local sinT = math.abs(glinex * ux + glinez * uz)    -- |g·u| = sin того же угла (0.4472)
+		local wHalf = SLAB_HALF * cosT                      -- ≈ 6.261: полуширина полосы (торец 14 у ворот)
+		local sJoin = SLAB_HALF * sinT                      -- ≈ 3.13: стык полосы с клином (s — вдоль луча от ворот)
+		local stripeC = P.avenueSlabColor(i)
+		local ax, az = gx + SLAB_HALF * glinex, gz + SLAB_HALF * glinez   -- внешние углы торца PathMain
+		local bx, bz = gx - SLAB_HALF * glinex, gz - SLAB_HALF * glinez
+		-- B' — прямой угол клина: угол полосы на стыке (s = sJoin), лежащий снаружи
+		-- участка (за линией ворот); из двух кандидатов берём наружный.
+		local look = P.frame(i).LookVector
+		local c1x, c1z = gx + sJoin * ux + wHalf * px, gz + sJoin * uz + wHalf * pz
+		local c2x, c2z = gx + sJoin * ux - wHalf * px, gz + sJoin * uz - wHalf * pz
+		local d1 = (c1x - gx) * look.X + (c1z - gz) * look.Z
+		local d2 = (c2x - gx) * look.X + (c2z - gz) * look.Z
+		local bpx, bpz = c1x, c1z
+		if d2 > d1 then bpx, bpz = c2x, c2z end
+		-- Клин GateWalkKink: треугольник A–B–B' (A и B — углы торца PathMain,
+		-- правый угол в B'), верх плоский 0.76 — заподлицо с плитой PathMain.
+		local eax, eaz = ax - bpx, az - bpz
+		local lenA = math.sqrt(eax * eax + eaz * eaz)
+		eax /= lenA
+		eaz /= lenA
+		local ebx, ebz = bx - bpx, bz - bpz
+		local lenB = math.sqrt(ebx * ebx + ebz * ebz)
+		local yaw = math.atan2(eaz, -eax)
+		local yMid = WALK_TOP - WALK_THICK / 2
+		local yawCF = CFrame.Angles(0, yaw, 0)
+		local cornerOff = yawCF * Vector3.new(lenA / 2, 0, lenB / 2)
+		local kink = part({
+			pos = CFrame.new(Vector3.new(bpx, yMid, bpz) - cornerOff) * yawCF * KINK_ROT_Z,
+			size = Vector3.new(WALK_THICK, lenA, lenB),
+			color = stripeC, material = Enum.Material.SmoothPlastic,
+			name = "GateWalkKink", collide = true, shadow = false, parent = folders.Roads,
+		})
+		kink.Shape = Enum.PartType.Wedge
+		-- Полоса GateWalk: от стыка B–B' (s = sJoin, верх 0.76) до sEnd скрыто
+		-- под кольцом брусчатки хаба; верх линейно спускается до 0.68 на круге r=104.
+		local sHub = dist - hubR
+		local sEnd = sHub + 2.2
+		local slope = (WALK_TOP - HUB_GATE_TOP) / (sHub - sJoin)
+		local mLen = sEnd - sJoin
+		local sMid = (sJoin + sEnd) / 2
+		local nVec = Vector3.new(slope * ux, 1, slope * uz).Unit
+		local lDir = Vector3.new(ux, -slope, uz).Unit
+		local vX = nVec:Cross(lDir).Unit
+		local topMid = Vector3.new(gx + sMid * ux, WALK_TOP - slope * (sMid - sJoin), gz + sMid * uz)
+		part({
+			pos = CFrame.fromMatrix(topMid - nVec * (WALK_THICK / 2), vX, nVec, vX:Cross(nVec)),
+			size = Vector3.new(2 * wHalf, WALK_THICK, mLen),
+			color = stripeC, material = Enum.Material.SmoothPlastic,
+			name = "GateWalk", collide = true, shadow = false, parent = folders.Roads,
+		})
 	end
 	-- Четыре угловые клумбы-сада во дворе (симметрия поворота 90°).
 	local bedOff = court - 36

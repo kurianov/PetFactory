@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.23-flush-bases-fence-avenue"
+MapConfig.Version = "8.24-clean-fences-flush-kink"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1089,6 +1089,9 @@ end
 -- градиент направлен по нормали круга в устье, поэтому у круга аллея сходится с
 -- брусчаткой заподлицо, а в плоскости ворот её верх = 1.16 + bank * x — ровно та же
 -- наклонная плоскость продолжается внутри участка аллеей PathMain (без стыка).
+-- v8.24: не используется — PathMain плоский (верх 0.76 в мире), а дорожка двора
+-- GateWalk в ServerMain сама стыкуется с ним клином GateWalkKink (функция
+-- оставлена для справки и обратной совместимости).
 function MapConfig.Plots.avenueBank(index: number): number
 	local P = MapConfig.Plots
 	local half = P.Size.X / 2

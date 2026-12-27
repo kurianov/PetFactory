@@ -4455,14 +4455,27 @@ local function buildGateTheme(theme, frame, model, accent)
 	local gateZ = -63.5
 	local R45 = CFrame.Angles(0, 0, math.rad(45))
 	-- Рама баннера ворот (сквозная, видна с обеих сторон).
+	-- v8.24: рама прилегает к доске (GateEmblem 19.8×3.9×0.5, z −63.90…−63.40)
+	-- без нахлёста: верх/низ — к её торцам (y 12.55 / 8.65), боковины — к бокам
+	-- (x ±9.90); задняя грань рамы (z −63.23) вплотную к передней грани арки.
 	local railC = theme.frame
-	k.box("GateBannerRailTop", 0, 12.68, -63.65, 20.5, 0.34, 0.84, railC, Enum.Material.Metal)
-	k.box("GateBannerRailBottom", 0, 8.52, -63.65, 20.5, 0.34, 0.84, railC, Enum.Material.Metal)
+	k.box("GateBannerRailTop", 0, 12.72, -63.65, 20.48, 0.34, 0.84, railC, Enum.Material.Metal)
+	k.box("GateBannerRailBottom", 0, 8.48, -63.65, 20.48, 0.34, 0.84, railC, Enum.Material.Metal)
 	for _, sx in { -1, 1 } do
-		k.box("GateBannerRailSide", sx * 10.08, 10.6, -63.65, 0.34, 3.82, 0.84, railC, Enum.Material.Metal)
+		k.box("GateBannerRailSide", sx * 10.07, 10.6, -63.65, 0.34, 3.90, 0.84, railC, Enum.Material.Metal)
 	end
 	-- Животное на баннере: локальный набор в его зоне слева (физический +X).
-	local ak = themeKit(frame * CFrame.new(7.75, 10.6, -63.98), model)
+	-- v8.24: барельеф целиком перед доской (задняя грань каждой детали не
+	-- заходит за лицевую грань доски z = −63.90) и в габарите участка;
+	-- parrot и rabbit слегка опущены, чтобы гребень/уши не задевали верхнюю
+	-- планку рамы (y 12.55). back — макс. выступ деталей барельефа за центр.
+	local RELIEF = {
+		cat = { back = 0.45, dy = 0 }, dog = { back = 0.445, dy = 0 }, parrot = { back = 0.40, dy = -0.10 },
+		fish = { back = 0.40, dy = 0 }, panda = { back = 0.425, dy = 0 }, fox = { back = 0.44, dy = 0 },
+		rabbit = { back = 0.40, dy = -0.06 }, frog = { back = 0.425, dy = 0 },
+	}
+	local rel = RELIEF[key] or RELIEF.cat
+	local ak = themeKit(frame * CFrame.new(7.75, 10.6 + rel.dy, -63.90 - rel.back), model)
 	local function cornerBall(color)
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
@@ -4476,40 +4489,49 @@ local function buildGateTheme(theme, frame, model, accent)
 			ak.box("GateBannerCatEar", sx * 0.82, 0.95, 0, 0.98, 0.98, 0.84, C, nil, { rot = R45 })
 			ak.box("GateBannerCatEarIn", sx * 0.82, 0.95, 0, 0.5, 0.5, 0.9, G, Enum.Material.Neon, { rot = R45 })
 			ak.orb("GateBannerCatEye", sx * 0.55, 0.06, -0.38, 0.38, Color3.fromHex("#F4FFFB"), Enum.Material.Neon)
-			k.box("GateCatPostEar", sx * 11.33, 9.45, gateZ, 1.2, 1.2, 0.8, C, nil, { rot = R45 })
+			-- v8.24: ромб стоит на колпаке столба (y 7.74), перед аркой (z −63.23)
+			k.box("GateCatPostEar", sx * 11.33, 8.59, -63.63, 1.2, 1.2, 0.8, C, nil, { rot = R45 })
 			local px = sx * 30.5
-			k.box("GatePawPad", px, 2.62, -64.93, 1.15, 0.9, 0.14, C)
-			k.box("GatePawToe", px - 0.58, 3.22, -64.93, 0.46, 0.42, 0.14, C)
-			k.box("GatePawToe", px, 3.44, -64.93, 0.48, 0.44, 0.14, C)
-			k.box("GatePawToe", px + 0.58, 3.22, -64.93, 0.46, 0.42, 0.14, C)
+			-- v8.24: лапка — накладка 0.12 на лицевой грани панели (не внутри неё),
+			-- подушечка и пальцы соприкасаются, но не пересекаются
+			k.box("GatePawPad", px, 2.62, -65.06, 1.15, 0.9, 0.12, C)
+			k.box("GatePawToe", px - 0.58, 3.28, -65.06, 0.46, 0.42, 0.12, C)
+			k.box("GatePawToe", px, 3.29, -65.06, 0.48, 0.44, 0.12, C)
+			k.box("GatePawToe", px + 0.58, 3.28, -65.06, 0.46, 0.42, 0.12, C)
 		end
 		ak.orb("GateBannerCatNose", 0, -0.28, -0.42, 0.3, G)
 		cornerBall(C)
 	elseif key == "dog" then
 		ak.cyl("GateBannerDogHead", 0, 0, 0, 2.5, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		for _, sx in { -1, 1 } do
-			ak.orb("GateBannerDogEar", sx * 1.22, 0.18, 0.02, 0.95, Color3.fromHex("#B86A38"))
-			ak.orb("GateBannerDogEar", sx * 1.48, -0.5, 0.02, 0.8, Color3.fromHex("#B86A38"))
+			ak.orb("GateBannerDogEar", sx * 1.22, 0.18, 0.0, 0.85, Color3.fromHex("#B86A38"))
+			ak.orb("GateBannerDogEar", sx * 1.42, -0.5, 0.0, 0.75, Color3.fromHex("#B86A38"))
 			ak.orb("GateBannerDogEye", sx * 0.6, 0.22, -0.4, 0.3, Color3.fromHex("#1A1410"))
-			k.orb("GateDogPostOrb", sx * 11.33, 9.3, gateZ, 0.95, S)
+			-- v8.24: шарик стоит на колпаке столба (7.74 + 0.475), перед аркой
+			k.orb("GateDogPostOrb", sx * 11.33, 8.215, -63.705, 0.95, S)
 			local px = sx * 30.5
-			k.box("GateDogBone", px, 2.85, -64.93, 1.55, 0.34, 0.14, S)
+			-- v8.24: косточка-накладка 0.12 на панели; стержень 1.08 впритык к
+			-- четырём концам-шарикам (без нахлёста), концы касаются друг друга
+			k.box("GateDogBone", px, 2.85, -65.06, 1.08, 0.34, 0.12, S)
 			for _, dx in { -0.78, 0.78 } do
-				for _, dy in { -0.17, 0.17 } do
-					k.box("GateDogBoneEnd", px + dx, 2.85 + dy, -64.93, 0.48, 0.44, 0.14, S)
+				for _, dy in { -0.22, 0.22 } do
+					k.box("GateDogBoneEnd", px + dx, 2.85 + dy, -65.06, 0.48, 0.44, 0.12, S)
 				end
 			end
 		end
-		ak.orb("GateBannerDogMuzzle", 0, -0.35, -0.32, 1.0, S)
-		ak.orb("GateBannerDogNose", 0, -0.28, -0.74, 0.4, D)
+		ak.orb("GateBannerDogMuzzle", 0, -0.35, -0.32, 0.9, S)
+		ak.orb("GateBannerDogNose", 0, -0.28, -0.62, 0.4, D)
 		ak.box("GateBannerDogTongue", 0, -0.95, -0.46, 0.34, 0.56, 0.18, theme.extra)
 		cornerBall(S)
 	elseif key == "parrot" then
 		-- v8.9.3: попугай-какаду и на баннере ворот: хохолок из 5 перьев, белые щёки
 		-- с оранжевыми пятнами, крупные глаза, загнутый клюв с восковицей.
+		-- v8.24: голова — плоский диск (ось Z, как у остальных зверей) вместо шара,
+		-- который пробивал доску насквозь; детали лица прижаты к лицевой грани
+		-- диска и не выходят за габарит участка (z ≥ −65.20).
 		local beak = Color3.fromHex("#FF9F1C")
 		local beakDark = Color3.fromHex("#C56A12")
-		ak.orb("GateBannerParrotHead", 0, 0, 0, 2.2, C)
+		ak.cyl("GateBannerParrotHead", 0, 0, 0, 2.2, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		local crest = {
 			{ -0.8, 0.95, theme.extra3 }, { -0.4, 1.15, theme.extra2 }, { 0, 1.25, theme.extra },
 			{ 0.4, 1.15, theme.extra2 }, { 0.8, 0.95, theme.extra3 },
@@ -4518,35 +4540,40 @@ local function buildGateTheme(theme, frame, model, accent)
 			ak.box("GateBannerParrotCrest", math.sin(f[1]) * 0.66, 1.08 + math.cos(f[1]) * 0.24 + (f[2] - 0.95) * 0.28, 0, 0.42, f[2], 0.42, f[3], nil, { rot = rotZ(-math.deg(f[1])) })
 		end
 		for _, sx in { -1, 1 } do
-			ak.orb("GateBannerParrotCheek", sx * 0.68, -0.28, -0.55, 0.78, Color3.fromHex("#FFF6E0"))
-			ak.orb("GateBannerParrotSpot", sx * 0.78, -0.4, -0.78, 0.36, Color3.fromHex("#FF7A3D"))
-			ak.orb("GateBannerParrotEye", sx * 0.55, 0.25, -0.80, 0.5, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
-			ak.orb("GateBannerParrotPupil", sx * 0.55, 0.25, -1.0, 0.24, Color3.fromHex("#1A1410"))
-			k.box("GateParrotPostFeather", sx * 11.33, 9.7, gateZ, 0.5, 1.7, 0.45, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 18) })
-			k.box("GateParrotPostFeather2", sx * 11.95, 9.4, gateZ, 0.42, 1.35, 0.42, S, nil, { rot = rotZ(sx * 42) })
+			ak.orb("GateBannerParrotCheek", sx * 0.68, -0.28, -0.50, 0.78, Color3.fromHex("#FFF6E0"))
+			ak.orb("GateBannerParrotSpot", sx * 0.78, -0.4, -0.70, 0.36, Color3.fromHex("#FF7A3D"))
+			ak.orb("GateBannerParrotEye", sx * 0.55, 0.25, -0.64, 0.5, Color3.fromHex("#FFFDF2"), Enum.Material.Neon)
+			ak.orb("GateBannerParrotPupil", sx * 0.55, 0.25, -0.77, 0.24, Color3.fromHex("#1A1410"))
+			-- v8.24: перья на колпаках столбов — стоят на колпаке (низ 7.74), перед
+			-- аркой (z ≤ −63.23) и не пересекаются друг с другом (x 11.33 и 12.2)
+			k.box("GateParrotPostFeather", sx * 11.33, 8.625, -63.455, 0.5, 1.7, 0.45, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 18) })
+			k.box("GateParrotPostFeather2", sx * 12.2, 8.382, -63.44, 0.42, 1.35, 0.42, S, nil, { rot = rotZ(sx * 42) })
 			local px = sx * 30.5
-			k.box("GateParrotPlaque", px, 2.9, -64.93, 0.62, 2.1, 0.14, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 24) })
-			k.box("GateParrotPlaque2", px + sx * 0.75, 2.65, -64.93, 0.52, 1.75, 0.14, if sx < 0 then S else theme.extra3, nil, { rot = rotZ(sx * 52) })
+			-- v8.24: два пера-накладки 0.12 на панели: параллельны и соприкасаются боками
+			k.box("GateParrotPlaque", px, 2.9, -65.06, 0.62, 2.1, 0.12, if sx < 0 then theme.extra else theme.extra2, nil, { rot = rotZ(sx * 24) })
+			k.box("GateParrotPlaque2", px + sx * 0.624, 2.9, -65.06, 0.52, 1.75, 0.12, if sx < 0 then S else theme.extra3, nil, { rot = rotZ(sx * 24) })
 		end
-		ak.box("GateBannerParrotBeakTop", 0, -0.18, -0.82, 0.86, 0.66, 0.66, beak)
-		ak.box("GateBannerParrotBeakHook", 0, -0.6, -0.9, 0.62, 0.62, 0.58, beak, nil, { rot = R45 })
+		ak.box("GateBannerParrotBeakTop", 0, -0.18, -0.56, 0.86, 0.66, 0.66, beak)
+		ak.box("GateBannerParrotBeakHook", 0, -0.6, -0.60, 0.62, 0.62, 0.58, beak, nil, { rot = R45 })
 		ak.box("GateBannerParrotBeakLow", 0, -0.84, -0.62, 0.48, 0.28, 0.46, beakDark)
-		ak.orb("GateBannerParrotCere", 0, 0.2, -1.0, 0.34, Color3.fromHex("#FFE8A3"))
+		ak.orb("GateBannerParrotCere", 0, 0.2, -0.72, 0.34, Color3.fromHex("#FFE8A3"))
 		cornerBall(C)
 	elseif key == "fish" then
-		ak.orb("GateBannerFishBody", 0, 0, 0, 1.85, C)
-		ak.orb("GateBannerFishBody", 0.72, 0, 0, 1.3, C)
-		ak.orb("GateBannerFishBody", -0.6, 0, 0, 1.2, C)
+		-- v8.24: тело — плоские диски (ось Z) вместо шаров: не пробивают доску насквозь
+		ak.cyl("GateBannerFishBody", 0, 0, 0, 1.85, 0.8, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerFishBody", 0.72, 0, 0, 1.3, 0.7, C, Enum.Material.SmoothPlastic, { axis = "Z" })
+		ak.cyl("GateBannerFishBody", -0.6, 0, 0, 1.2, 0.7, C, Enum.Material.SmoothPlastic, { axis = "Z" })
 		ak.box("GateBannerFishTailU", -1.32, 0.42, 0, 0.8, 0.8, 0.6, S, nil, { rot = rotZ(30) })
 		ak.box("GateBannerFishTailD", -1.32, -0.42, 0, 0.8, 0.8, 0.6, S, nil, { rot = rotZ(-30) })
 		ak.box("GateBannerFishFin", 0.05, 0.98, 0, 0.7, 0.7, 0.6, G, Enum.Material.Neon, { rot = R45 })
 		for _, sx in { -1, 1 } do
 			ak.orb("GateBannerFishEye", 0.72 + sx * 0.26, 0.26, -0.62, 0.34, Color3.fromHex("#F4FEFF"), Enum.Material.Neon)
-			ak.orb("GateBannerFishPupil", 0.72 + sx * 0.26, 0.26, -0.8, 0.17, Color3.fromHex("#0A1A24"))
-			k.box("GateFishPostFin", sx * 11.33, 9.3, gateZ, 0.95, 1.2, 0.62, G, Enum.Material.Neon, { rot = rotZ(sx * 22) })
+			ak.orb("GateBannerFishPupil", 0.72 + sx * 0.26, 0.26, -0.78, 0.17, Color3.fromHex("#0A1A24"))
+			-- v8.24: плавник на колпаке столба (низ 7.74), перед аркой (z ≤ −63.23)
+			k.box("GateFishPostFin", sx * 11.33, 8.474, -63.54, 0.95, 1.2, 0.62, G, Enum.Material.Neon, { rot = rotZ(sx * 22) })
 			local px = sx * 30.5
-			for _, b in { { -0.2, 2.5, 0.95 }, { 0.55, 3.15, 0.62 }, { -0.1, 3.7, 0.42 } } do
-				k.cyl("GateFishBubble", px + b[1], b[2], -64.93, b[3], 0.12, theme.extra, Enum.Material.Glass, { axis = "Z", transparency = 0.25 })
+			for _, b in { { -0.2, 2.5, 0.95 }, { 0.62, 3.22, 0.62 }, { -0.1, 3.7, 0.42 } } do
+				k.cyl("GateFishBubble", px + b[1], b[2], -65.06, b[3], 0.12, theme.extra, Enum.Material.Glass, { axis = "Z", transparency = 0.25 })
 			end
 		end
 		cornerBall(G)
@@ -4556,11 +4583,14 @@ local function buildGateTheme(theme, frame, model, accent)
 			ak.orb("GateBannerPandaEar", sx * 0.86, 0.95, 0, 0.85, S)
 			ak.box("GateBannerPandaPatch", sx * 0.55, 0.06, -0.4, 0.44, 0.62, 0.26, S, nil, { rot = rotZ(sx * 18) })
 			ak.orb("GateBannerPandaEye", sx * 0.55, 0.08, -0.58, 0.18, C, Enum.Material.Neon)
-			k.cyl("GatePandaBamboo", sx * 11.9, 10.9, -64.2, 0.42, 5.9, theme.extra)
-			k.box("GatePandaLeaf", sx * 12.35, 13.6, -64.2, 0.42, 1.25, 0.32, theme.extra, nil, { rot = rotZ(-sx * 38) })
-			k.box("GatePandaLeaf", sx * 12.15, 12.8, -64.2, 0.38, 1.05, 0.3, theme.extra, nil, { rot = rotZ(sx * 42) })
+			-- v8.24: бамбук стоит на колпаке столба (низ 7.74), перед аркой; листья
+			-- касаются ствола (x = 12.11) и не пересекаются друг с другом
+			k.cyl("GatePandaBamboo", sx * 11.9, 10.69, -64.2, 0.42, 5.9, theme.extra)
+			k.box("GatePandaLeaf", sx * 12.66, 13.55, -64.2, 0.42, 1.25, 0.32, theme.extra, nil, { rot = rotZ(-sx * 38) })
+			k.box("GatePandaLeaf", sx * 12.60, 12.35, -64.2, 0.38, 1.05, 0.3, theme.extra, nil, { rot = rotZ(sx * 42) })
 			local px = sx * 30.5
-			k.box("GatePandaPlaque", px, 2.9, -64.93, 1.75, 0.6, 0.14, theme.extra, nil, { rot = rotZ(sx * 28) })
+			-- v8.24: плашка-накладка 0.12 на лицевой грани панели забора
+			k.box("GatePandaPlaque", px, 2.9, -65.06, 1.75, 0.6, 0.12, theme.extra, nil, { rot = rotZ(sx * 28) })
 		end
 		ak.orb("GateBannerPandaNose", 0, -0.45, -0.42, 0.32, S)
 		cornerBall(theme.extra)
@@ -4571,15 +4601,19 @@ local function buildGateTheme(theme, frame, model, accent)
 			ak.box("GateBannerFoxEarIn", sx * 0.74, 0.95, 0, 0.58, 0.58, 0.88, S, nil, { rot = R45 })
 			ak.orb("GateBannerFoxCheek", sx * 0.52, -0.4, -0.3, 0.78, S)
 			ak.orb("GateBannerFoxEye", sx * 0.52, 0.16, -0.38, 0.28, Color3.fromHex("#1A0F09"))
-			k.orb("GateFoxPostOrb", sx * 11.33, 9.3, gateZ, 0.9, S)
+			-- v8.24: шарик стоит на колпаке столба (7.74 + 0.45), перед аркой
+			k.orb("GateFoxPostOrb", sx * 11.33, 8.19, -63.68, 0.9, S)
 			local px = sx * 30.5
-			k.box("GateFoxLeaf", px, 2.9, -64.93, 1.05, 1.75, 0.14, if sx < 0 then theme.extra else C, nil, { rot = rotZ(sx * 34) })
-			k.box("GateFoxLeafRib", px, 2.9, -64.99, 0.18, 1.6, 0.12, S, nil, { rot = rotZ(sx * 34) })
+			-- v8.24: лист-накладка 0.12 на панели + прожилка 0.06 на его лицевой
+			-- грани (суммарный выступ 0.18 ≤ 0.2 допуска аудита границ участка)
+			k.box("GateFoxLeaf", px, 2.9, -65.06, 1.05, 1.75, 0.12, if sx < 0 then theme.extra else C, nil, { rot = rotZ(sx * 34) })
+			k.box("GateFoxLeafRib", px, 2.9, -65.15, 0.18, 1.6, 0.06, S, nil, { rot = rotZ(sx * 34) })
 		end
 		ak.orb("GateBannerFoxNose", 0, -0.3, -0.62, 0.36, Color3.fromHex("#2B1710"))
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
-				k.box("FenceFinial", sx * 64.2, 5.9, sz * 64.2, 0.95, 0.95, 0.8, C, nil, { rot = R45 })
+				-- v8.24: ромб-навершие: нижний угол на колпаке (верх колпака 5.27 = 5.942 − 0.95·√2/2)
+				k.box("FenceFinial", sx * 64.2, 5.942, sz * 64.2, 0.95, 0.95, 0.8, C, nil, { rot = R45 })
 			end
 		end
 	elseif key == "rabbit" then
@@ -4589,11 +4623,14 @@ local function buildGateTheme(theme, frame, model, accent)
 			ak.box("GateBannerRabbitEarIn", sx * 0.55, 1.12, 0, 0.38, 1.15, 0.6, G, nil, { rot = rotZ(-sx * 8) })
 			ak.orb("GateBannerRabbitEye", sx * 0.55, 0.14, -0.38, 0.28, Color3.fromHex("#3A1E2E"))
 			ak.orb("GateBannerRabbitCheek", sx * 0.8, -0.32, -0.36, 0.36, Color3.fromHex("#FF9AC2"))
-			k.box("GateRabbitCarrot", sx * 11.33, 9.2, gateZ, 1.05, 1.05, 0.6, theme.extra, nil, { rot = rotZ(sx * 14) })
-			k.orb("GateRabbitCarrotTop", sx * 11.33, 10.12, gateZ, 0.58, theme.extra2)
+			-- v8.24: морковь стоит на колпаке столба (низ 7.74), перед аркой (z −63.26);
+			-- вершок касается верхнего угла моркови (центр угла смещён на 0.382)
+			k.box("GateRabbitCarrot", sx * 11.33, 8.376, -63.56, 1.05, 1.05, 0.6, theme.extra, nil, { rot = rotZ(sx * 14) })
+			k.orb("GateRabbitCarrotTop", sx * 11.712, 9.302, -63.56, 0.58, theme.extra2)
 			local px = sx * 30.5
-			k.box("GateRabbitMiniCarrot", px, 2.7, -64.93, 0.9, 0.9, 0.14, theme.extra, nil, { rot = rotZ(sx * 24 + 45) })
-			k.box("GateRabbitMiniTop", px + sx * 0.28, 3.42, -64.93, 0.5, 0.38, 0.14, theme.extra2, nil, { rot = rotZ(sx * 24) })
+			-- v8.24: мини-морковка-накладка 0.12 на лицевой грани панели забора
+			k.box("GateRabbitMiniCarrot", px, 2.7, -65.06, 0.9, 0.9, 0.12, theme.extra, nil, { rot = rotZ(sx * 24 + 45) })
+			k.box("GateRabbitMiniTop", px + sx * 0.28, 3.42, -65.06, 0.5, 0.38, 0.12, theme.extra2, nil, { rot = rotZ(sx * 24) })
 		end
 		ak.orb("GateBannerRabbitNose", 0, -0.28, -0.42, 0.3, Color3.fromHex("#FF7DAE"))
 		cornerBall(C)
@@ -4604,11 +4641,14 @@ local function buildGateTheme(theme, frame, model, accent)
 			ak.orb("GateBannerFrogLid", sx * 0.72, 0.92, 0, 0.8, C)
 			ak.orb("GateBannerFrogEye", sx * 0.72, 0.95, -0.32, 0.58, S)
 			ak.orb("GateBannerFrogPupil", sx * 0.72, 0.95, -0.56, 0.3, Color3.fromHex("#102016"))
-			k.cyl("GateFrogLily", sx * 11.33, 8.72, gateZ, 1.9, 0.24, S)
-			k.orb("GateFrogLotus", sx * 11.33, 9.02, gateZ, 0.6, theme.extra2)
+			-- v8.24: кувшинка Ø1.5 стоит на колпаке столба (низ 7.74) и не заходит
+			-- за его кромки (z −64.73…−63.23, x 10.58…12.08); цветок лежит на ней
+			k.cyl("GateFrogLily", sx * 11.33, 7.86, -63.98, 1.5, 0.24, S)
+			k.orb("GateFrogLotus", sx * 11.33, 8.28, -63.98, 0.6, theme.extra2)
 			local px = sx * 30.5
-			k.cyl("GateFrogPadPlaque", px, 2.85, -64.93, 1.75, 0.12, theme.secondary, Enum.Material.SmoothPlastic, { axis = "Z" })
-			k.cyl("GateFrogPadBubble", px + sx * 0.45, 3.35, -64.98, 0.5, 0.1, theme.extra, Enum.Material.Glass, { axis = "Z", transparency = 0.25 })
+			-- v8.24: плашка-диск 0.12 на лицевой грани панели, пузырёк 0.06 — на плашке
+			k.cyl("GateFrogPadPlaque", px, 2.85, -65.06, 1.75, 0.12, theme.secondary, Enum.Material.SmoothPlastic, { axis = "Z" })
+			k.cyl("GateFrogPadBubble", px + sx * 0.45, 3.35, -65.15, 0.5, 0.06, theme.extra, Enum.Material.Glass, { axis = "Z", transparency = 0.25 })
 		end
 		cornerBall(C)
 	end
@@ -5161,9 +5201,14 @@ function PlotBuilder.build(index: number, config): Model
 	end
 
 	-- 3. Цельный вид забора: секции приходят в столбы, но не пересекают их.
+	-- v8.24: забор и ворота стоят на каменном цоколе (PlotBorderTop 1.08) и не
+	-- утоплены в него: низ панелей/столбов/колонн = borderTop, верх прежний.
 	local fenceBottom = floorTop
+	local fenceBase = borderTop
 	local fenceH = P.FenceHeight
-	local fenceY = fenceBottom + fenceH / 2
+	local fenceTop = fenceBottom + fenceH            -- 4.40: прежний верх панелей
+	local panelH = fenceTop - fenceBase              -- 3.32
+	local fenceY = fenceBase + panelH / 2
 	local fenceColor = theme.fence
 	local function fence(x: number, z: number, size: Vector3, name: string?)
 		return part({
@@ -5173,9 +5218,9 @@ function PlotBuilder.build(index: number, config): Model
 		})
 	end
 
-	fence(0, half - ft / 2, Vector3.new(P.Size.X - 2 * postW, fenceH, ft))
+	fence(0, half - ft / 2, Vector3.new(P.Size.X - 2 * postW, panelH, ft))
 	for _, sx in { -1, 1 } do
-		fence(sx * (half - ft / 2), 0, Vector3.new(ft, fenceH, P.Size.Y - 2 * postW))
+		fence(sx * (half - ft / 2), 0, Vector3.new(ft, panelH, P.Size.Y - 2 * postW))
 	end
 	local gatePostCenter = gateHalf + 1.25 + 0.08
 	local leftEnd = -(gatePostCenter + 1.25)
@@ -5183,16 +5228,20 @@ function PlotBuilder.build(index: number, config): Model
 	local frontW = leftEnd - leftStart
 	for _, sx in { -1, 1 } do
 		local cx = sx < 0 and (leftStart + leftEnd) / 2 or -((leftStart + leftEnd) / 2)
-		fence(cx, -(half - ft / 2), Vector3.new(frontW, fenceH, ft))
+		fence(cx, -(half - ft / 2), Vector3.new(frontW, panelH, ft))
 	end
 
 	-- Четыре угловые колонны и шапки вместо крестообразного нахлёста.
+	-- v8.24: столб от цоколя (1.08) до низа колпака (4.97) — 3.89, колпак лежит
+	-- на столбе вплотную (без зазора 0.02), шапки-финиалы — на колпаке (5.27).
+	local postTop = fenceTop + 0.57                    -- 4.97
+	local postH = postTop - fenceBase                  -- 3.89
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			local x, z = sx * (half - postW / 2), sz * (half - postW / 2)
 			part({
-				pos = frame * CFrame.new(x, fenceBottom + (fenceH + 0.55) / 2, z),
-				size = Vector3.new(postW, fenceH + 0.55, postW),
+				pos = frame * CFrame.new(x, fenceBase + postH / 2, z),
+				size = Vector3.new(postW, postH, postW),
 				color = theme.post, material = Enum.Material.SmoothPlastic,
 				name = "FencePost", collide = true, shadow = true, parent = model,
 			})
@@ -5208,11 +5257,14 @@ function PlotBuilder.build(index: number, config): Model
 	end
 
 	-- 4. Ворота: симметричные колонны, ровная перемычка, двусторонняя вывеска.
+	-- v8.24: колонны от цоколя (1.08) до колпака (7.40) — высота 6.32; арка лежит
+	-- на колпаках (низ 7.74) и сдвинута за раму баннера (z −63.23…−62.03, в
+	-- габарите колпака z −65…−62): рама баннера касается арки, но не пересекает её.
 	local gateZ = -(half - 1.5)
 	for _, sx in { -1, 1 } do
 		local gx = sx * gatePostCenter
 		part({
-			pos = frame * CFrame.new(gx, 4.20, gateZ), size = Vector3.new(2.5, 6.4, 2.5),
+			pos = frame * CFrame.new(gx, fenceBase + 3.16, gateZ), size = Vector3.new(2.5, 6.32, 2.5),
 			color = theme.post, material = Enum.Material.SmoothPlastic,
 			name = "GatePost", collide = true, shadow = true, parent = model,
 		})
@@ -5223,7 +5275,7 @@ function PlotBuilder.build(index: number, config): Model
 		})
 	end
 	part({
-		pos = frame * CFrame.new(0, 8.0, gateZ), size = Vector3.new(P.GateWidth + 5.0, 1.0, 1.2),
+		pos = frame * CFrame.new(0, 8.24, gateZ + 0.87), size = Vector3.new(P.GateWidth + 5.0, 1.0, 1.2),
 		color = theme.arch, material = Enum.Material.Metal,
 		name = "GateArch", shadow = true, parent = model,
 	})
@@ -5339,14 +5391,18 @@ function PlotBuilder.build(index: number, config): Model
 		end
 	end
 
-	-- 5а. v8.23: аллея внутри участка от ворот до площади — наклонная плоскость
-	-- (верх 1.16 + bank * x в локальной системе участка) с плитой цвета забора
-	-- (theme.fence), тёмным мрамором 7.2, неоновыми кантами и жилой того же
-	-- цвета, печатями в тон забора. Снаружи (после выхода из базы) мрамора нет:
-	-- там простая дорожка двора GateWalk (тоже цвета забора), которая идёт к
-	-- воротам под углом (излом, как до v8.20) и ведёт к телепорт-паду.
+	-- 5а. v8.24: аллея внутри участка от ворот до площади — плоская плита
+	-- (верх 1.16 в локальной системе участка = 0.76 в мире) цвета забора
+	-- (theme.fence), тёмный мрамор 7.2, неоновые канты и жила того же цвета,
+	-- печати в тон забора. Торец плиты — точно в линии ворот; снаружи (после
+	-- выхода из базы) мрамора нет: там дорожка двора GateWalk (тоже цвета
+	-- забора) с клином GateWalkKink, который примыкает к торцу заподлицо по
+	-- всей ширине 14 и уходит по лучу к телепорт-паду (излом, как до v8.20).
 	do
-		local bank = P.avenueBank(index)
+		-- v8.24: аллея внутри участка плоская (bank = 0): верх PathMain 1.16 в
+		-- локальной системе = 0.76 в мире, ровно как у клина GateWalkKink —
+		-- дорожки у ворот сходятся заподлицо по всей ширине 14.
+		local bank = 0
 		local nVec = Vector3.new(-bank, 1, 0).Unit
 		local vX = Vector3.new(1, bank, 0).Unit
 		local vZ = Vector3.new(0, 0, 1)
@@ -5363,11 +5419,12 @@ function PlotBuilder.build(index: number, config): Model
 		local z0, z1 = -half, pz - 19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
-		-- плита 14: от плоскости ворот до круга площади (край уходит под безель);
-		-- v8.22: торец плиты на 0.02 выступает за кромку участка, чтобы не
-		-- совпадать с плоскостью каменного цоколя (PlotBorder) — без z-fighting.
+		-- плита 14: от линии ворот (z = −half, торец точно в плоскости ворот —
+		-- к нему вплотную примыкает клин GateWalkKink) до круга площади (край
+		-- уходит под безель). Торец не выступает за участок: в плоскости ворот
+		-- он стыкуется с клином, а не с цоколем.
 		local slabEnd = pz - trimR + 2.0
-		local slabZ0 = z0 - 0.02
+		local slabZ0 = z0
 		local slabLen = slabEnd - slabZ0
 		bankPart("PathMain", Vector3.new(0, pathTop, (slabZ0 + slabEnd) / 2), 14, slabLen, 0.26, PATH_GATE.slab, Enum.Material.SmoothPlastic, true, true)
 		bankPart("PathMainRunner", Vector3.new(0, 1.20, cz), 7.2, len, 0.10, PATH_GATE.base, Enum.Material.Marble)
