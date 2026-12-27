@@ -5115,7 +5115,12 @@ end
 -- ═══════════════════════════════════════════════════════════════
 function PlotBuilder.build(index: number, config): Model
 	local P = config.Plots
-	local frame = P.frame(index)
+	-- v8.23: базы стоят на одном уровне с площадкой двора: весь участок строится
+	-- в прежней локальной системе высот и опускается на P.BaseDrop (0.40) —
+	-- PlotFloorTop 1.00 становится 0.60, заподлицо с каменным основанием двора
+	-- (RingRoadTop 0.60); цоколь PlotBorder идёт от −0.40 до 0.68 и выступает над
+	-- двором бордюром 0.08, PathMain — 0.76, мраморный бегунок — 0.80.
+	local frame = P.frame(index) * CFrame.new(0, -(P.BaseDrop or 0), 0)
 	local accent = P.accent(index)
 	local theme = plotTheme(accent)
 	local model = MapBuilder.model(string.format("Plot_%02d", index), nil, Enum.ModelStreamingMode.Atomic)
@@ -5261,12 +5266,16 @@ function PlotBuilder.build(index: number, config): Model
 	local PATH_BANK = { slab = Color3.fromHex("#C9B896"), base = Color3.fromHex("#3B2C1E"), rail = Color3.fromHex("#FFC642"), inner = Color3.fromHex("#FFC642") }
 	local PATH_RESEARCH = { slab = Color3.fromHex("#A3BFD4"), base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#35C9F2") }
 	local PATH_UPGRADE = { slab = Color3.fromHex("#B7A9D6"), base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#A855F7") }
+	-- v8.23: аллея «пульт → выход» (PathMain и GateWalk после излома) — цвета
+	-- забора участка (theme.fence; те же hex, что MapConfig.Plots.fenceColor):
+	-- плита-дорожка под мрамором и её окантовка, неоновые канты, жила и печати.
 	local PATH_GATE = {
-		slab = P.avenueSlabColor(index), -- v8.21: серая плита с оттенком цвета базы (как GateWalk)
+		slab = theme.fence,
 		base = Color3.fromHex("#161E2E"),
-		rail = accent.color,
-		inner = accent.color,
+		rail = theme.fence,
+		inner = theme.fence,
 	}
+	local PATH_GATE_MEDAL = lighten(theme.fence, 0.5) -- v8.23: светлая половина печати — в тон забора
 	local pathSlabC = { PathMain = PATH_GATE.slab, PathSideL = PATH_BANK.slab, PathSideR = PATH_RESEARCH.slab, PathBack = PATH_UPGRADE.slab }
 
 	-- 5. Дорожки с верхом 1.16; бордюры расположены рядом, не поверх полотна.
@@ -5330,11 +5339,12 @@ function PlotBuilder.build(index: number, config): Model
 		end
 	end
 
-	-- 5а. v8.22: аллея внутри участка от ворот до площади — наклонная плоскость
-	-- (верх 1.16 + bank * x) с плитой в оттенке базы, тёмным мрамором 7.2,
-	-- неоновыми кантами и жилой, звёздами-медальонами. Снаружи (после выхода
-	-- из базы) мрамора нет: там простая серая дорожка двора GateWalk, которая
-	-- идёт к воротам под углом (излом, как до v8.20) и ведёт к телепорт-паду.
+	-- 5а. v8.23: аллея внутри участка от ворот до площади — наклонная плоскость
+	-- (верх 1.16 + bank * x в локальной системе участка) с плитой цвета забора
+	-- (theme.fence), тёмным мрамором 7.2, неоновыми кантами и жилой того же
+	-- цвета, печатями в тон забора. Снаружи (после выхода из базы) мрамора нет:
+	-- там простая дорожка двора GateWalk (тоже цвета забора), которая идёт к
+	-- воротам под углом (излом, как до v8.20) и ведёт к телепорт-паду.
 	do
 		local bank = P.avenueBank(index)
 		local nVec = Vector3.new(-bank, 1, 0).Unit
@@ -5376,13 +5386,13 @@ function PlotBuilder.build(index: number, config): Model
 			part({
 				pos = frame * CFrame.fromMatrix(Vector3.new(0, pathTop + 0.13, mz) - nVec * 0.05, vX45, nVec, vZ45),
 				size = Vector3.new(2.0, 0.10, 2.0),
-				color = brassHi, material = Enum.Material.Metal,
+				color = PATH_GATE.rail, material = Enum.Material.Metal, -- v8.23: цвет забора
 				name = "PathMainMedalRim", shadow = false, parent = model,
 			})
 			part({
 				pos = frame * CFrame.fromMatrix(Vector3.new(0, pathTop + 0.16, mz) - nVec * 0.05, vX45, nVec, vZ45),
 				size = Vector3.new(1.5, 0.10, 1.5),
-				color = cream, material = Enum.Material.Marble,
+				color = PATH_GATE_MEDAL, material = Enum.Material.Marble, -- v8.23: светлый тон забора
 				name = "PathMainMedal", shadow = false, parent = model,
 			})
 			topDisc(frame, 0, mz, 0.62, 0.06, pathTop + 0.19, PATH_GATE.rail, Enum.Material.Neon, "PathMainMedalDot", model)

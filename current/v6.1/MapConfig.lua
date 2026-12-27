@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.22-plinth-seam-and-avenue-kink"
+MapConfig.Version = "8.23-flush-bases-fence-avenue"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -325,6 +325,7 @@ MapConfig.Plots = {
 	PlazaTrim      = 20,      -- окаймление площади (дорожки заканчиваются на r=20)
 	PlazaOffsetZ   = -18,     -- v8.5: площадь, пульт и цеха сдвинуты к воротам (центр площади z = -18)
 	BorderWidth    = 3,       -- отмостка по периметру
+	BaseDrop       = 0.40,    -- v8.23: базы опущены на уровень площадки двора: PlotFloorTop 1.00 − BaseDrop = 0.60 = RingRoadTop
 	AuditEpsilon   = 0.2,     -- допуск аудита границ участка, studs
 	RingRadius     = nil,     -- считается ниже (= 367.7)
 
@@ -1102,11 +1103,22 @@ function MapConfig.Plots.avenueBank(index: number): number
 	return rise * (dxh / hubR) / (nz * tMouth)
 end
 
--- v8.21: плита аллеи — серый камень с лёгким оттенком цвета базы (28% accent,
--- 72% нейтральный серый #B4BBC6): «серая дорожка» в тоне своей базы; одна
--- формула для GateWalk (ServerMain) и PathMain (PlotBuilder).
+-- v8.23: цвет забора участка (те же hex, что PLOT_THEME_STYLE[...].fence в
+-- PlotBuilder): им красятся дорожка «пульт → выход» под мрамором (PathMain и
+-- GateWalk после излома), её окантовка/канты, жила и печати по центру.
+local PLOT_FENCE_HEX = {
+	["Котик"] = "#FF8585", ["Собачка"] = "#FFB574", ["Попугай"] = "#FFE066", ["Рыбка"] = "#63D2F2",
+	["Панда"] = "#E9ECF2", ["Лисёнок"] = "#FF9D5C", ["Кролик"] = "#FFC4E1", ["Лягушка"] = "#7ADB76",
+}
+function MapConfig.Plots.fenceColor(index: number): Color3
+	local name = MapConfig.Plots.accent(index).name
+	return Color3.fromHex(PLOT_FENCE_HEX[name] or "#B4BBC6")
+end
+
+-- Плита-дорожка аллеи = цвет забора своей базы; одна функция для GateWalk
+-- (ServerMain) и PathMain (PlotBuilder).
 function MapConfig.Plots.avenueSlabColor(index: number): Color3
-	return MapConfig.Plots.accent(index).color:Lerp(Color3.fromHex("#B4BBC6"), 0.72)
+	return MapConfig.Plots.fenceColor(index)
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1597,6 +1609,14 @@ function MapConfig.validate(): boolean
 	pairs += 1
 	if type(P.PlazaOffsetZ) ~= "number" or math.abs(P.PlazaOffsetZ) + P.PlazaTrim >= half - P.BorderWidth then
 		table.insert(problems, "площадь участка: PlazaOffsetZ выводит площадь за отмостку")
+	end
+	-- v8.23: базы стоят на одном уровне с площадкой двора: пол участка
+	-- (PlotFloorTop в локальной системе участка) минус BaseDrop = RingRoadTop.
+	pairs += 1
+	if type(P.BaseDrop) ~= "number" or P.BaseDrop < 0 or P.BaseDrop >= 1
+		or math.abs((MapConfig.SurfaceLevels.PlotFloorTop - P.BaseDrop) - MapConfig.SurfaceLevels.RingRoadTop) > EPS then
+		table.insert(problems, string.format("участок: BaseDrop=%s не совпадает с PlotFloorTop − RingRoadTop (%.2f)",
+			tostring(P.BaseDrop), MapConfig.SurfaceLevels.PlotFloorTop - MapConfig.SurfaceLevels.RingRoadTop))
 	end
 	-- Ровно 8 слотов: на каждой стороне два места (±RowOffset), все входом в центр.
 	local expected = {
