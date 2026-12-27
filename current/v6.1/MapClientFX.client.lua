@@ -528,14 +528,16 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- ═══════════════════════════════════════════════════════════════
---  7. ПИТОМЦЫ v6.2: ростер сервера → модели над падами слотов
+--  7. ПИТОМЦЫ v8.25 «8 покровителей по концепции»: ростер сервера →
+--     модели над падами слотов.
 --
 --  Сервер (PetService) шлёт JSON-ростер в StringValue «Roster_<userId>»
---  (ReplicatedStorage/PetFactoryRemotes) и не строит НИ ОДНОЙ детали —
---  модели (5 частей + BillboardGui) создаёт этот блок на клиенте.
---  Обновление ростера опрашивается по тику (Value/существование),
---  потому что PropertySignal'ы эмулятора не стреляют; в Roblox тот же
---  код работает через обычное чтение свойства.
+--  (ReplicatedStorage/PetFactoryRemotes): { Money, Research, Upgrade, dna, bonus }.
+--  Модели (тело, глаза, детали вида-покровителя, аура/корона/крылья ступени
+--  эволюции + BillboardGui) строит этот блок на клиенте — серверных деталей
+--  он не тратит. Вид (Cat, Dog, Parrot, Fish, Panda, Fox, Rabbit, Frog),
+--  цвет тела и цепочка названий эволюции — из MapConfig.Pets.Patrons;
+--  ступень (Common..Mythical) задаёт размер, ауру, корону и крылья.
 -- ═══════════════════════════════════════════════════════════════
 local PetHttpService = game:GetService("HttpService")
 local PetReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -553,6 +555,7 @@ end
 
 local petModels = {}   -- [Model] = базовый CFrame (опора для bob)
 local builtByKey = {}  -- ["userId|factory|slot"] = Model
+local builtSig = {}    -- ["userId|factory|slot"] = подпись (имя|вид|редкость|ур|бонус)
 local rosterSync = {}  -- [StringValue] = { uid = number, seen = string }
 
 local PET_FACTORIES = { "Money", "Research", "Upgrade" }
@@ -561,11 +564,15 @@ local function petKey(userId: number, factory: string, slot: number): string
 	return string.format("%d|%s|%d", userId, factory, slot)
 end
 
-local function findSpecies(factory: string, spId: any)
-	for _, sp in ipairs(PETCFG.Species[factory] or {}) do
+local function findPatron(spId: any)
+	for _, sp in ipairs(PETCFG.Patrons or {}) do
 		if sp.id == spId then return sp end
 	end
 	return nil
+end
+
+local function findSpecies(factory: string, spId: any)
+	return findPatron(spId)
 end
 
 -- Якорь — пад слота: участок (OwnerUserId) → цех (LabKey) →
@@ -586,23 +593,116 @@ local function anchorFor(userId: number, factory: string, slot: number)
 	return nil, nil
 end
 
+-- Высота короны над телом: у длинноухих/хохлатых — выше ушей.
+local CROWN_Y = { Cat = 1.42, Dog = 1.42, Parrot = 1.9, Fish = 1.52, Panda = 1.42, Fox = 1.98, Rabbit = 2.5, Frog = 1.52 }
+
+-- Детали внешности вида-покровителя (v8.25): строятся относительно body.CFrame.
+local function addPatronFeatures(model: Instance, body: BasePart, patron: any)
+	local shape = patron.shape
+	local C = patron.body
+	local function mk(name: string, partShape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material?, rel: CFrame, transparency: number?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = partShape
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Transparency = transparency or 0
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CFrame = body.CFrame * rel
+		p.Parent = model
+		return p
+	end
+	local BALL, BLOCK = Enum.PartType.Ball, Enum.PartType.Block
+	local rotZ = function(deg: number) return CFrame.Angles(0, 0, math.rad(deg)) end
+	local light = function(k: number) return C:lerp(Color3.new(1, 1, 1), k) end
+	local dark = function(k: number) return C:lerp(Color3.new(0, 0, 0), k) end
+	if shape == "Cat" then
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("Ear", BLOCK, Vector3.new(0.56, 0.72, 0.32), C, nil, CFrame.new(sx * 0.74, 1.12, 0.0) * rotZ(-sx * 18))
+			mk("EarIn", BLOCK, Vector3.new(0.3, 0.42, 0.2), Color3.fromHex("#FFB3C6"), nil, CFrame.new(sx * 0.74, 1.14, -0.13) * rotZ(-sx * 18))
+		end
+		mk("Muzzle", BALL, Vector3.new(0.74, 0.5, 0.4), Color3.fromHex("#FFF1E6"), nil, CFrame.new(0, -0.28, -0.95))
+		mk("Nose", BALL, Vector3.new(0.22, 0.18, 0.2), Color3.fromHex("#FF8FA3"), nil, CFrame.new(0, -0.17, -1.16))
+	elseif shape == "Dog" then
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("Ear", BLOCK, Vector3.new(0.42, 0.95, 0.34), Color3.fromHex("#B86A38"), nil, CFrame.new(sx * 0.98, 0.68, 0.05) * rotZ(-sx * 22))
+		end
+		mk("Muzzle", BALL, Vector3.new(0.86, 0.56, 0.5), Color3.fromHex("#FFE3C2"), nil, CFrame.new(0, -0.32, -0.92))
+		mk("Nose", BALL, Vector3.new(0.3, 0.26, 0.26), Color3.fromHex("#2B1A10"), nil, CFrame.new(0, -0.2, -1.14))
+	elseif shape == "Parrot" then
+		mk("Beak", BLOCK, Vector3.new(0.42, 0.5, 0.5), Color3.fromHex("#FF9F1C"), nil, CFrame.new(0, 0.02, -1.2) * rotZ(45))
+		mk("Crest", BLOCK, Vector3.new(0.26, 0.62, 0.22), Color3.fromHex("#59E0D0"), Enum.Material.Neon, CFrame.new(0, 1.42, 0.05) * rotZ(-18))
+		mk("Crest", BLOCK, Vector3.new(0.24, 0.55, 0.22), Color3.fromHex("#FF8A3D"), nil, CFrame.new(0.24, 1.34, 0.05) * rotZ(8))
+		mk("Crest", BLOCK, Vector3.new(0.24, 0.55, 0.22), Color3.fromHex("#B15CFF"), nil, CFrame.new(-0.24, 1.34, 0.05) * rotZ(-38))
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("Wing", BLOCK, Vector3.new(0.34, 0.95, 0.72), dark(0.18), nil, CFrame.new(sx * 1.12, 0.0, 0.12) * rotZ(sx * 16))
+		end
+	elseif shape == "Fish" then
+		mk("TailU", BLOCK, Vector3.new(0.62, 0.34, 0.24), light(0.2), nil, CFrame.new(0, 0.34, 1.22) * rotZ(34))
+		mk("TailD", BLOCK, Vector3.new(0.62, 0.34, 0.24), light(0.2), nil, CFrame.new(0, -0.34, 1.22) * rotZ(-34))
+		mk("Fin", BLOCK, Vector3.new(0.34, 0.62, 0.24), light(0.2), nil, CFrame.new(0, 1.12, 0.15) * rotZ(16))
+	elseif shape == "Panda" then
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("Ear", BALL, Vector3.new(0.62, 0.62, 0.62), Color3.fromHex("#22262E"), nil, CFrame.new(sx * 0.86, 1.02, 0.05))
+			mk("EyePatch", BLOCK, Vector3.new(0.5, 0.64, 0.2), Color3.fromHex("#22262E"), nil, CFrame.new(sx * 0.52, 0.25, -0.88) * rotZ(sx * 16))
+		end
+		mk("Nose", BALL, Vector3.new(0.3, 0.24, 0.24), Color3.fromHex("#22262E"), nil, CFrame.new(0, -0.32, -1.02))
+	elseif shape == "Fox" then
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("Ear", BLOCK, Vector3.new(0.6, 0.82, 0.32), C, nil, CFrame.new(sx * 0.76, 1.18, 0.0) * rotZ(-sx * 16))
+			mk("EarIn", BLOCK, Vector3.new(0.32, 0.48, 0.2), Color3.fromHex("#FFF0D6"), nil, CFrame.new(sx * 0.76, 1.2, -0.13) * rotZ(-sx * 16))
+		end
+		mk("Muzzle", BALL, Vector3.new(0.8, 0.52, 0.46), Color3.fromHex("#FFF0D6"), nil, CFrame.new(0, -0.28, -0.95))
+		mk("Nose", BALL, Vector3.new(0.28, 0.24, 0.22), Color3.fromHex("#2B1710"), nil, CFrame.new(0, -0.18, -1.16))
+		mk("Tail", BALL, Vector3.new(1.0, 0.9, 0.95), C, nil, CFrame.new(0, 0.05, 1.18))
+		mk("TailTip", BALL, Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#FFF0D6"), nil, CFrame.new(0, 0.22, 1.58))
+	elseif shape == "Rabbit" then
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("Ear", BLOCK, Vector3.new(0.42, 1.45, 0.3), C, nil, CFrame.new(sx * 0.48, 1.72, 0.0) * rotZ(-sx * 8))
+			mk("EarIn", BLOCK, Vector3.new(0.22, 1.05, 0.2), Color3.fromHex("#FFE3F0"), nil, CFrame.new(sx * 0.48, 1.7, -0.12) * rotZ(-sx * 8))
+		end
+		mk("Nose", BALL, Vector3.new(0.26, 0.22, 0.2), Color3.fromHex("#FF7DAE"), nil, CFrame.new(0, -0.2, -1.12))
+		mk("Tail", BALL, Vector3.new(0.6, 0.6, 0.6), Color3.new(0.96, 0.96, 0.96), nil, CFrame.new(0, -0.2, 1.16))
+	elseif shape == "Frog" then
+		for _, sx in ipairs({ -1, 1 }) do
+			mk("EyeBump", BALL, Vector3.new(0.74, 0.74, 0.74), C, nil, CFrame.new(sx * 0.64, 1.02, -0.28))
+			mk("Pupil", BALL, Vector3.new(0.28, 0.28, 0.28), Color3.fromHex("#102016"), nil, CFrame.new(sx * 0.64, 1.14, -0.66))
+			mk("Foot", BALL, Vector3.new(0.52, 0.3, 0.62), C, nil, CFrame.new(sx * 0.86, -0.98, -0.45))
+		end
+		mk("Mouth", BLOCK, Vector3.new(1.0, 0.12, 0.22), dark(0.45), nil, CFrame.new(0, -0.36, -1.0))
+	end
+	-- Ступени эволюции (аура/корона/крылья) добавляются в buildPetModel.
+end
+
 local function buildPetModel(ownerUserId: number, factory: string, slot: number,
-	pet: any, pad: BasePart, plot: Model)
+	pet: any, pad: BasePart, plot: Model, bonusPct: number?)
 	local spDef = findSpecies(factory, pet.sp)
 	if not spDef then return nil end
 	local rar = PETCFG.Rarities[pet.r] or PETCFG.Rarities.Common
 	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
+	local order = PETCFG.RarityOrder or { "Common" }
+	local stage = math.clamp(math.floor(tonumber(rar.stage) or 0), 0, math.max(#order - 1, 0))
+	local title = (spDef.evolve and spDef.evolve[stage + 1]) or spDef.ru or "Питомец"
+	local bonus = math.clamp(tonumber(bonusPct) or 0, 0, PETCFG.ResearchBonusMaxPct or 0)
+	local pct = ((spDef.basePct or 0) + (PETCFG.RarityBonusPct or 10) * stage + bonus)
+		* (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1))
 
-	-- Сначала базовая поза над падом: глаза и уши строятся ОТ body.CFrame,
+	-- Сначала базовая поза над падом: все детали строятся ОТ body.CFrame,
 	-- иначе они остались бы стоять на нуле, пока тело переезжает.
 	local baseCF = pad.CFrame * CFrame.new(0, pad.Size.Y * 0.5 + 1.4, 0)
 
 	local model = Instance.new("Model")
 	model.Name = string.format("Pet_%s_%02d", factory, slot)
+	model:SetAttribute("Patron", spDef.id)
+	model:SetAttribute("Stage", stage)
 
 	local body = Instance.new("Part")
 	body.Name = "Body"
-	body.Shape = if spDef.shape == "Bot" then Enum.PartType.Block else Enum.PartType.Ball
+	body.Shape = Enum.PartType.Ball
 	body.Size = Vector3.new(2.2, 2.2, 2.2)
 	body.Color = spDef.body
 	body.Material = Enum.Material.SmoothPlastic
@@ -625,28 +725,57 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 		eye.CanTouch = false
 		eye.CFrame = body.CFrame * CFrame.new(sx, 0.25, -1.0)
 		eye.Parent = model
+	end
 
-		if spDef.shape ~= "Blob" then
-			local ear = Instance.new("Part")
-			ear.Name = if sx < 0 then "EarL" else "EarR"
-			ear.Shape = Enum.PartType.Block
-			ear.Size = Vector3.new(0.4, 0.7, 0.25)
-			ear.Color = spDef.body
-			ear.Anchored = true
-			ear.CanCollide = false
-			ear.CanQuery = false
-			ear.CanTouch = false
-			ear.CFrame = body.CFrame * CFrame.new(sx * 0.9, 1.25, 0)
-				* CFrame.Angles(0, 0, math.rad(if sx > 0 then -15 else 15))
-			ear.Parent = model
+	-- Внешность вида-покровителя (уши/клюв/хвост/плавники/лапы и т.п.).
+	addPatronFeatures(model, body, spDef)
+
+	-- Ступени эволюции: Epic+ — аура, Legendary+ — корона, Mythical — крылья.
+	local function stagePart(name: string, partShape: Enum.PartType, size: Vector3, color: Color3,
+		material: Enum.Material, transparency: number, rel: CFrame)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = partShape
+		p.Size = size
+		p.Color = color
+		p.Material = material
+		p.Transparency = transparency
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.CFrame = body.CFrame * rel
+		p.Parent = model
+		return p
+	end
+	if stage >= 2 then
+		local auraD = 2.95 + 0.12 * stage
+		stagePart("Aura", Enum.PartType.Ball, Vector3.new(auraD, auraD, auraD),
+			rar.color, Enum.Material.Neon, 0.86, CFrame.new(0, 0, 0))
+	end
+	if stage >= 3 then
+		local cy = (CROWN_Y[spDef.shape] or 1.42)
+		local gold = Color3.fromHex("#FFD24A")
+		stagePart("Crown", Enum.PartType.Cylinder, Vector3.new(0.3, 0.95, 0.95), gold, Enum.Material.Metal, 0,
+			CFrame.new(0, cy, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		stagePart("CrownSpike", Enum.PartType.Ball, Vector3.new(0.24, 0.24, 0.24), gold, Enum.Material.Neon, 0,
+			CFrame.new(0, cy + 0.28, 0))
+		stagePart("CrownGem", Enum.PartType.Ball, Vector3.new(0.22, 0.22, 0.22), rar.color, Enum.Material.Neon, 0,
+			CFrame.new(0, cy + 0.02, -0.42))
+	end
+	if stage >= 4 then
+		for _, sx in ipairs({ -1, 1 }) do
+			stagePart("Wing", Enum.PartType.Block, Vector3.new(1.15, 0.55, 0.26), rar.color, Enum.Material.Neon, 0.2,
+				CFrame.new(sx * 1.28, 0.52, 0.5) * CFrame.Angles(0, 0, math.rad(sx * 28)))
 		end
 	end
 
-	-- Имя, уровень и цвет редкости — BillboardGui, без лишних BasePart.
+	-- Имя, уровень, название ступени эволюции и производительность % — BillboardGui.
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "PetNameGui"
-	bb.Size = UDim2.fromOffset(120, 44)
-	bb.StudsOffset = Vector3.new(0, 2.2, 0)
+	bb.Size = UDim2.fromOffset(170, 56)
+	bb.StudsOffset = Vector3.new(0, 2.3 + 0.3 * stage, 0)
 	bb.AlwaysOnTop = false
 	bb.MaxDistance = SETTINGS.BillboardFarDistance
 	local tl = Instance.new("TextLabel")
@@ -656,7 +785,7 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 	tl.Font = Enum.Font.Gotham
 	tl.TextColor3 = rar.color
 	tl.TextStrokeTransparency = 0.4
-	tl.Text = string.format("%s · Ур.%d\n%s", tostring(pet.name), lvl, spDef.ru)
+	tl.Text = string.format("%s · Ур.%d\n%s · %d%%", tostring(pet.name), lvl, title, math.floor(pct + 0.5))
 	tl.Parent = bb
 	bb.Parent = body
 
@@ -679,14 +808,16 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 		end)
 	end
 
-	-- Pop-in: маленький шарик вырастает до полного размера.
+	-- Pop-in: маленький шарик вырастает до полного размера (ступень эволюции
+	-- задаёт итоговый масштаб: 0.94 … 1.34).
+	local finalScale = 0.94 + 0.10 * stage
 	model:ScaleTo(0.05)
 	task.spawn(function()
 		for i = 1, 10 do
-			model:ScaleTo(0.1 + 0.09 * i)
+			model:ScaleTo(finalScale * (0.1 + 0.09 * i))
 			task.wait(0.03)
 		end
-		model:ScaleTo(1)
+		model:ScaleTo(finalScale)
 	end)
 	return model
 end
@@ -698,6 +829,7 @@ local function removeRosterModels(userId: number)
 			petModels[model] = nil
 			model:Destroy()
 			builtByKey[key] = nil
+			builtSig[key] = nil
 		end
 	end
 end
@@ -706,6 +838,7 @@ local function applyRoster(userId: number, json: any)
 	if type(json) ~= "string" or json == "" then return end
 	local ok, pets = pcall(function() return PetHttpService:JSONDecode(json) end)
 	if not ok or type(pets) ~= "table" then return end
+	local bonus = tonumber(pets.bonus) or 0
 	for _, factory in ipairs(PET_FACTORIES) do
 		local bySlot = pets[factory]
 		for slot = 1, PETMAP.Slots.Count do
@@ -717,16 +850,27 @@ local function applyRoster(userId: number, json: any)
 			end
 			local key = petKey(userId, factory, slot)
 			local existing = builtByKey[key]
-			if pet and not existing then
+			local sig = pet and string.format("%s|%s|%s|%s|%s",
+				tostring(pet.name), tostring(pet.sp), tostring(pet.r), tostring(pet.lvl), tostring(bonus)) or ""
+			if pet and (not existing or builtSig[key] ~= sig) then
+				if existing then
+					petModels[existing] = nil
+					existing:Destroy()
+					builtByKey[key] = nil
+				end
 				local pad, plot = anchorFor(userId, factory, slot)
 				if pad and plot then
-					local model = buildPetModel(userId, factory, slot, pet, pad, plot)
-					if model then builtByKey[key] = model end
+					local model = buildPetModel(userId, factory, slot, pet, pad, plot, bonus)
+					if model then
+						builtByKey[key] = model
+						builtSig[key] = sig
+					end
 				end
 			elseif not pet and existing then
 				petModels[existing] = nil
 				existing:Destroy()
 				builtByKey[key] = nil
+				builtSig[key] = nil
 			end
 		end
 	end

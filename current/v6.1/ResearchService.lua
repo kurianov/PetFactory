@@ -202,10 +202,25 @@ end
 --  ВЛАДЕЛЕЦ УЧАСТКА
 -- ════════════════════════════════════════════════════════════════════════════
 
+-- v8.25: каждое открытие технологии (lab.techs) даёт +ResearchStepPct к
+-- производительности ВСЕХ питомцев владельца (кеп ResearchBonusMaxPct = 20%).
+local function pushPetBonus(lab)
+	if not (lab and lab.owner) then return end
+	local pcfg = MapConfig.Pets
+	if not (pcfg and pcfg.ResearchStepPct) then return end
+	local bonus = math.min(pcfg.ResearchBonusMaxPct or 20, (lab.techs or 0) * pcfg.ResearchStepPct)
+	if lab.petBonus ~= bonus or lab.petBonusOwner ~= lab.owner then
+		lab.petBonus = bonus
+		lab.petBonusOwner = lab.owner
+		PetService.SetResearchBonus(lab.owner, bonus)
+	end
+end
+
 local function bindPlayer(player: Player)
 	local index = PlotService.getPlotIndex and PlotService.getPlotIndex(player) or nil
 	if index and labs[index] then
 		labs[index].owner = player
+		pushPetBonus(labs[index])
 	end
 end
 
@@ -244,6 +259,7 @@ local function update(dt: number)
 			lab.points += lab.rate * dt
 				* PetService.GetResearchSpeedMultiplier(lab.owner)
 			recompute(lab)
+			pushPetBonus(lab) -- v8.25: технологии → бонус производительности питомцев
 		end
 	end
 
@@ -290,6 +306,7 @@ function ResearchService.start(mapFolder: Instance)
 			local lab = labs[index]
 			if lab and player then
 				lab.owner = player
+				pushPetBonus(lab)
 			end
 		end)
 	end

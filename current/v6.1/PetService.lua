@@ -8,10 +8,18 @@
 
 	Что делает
 	---------
-	1) У каждого открытого слота цеха живёт питомец: вид (Species),
-	   русское имя (пресет), редкость (Rarities), уровень → мощность.
-	   Мощность НЕ хранится в сейве, всегда вычисляется из (sp, r, lvl):
-	   power = BasePower × RarityMult × (1 + LevelGain × (lvl − 1)).
+	1) v8.25 «8 питомцев-покровителей по концепции»: у каждого открытого слота
+	   цеха живёт один из восьми универсальных питомцев (Patrons: Котик,
+	   Собачка, Попугай, Рыбка, Панда, Лисёнок, Кролик, Лягушка), русское имя
+	   (пресет), ступень эволюции (RarityOrder: Common → Rare → Epic →
+	   Legendary → Mythical) и уровень. Производительность НЕ хранится в сейве
+	   и считается сервером:
+	     Pct = (basePct + 10 × stage + researchBonus) × (1 + 0.10 × (lvl − 1))
+	     Power = Pct × 0.1  (10% = 1.0 — масштаб эффектов цехов).
+	   Название питомца на ступени эволюции — evolve[stage + 1] (GetPetTitle).
+	   Прокачка: +10% за уровень (до MaxLevel 25) за ДНК (UpgradePet), эволюция
+	   на следующую ступень (+10% и новый вид) за ДНК (EvolvePet); исследования
+	   (ResearchService) дают +2% за технологию всем питомцам игрока (≤ +20%).
 	2) Экономика цехов умножается на суммарную мощность своих питомцев:
 	     Money    → множитель дохода хранилища   (кеп MaxEffectBonus);
 	     Research → множитель скорости знаний    (кеп MaxEffectBonus);
@@ -89,12 +97,18 @@ end
 --  ВСПОМОГАТЕЛЬНОЕ
 -- ═══════════════════════════════════════════════════════════════
 
-local function isSpecies(factory: string, spId: any): boolean
-	if type(spId) ~= "string" then return false end
-	for _, sp in ipairs(CFG.Species[factory] or {}) do
-		if sp.id == spId then return true end
+-- v8.25: питомец-покровитель по id (все 8 покровителей универсальны — любой
+-- может жить в любой лаборатории).
+local function findPatron(spId: any)
+	if type(spId) ~= "string" then return nil end
+	for _, sp in ipairs(CFG.Patrons or {}) do
+		if sp.id == spId then return sp end
 	end
-	return false
+	return nil
+end
+
+local function isSpecies(factory: string, spId: any): boolean
+	return findPatron(spId) ~= nil
 end
 
 local function rollRarity(): string
@@ -125,20 +139,56 @@ local function uniqueName(pets: any): string
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  МОЩНОСТЬ И МНОЖИТЕЛИ (только сервер)
+--  ПРОИЗВОДИТЕЛЬНОСТЬ, МОЩНОСТЬ И МНОЖИТЕЛИ (только сервер)
 -- ═══════════════════════════════════════════════════════════════
 
-function PetService.GetPetPower(pet: any): number
-	if type(pet) ~= "table" then return 0 end
-	local r = CFG.Rarities[pet.r] or CFG.Rarities.Common
-	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, CFG.MaxLevel)
-	return CFG.BasePower * r.mult * (1 + CFG.LevelGain * (lvl - 1))
+local function rarityStage(pet: any): number
+	local r = CFG.Rarities[type(pet) == "table" and pet.r or "Common"] or CFG.Rarities.Common
+	local last = math.max(#(CFG.RarityOrder or { "Common" }), 1) - 1
+	return math.clamp(math.floor(tonumber(r and r.stage) or 0), 0, last)
 end
 
-local function sumPower(pets: any, factory: string): number
+-- v8.25: производительность по концепции, % :
+--   (база вида + 10% за каждую ступень редкости + бонус исследований) × (1 + 10% × (ур − 1))
+function PetService.GetPetProductivity(pet: any, researchBonusPct: number?): number
+	if type(pet) ~= "table" then return 0 end
+	local patron = findPatron(pet.sp)
+	if not patron then return 0 end
+	local stage = rarityStage(pet)
+	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, CFG.MaxLevel)
+	local bonus = math.clamp(tonumber(researchBonusPct) or 0, 0, CFG.ResearchBonusMaxPct or 0)
+	local basePct = (patron.basePct or 0) + (CFG.RarityBonusPct or 10) * stage + bonus
+	return basePct * (1 + CFG.LevelGain * (lvl - 1))
+end
+
+-- Мощность для экономики цехов: 10% производительности = 1.0 (PowerPerPct 0.1).
+function PetService.GetPetPower(pet: any, researchBonusPct: number?): number
+	return CFG.BasePower * PetService.GetPetProductivity(pet, researchBonusPct) * (CFG.PowerPerPct or 0.1)
+end
+
+-- Название питомца на его ступени эволюции (концепция: имя меняется при эволюции).
+function PetService.GetPetTitle(pet: any): string
+	local patron = type(pet) == "table" and findPatron(pet.sp) or nil
+	if not patron then return "Питомец" end
+	local evolveList = patron.evolve or { patron.ru or "Питомец" }
+	local idx = math.clamp(rarityStage(pet) + 1, 1, #evolveList)
+	return evolveList[idx] or patron.ru or "Питомец"
+end
+
+-- Следующая ступень эволюции (редкость) или nil на Mythical.
+function PetService.GetNextRarity(rarity: any): string?
+	local order = CFG.RarityOrder or {}
+	local stage = rarityStage({ r = rarity })
+	local nxt = order[stage + 2]
+	if nxt and CFG.Rarities[nxt] then return nxt end
+	return nil
+end
+
+local function sumPower(st, factory: string): number
 	local s = 0
-	for _, pet in pairs((pets and pets[factory]) or {}) do
-		s += PetService.GetPetPower(pet)
+	local bonus = (st and st.researchBonus) or 0
+	for _, pet in pairs((st and st.pets and st.pets[factory]) or {}) do
+		s += PetService.GetPetPower(pet, bonus)
 	end
 	return s
 end
@@ -146,22 +196,113 @@ end
 function PetService.GetIncomeMultiplier(player: Player?): number
 	local st = player and roster[player.UserId]
 	if not st then return 1 end
-	return 1 + math.min(sumPower(st.pets, "Money") * CFG.Effects.Money.perPower,
+	return 1 + math.min(sumPower(st, "Money") * CFG.Effects.Money.perPower,
 		CFG.MaxEffectBonus - 1)
 end
 
 function PetService.GetResearchSpeedMultiplier(player: Player?): number
 	local st = player and roster[player.UserId]
 	if not st then return 1 end
-	return 1 + math.min(sumPower(st.pets, "Research") * CFG.Effects.Research.perPower,
+	return 1 + math.min(sumPower(st, "Research") * CFG.Effects.Research.perPower,
 		CFG.MaxEffectBonus - 1)
 end
 
 function PetService.GetSlotPriceMultiplier(player: Player?): number
 	local st = player and roster[player.UserId]
 	if not st then return 1 end
-	return 1 - math.min(sumPower(st.pets, "Upgrade") * CFG.Effects.Upgrade.perPower,
+	return 1 - math.min(sumPower(st, "Upgrade") * CFG.Effects.Upgrade.perPower,
 		CFG.MaxDiscount)
+end
+
+-- v8.25: бонус исследований ко всем питомцам игрока (0..ResearchBonusMaxPct).
+-- Его выставляет ResearchService: +ResearchStepPct за каждую открытую технологию.
+function PetService.GetResearchBonus(player: Player?): number
+	local st = player and roster[player.UserId]
+	return (st and st.researchBonus) or 0
+end
+
+function PetService.SetResearchBonus(player: Player?, pct: number)
+	local st = player and roster[player.UserId]
+	if not st then return end
+	local bonus = math.clamp(tonumber(pct) or 0, 0, CFG.ResearchBonusMaxPct or 0)
+	if st.researchBonus ~= bonus then
+		st.researchBonus = bonus
+		PetService.Publish(player)
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ДНК-ПРОКАЧКА (биологическая лаборатория, концепция v8.25)
+-- ═══════════════════════════════════════════════════════════════
+
+local savePets -- forward declaration: определяется ниже, после loadPets
+
+function PetService.GetDna(player: Player?): number
+	local st = player and roster[player.UserId]
+	local dna = st and st.pets and tonumber(st.pets.dna)
+	return (dna and dna > 0) and dna or 0
+end
+
+-- Начислить ДНК (источники — исследования/награды; возвращает новый баланс).
+function PetService.AddDna(player: Player?, amount: number): number
+	local st = player and roster[player.UserId]
+	if not st then return 0 end
+	local add = math.max(0, tonumber(amount) or 0)
+	st.pets.dna = PetService.GetDna(player) + add
+	savePets(player.UserId)
+	return st.pets.dna
+end
+
+-- Стоимость следующего уровня (L → L+1) и следующей ступени эволюции в ДНК.
+function PetService.GetLevelUpCost(pet: any): number
+	local lvl = math.clamp(math.floor(tonumber(type(pet) == "table" and pet.lvl or 1) or 1), 1, CFG.MaxLevel)
+	if lvl >= CFG.MaxLevel then return 0 end
+	return math.floor((CFG.DnaLevelBase or 40) * ((CFG.DnaLevelGrowth or 1.35) ^ (lvl - 1)) + 0.5)
+end
+
+function PetService.GetEvolveCost(pet: any): number
+	local stage = rarityStage(pet)
+	local last = math.max(#(CFG.RarityOrder or { "Common" }), 1) - 1
+	if stage >= last then return 0 end
+	return math.floor((CFG.DnaEvolveBase or 250) * ((CFG.DnaEvolveGrowth or 2.2) ^ stage) + 0.5)
+end
+
+local function getPet(player: Player?, factory: any, slot: any)
+	local st = player and roster[player.UserId]
+	if not st then return nil, "no_session" end
+	if factory ~= "Money" and factory ~= "Research" and factory ~= "Upgrade" then return nil, "bad_factory" end
+	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > S.Count then return nil, "bad_slot" end
+	return st.pets[factory] and st.pets[factory][slot] or nil, "empty"
+end
+
+-- Прокачка уровня за ДНК: +1 уровень (+10% производительности), до MaxLevel.
+function PetService.UpgradePet(player: Player, factory: string, slot: number): (boolean, string)
+	local pet, why = getPet(player, factory, slot)
+	if not pet then return false, why end
+	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, CFG.MaxLevel)
+	if lvl >= CFG.MaxLevel then return false, "max_level" end
+	local cost = PetService.GetLevelUpCost(pet)
+	if PetService.GetDna(player) < cost then return false, "not_enough_dna" end
+	roster[player.UserId].pets.dna -= cost
+	pet.lvl = lvl + 1
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
+end
+
+-- Эволюция за ДНК: следующая ступень редкости (+10% и новый вид/название).
+function PetService.EvolvePet(player: Player, factory: string, slot: number): (boolean, string)
+	local pet, why = getPet(player, factory, slot)
+	if not pet then return false, why end
+	local nxt = PetService.GetNextRarity(pet.r)
+	if not nxt then return false, "max_rarity" end
+	local cost = PetService.GetEvolveCost(pet)
+	if PetService.GetDna(player) < cost then return false, "not_enough_dna" end
+	roster[player.UserId].pets.dna -= cost
+	pet.r = nxt
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -185,7 +326,7 @@ end
 
 -- UpdateAsync с заменой: питомцы переживают перезаход, слияние не нужно —
 -- ростер всегда пишет целиком и только сервер владельца игрока.
-local function savePets(userId: number)
+function savePets(userId: number)
 	if not STORE then return end
 	local pets = roster[userId] and roster[userId].pets
 	if not pets then return end
@@ -206,6 +347,8 @@ end
 -- Питомец существует ТОЛЬКО в открытом слоте (slot ≤ openCount).
 -- Пустые открытые слоты — НОРМА (питомец ещё не куплен), не «чинить»:
 -- отсутствие цеха/питомца у нового игрока не считается починкой.
+local LEGACY_RARITY = { Uncommon = "Rare" } -- v8.25: старая редкость → ступень концепции
+
 function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (number, number)
 	local fixed, dropped = 0, 0
 	if type(pets) ~= "table" then return 0, 0 end
@@ -218,6 +361,14 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 		for slot, pet in pairs(pets[f]) do
 			local slotOk = type(slot) == "number" and slot % 1 == 0
 				and slot >= 1 and slot <= open
+			-- v8.25: старые редкости (Uncommon) переводим в ближайшую ступень концепции.
+			if type(pet) == "table" and type(pet.r) == "string" and CFG.Rarities[pet.r] == nil then
+				local legacy = LEGACY_RARITY[pet.r]
+				if legacy and CFG.Rarities[legacy] then
+					pet.r = legacy
+					fixed += 1
+				end
+			end
 			local petOk = type(pet) == "table" and isSpecies(f, pet.sp)
 				and type(pet.r) == "string" and CFG.Rarities[pet.r] ~= nil
 			if not (slotOk and petOk) then
@@ -248,13 +399,17 @@ end
 --  ПОДЧИСТКА СО СЛОТАМИ (автовылупления больше нет)
 -- ═══════════════════════════════════════════════════════════════
 
-local function hatch(pets: any, factory: string, slot: number)
-	local pool = CFG.Species[factory]
-	local sp = pool[rng:NextInteger(1, #pool)]
+-- v8.25: opts (только сервер/тесты) — { sp = "Cat", r = "Rare", lvl = 5 }.
+local function hatch(pets: any, factory: string, slot: number, opts: any?)
+	opts = type(opts) == "table" and opts or {}
+	local pool = CFG.Species[factory] or CFG.Patrons
+	local sp = (opts.sp and findPatron(opts.sp)) or pool[rng:NextInteger(1, #pool)]
+	local rar = (type(opts.r) == "string" and CFG.Rarities[opts.r]) and opts.r or rollRarity()
+	local lvl = math.clamp(math.floor(tonumber(opts.lvl) or 1), 1, CFG.MaxLevel)
 	local pet = {
 		sp = sp.id,
-		r = rollRarity(),
-		lvl = 1,
+		r = rar,
+		lvl = lvl,
 		name = uniqueName(pets),
 		born = os.time(),
 	}
@@ -329,17 +484,18 @@ end
 -- Размещает (покупает) питомца в открытом слоте. Вызывать ТОЛЬКО
 -- с сервера — в v6.3 это будет обработчик RemoteEvent после успешного
 -- списания валюты. Возвращает питомца или nil, reason.
-function PetService.PlacePet(player: Player, factory: string, slot: number)
+function PetService.PlacePet(player: Player, factory: string, slot: number, opts: any?)
 	local ok, reason = PetService.CanPlacePet(player, factory, slot)
 	if not ok then
 		return nil, reason
 	end
 	local st = roster[player.UserId]
-	local pet = hatch(st.pets, factory, slot)
+	local pet = hatch(st.pets, factory, slot, opts)
 	savePets(player.UserId)
 	PetService.Publish(player)
-	print(("[PetService] %s разместил питомца: %s [%s] в %s, слот %d")
-		:format(player.Name, pet.name, pet.r, factory, slot))
+	print(("[PetService] %s разместил питомца: %s [%s] «%s» · %.0f%% в %s, слот %d")
+		:format(player.Name, pet.name, pet.r, PetService.GetPetTitle(pet),
+			PetService.GetPetProductivity(pet, st.researchBonus or 0), factory, slot))
 	return pet
 end
 
@@ -356,7 +512,12 @@ function PetService.Publish(player: Player)
 		sv.Name = "Roster_" .. player.UserId
 		sv.Parent = remotesFolder
 	end
-	sv.Value = HttpService:JSONEncode(st.pets)
+	-- v8.25: в JSON кроме цехов — ДНК и бонус исследований (для подписи % на клиенте).
+	local payload = {
+		Money = st.pets.Money, Research = st.pets.Research, Upgrade = st.pets.Upgrade,
+		dna = PetService.GetDna(player), bonus = st.researchBonus or 0,
+	}
+	sv.Value = HttpService:JSONEncode(payload)
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -369,10 +530,14 @@ end
 -- покупки питомца; здесь только валидация и подчистка сирот.
 function PetService.InitPlayer(player: Player, openCounts: { [string]: number })
 	local pets = loadPets(player)
+	if type(pets.dna) ~= "number" or pets.dna < 0 then
+		pets.dna = 0
+	end
 	roster[player.UserId] = {
 		player = player,
 		pets = pets,
 		openCounts = table.clone(openCounts),
+		researchBonus = 0,
 	}
 	local fixed, dropped = PetService.ValidateData(pets, openCounts)
 	for _, f in ipairs(FACTORIES) do
@@ -444,11 +609,10 @@ function PetService.start(_mapFolder: Instance?)
 		PetService.ReleasePlayer(player)
 	end)
 
-	local speciesCount = 0
-	for _, f in ipairs(FACTORIES) do speciesCount += #CFG.Species[f] end
+	local speciesCount = #(CFG.Patrons or {})
 	local rarityCount = 0
 	for _ in CFG.Rarities do rarityCount += 1 end
-	print(("[PetService] %s: видов %d · редкостей %d · имён %d · рендер %s — OK")
+	print(("[PetService] %s: питомцев-покровителей %d · ступеней %d · имён %d · рендер %s — OK")
 		:format(CFG.Version, speciesCount, rarityCount, #CFG.Names, CFG.RenderMode))
 end
 

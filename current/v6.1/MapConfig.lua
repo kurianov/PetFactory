@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.24-clean-fences-flush-kink"
+MapConfig.Version = "8.25-patron-pets-concept"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -821,53 +821,90 @@ MapConfig.Slots = {
 }
 
 -- ═══════════════════════════════════════════════════════════════
---  ПИТОМЦЫ v6.2 «pet entities»
---  Вид, имя, редкость и уровень питомца; мощность считается на
---  сервере и НЕ хранится в сейве (античит). Рендер — клиентский:
---  сервер держит только данные и ростер в ReplicatedStorage.
+--  ПИТОМЦЫ v8.25 «8 питомцев-покровителей по концепции»
+--  Универсальные питомцы (концепция «PET FACTORY»): все работают в любой
+--  лаборатории, разница — в производительности (%), виде и названии.
+--  Восемь питомцев — в честь покровителей восьми баз (Котик, Собачка,
+--  Попугай, Рыбка, Панда, Лисёнок, Кролик, Лягушка); у каждого:
+--    • базовая производительность % (Кошка 10, Собака 12, Попугай 8, Рыбка 6 —
+--      из концепции; Панда 11, Лисёнок 9, Кролик 7, Лягушка 5 — по аналогии);
+--    • цепочка эволюции из 5 ступеней (Common → Rare → Epic → Legendary →
+--      Mythical): название меняется на каждой ступени, каждая новая ступень
+--      даёт +10% производительности и меняет внешний вид (рендер клиента);
+--    • прокачка уровней (до 25): каждый уровень +10% производительности,
+--      уровень и эволюция покупаются за ДНК (биологическая лаборатория);
+--    • исследования (исследовательская лаборатория): каждое открытие даёт
+--      +2% (в концепции +1..5%) к базовой производительности всех питомцев
+--      игрока, максимум +20%.
+--  Формула (считает только сервер, в сейве не хранится):
+--    Pct = (BasePct + 10 × ступень + ResearchBonus) × (1 + 0.10 × (ур − 1))
+--    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v6.4-interior-elegance",
+	Version = "v8.25-patron-pets-concept",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
-	BasePower = 1.0,             -- мощность Common-питомца 1 ур.
-	LevelGain = 0.08,            -- +8 % мощности за уровень
+	BasePower = 1.0,             -- мощность питомца с 10% производительности, 1 ур.
+	PowerPerPct = 0.1,           -- 1% производительности = 0.1 мощности (Power = Pct × PowerPerPct)
+	LevelGain = 0.10,            -- v8.25: +10% производительности за каждый уровень (концепция)
 	MaxLevel = 25,
+	RarityBonusPct = 10,         -- v8.25: каждая новая ступень редкости = +10% производительности
+	ResearchBonusMaxPct = 20,    -- v8.25: исследования — максимум +20% ко всем питомцам
+	ResearchStepPct = 2,         -- v8.25: за одно открытие технологии +2% (в концепции +1..5%)
+	VipMult = 1.5,               -- v8.25: бонус доната ×1.5 (пример концепции; сервером пока не начисляется)
 	MaxEffectBonus = 3.0,        -- кеп множителя дохода/скорости от питомцев
 	MaxDiscount = 0.5,           -- кеп скидки от Upgrade-питомцев
 	NameMaxLen = 16,
-	PartsPerPet = 5,             -- тело + 2 глаза + 2 ушка (клиентские детали)
-	PetPartsBudgetPerPlot = 160, -- лимит деталей питомцев на участок при серверном рендере
+	PartsPerPet = 18,            -- v8.25: тело + глаза + детали вида (уши/клюв/хвост/плавники) + аура/корона/крылья ступени
+	PetPartsBudgetPerPlot = 560, -- лимит деталей питомцев на участок при серверном рендере
 
+	-- Ступени эволюции (редкости) по концепции: Common → Rare → Epic → Legendary →
+	-- Mythical. stage — номер ступени (0..4): +10% производительности за ступень;
+	-- weight — вес выпадения из яйца (в сумме 100); mult — оставлен для совместимости
+	-- (множитель редкости заменён аддитивным бонусом ступени).
+	RarityOrder = { "Common", "Rare", "Epic", "Legendary", "Mythical" },
 	Rarities = {
-		Common    = { weight = 60, mult = 1.00, color = Color3.fromRGB(230, 230, 230) },
-		Uncommon  = { weight = 22, mult = 1.35, color = Color3.fromRGB(120, 220, 120) },
-		Rare      = { weight = 12, mult = 1.80, color = Color3.fromRGB( 90, 160, 255) },
-		Epic      = { weight =  5, mult = 2.60, color = Color3.fromRGB(190, 110, 255) },
-		Legendary = { weight =  1, mult = 4.00, color = Color3.fromRGB(255, 190,  60) },
+		Common    = { stage = 0, weight = 50, mult = 1.00, color = Color3.fromRGB(230, 230, 230) },
+		Rare      = { stage = 1, weight = 28, mult = 1.00, color = Color3.fromRGB( 90, 160, 255) },
+		Epic      = { stage = 2, weight = 15, mult = 1.00, color = Color3.fromRGB(190, 110, 255) },
+		Legendary = { stage = 3, weight =  6, mult = 1.00, color = Color3.fromRGB(255, 190,  60) },
+		Mythical  = { stage = 4, weight =  1, mult = 1.00, color = Color3.fromRGB(255,  90, 200) },
 	},
 
-	Shapes = { Pup = true, Cat = true, Pig = true, Owl = true, Frog = true, Blob = true, Dragon = true, Bot = true },
+	-- ДНК-прокачка (биологическая лаборатория): стоимость уровня L → L+1 и
+	-- эволюции ступени s → s+1 (ДНК копится на игроке, ключ "dna" в сейве питомцев).
+	DnaLevelBase = 40,           -- стоимость 1 → 2 уровня
+	DnaLevelGrowth = 1.35,       -- рост стоимости каждого следующего уровня
+	DnaEvolveBase = 250,         -- стоимость Common → Rare
+	DnaEvolveGrowth = 2.2,       -- рост стоимости каждой следующей ступени
 
-	-- Пул видов по цехам: каждый открытый слот при входе занимает
-	-- случайный вид из своего пула (Hatch в PetService).
-	Species = {
-		Money = {
-			{ id = "Coinpup",  ru = "Монетчик",   shape = "Pup",    body = Color3.fromRGB(255, 205,  70) },
-			{ id = "Piggy",    ru = "Копилка",    shape = "Pig",    body = Color3.fromRGB(255, 170, 120) },
-			{ id = "Cashcat",  ru = "Кэш-кот",    shape = "Cat",    body = Color3.fromRGB(255, 225, 140) },
-		},
-		Research = {
-			{ id = "Owlby",      ru = "Совёнок",     shape = "Owl",   body = Color3.fromRGB(110, 170, 255) },
-			{ id = "Frogessor",  ru = "Жаброфессор", shape = "Frog",  body = Color3.fromRGB(120, 220, 200) },
-			{ id = "Beaker",     ru = "Колбик",      shape = "Blob",  body = Color3.fromRGB(150, 200, 255) },
-		},
-		Upgrade = {
-			{ id = "Helix",     ru = "Спиралькин", shape = "Blob",   body = Color3.fromRGB(190, 130, 255) },
-			{ id = "Drakonid",  ru = "Драконид",   shape = "Dragon", body = Color3.fromRGB(160, 100, 230) },
-			{ id = "Gearbit",   ru = "Шестерёнок", shape = "Bot",    body = Color3.fromRGB(210, 160, 255) },
-		},
+	Shapes = {
+		Cat = true, Dog = true, Parrot = true, Fish = true,
+		Panda = true, Fox = true, Rabbit = true, Frog = true,
+	},
+
+	-- Восемь питомцев-покровителей (порядок = номера участков 1..8):
+	-- id, участок, русское имя вида, форма для клиентского рендера, цвет тела
+	-- (акцент своей базы), базовая производительность % и цепочка названий
+	-- эволюции по ступеням RarityOrder = Common, Rare, Epic, Legendary, Mythical.
+	Patrons = {
+		{ id = "Cat", plot = 1, ru = "Котик", shape = "Cat", body = Color3.fromHex("#FF6B6B"), basePct = 10,
+		  evolve = { "Котёнок", "Милый котёнок", "Магическая сфинксовая кошка", "Древний магический сфинкс", "Мифическая демоническая кошка" } },
+		{ id = "Dog", plot = 2, ru = "Собачка", shape = "Dog", body = Color3.fromHex("#FFA45C"), basePct = 12,
+		  evolve = { "Щенок", "Пушистый щенок", "Боевой пиратский пёс", "Механическая собака", "Мифическая кибер-собака" } },
+		{ id = "Parrot", plot = 3, ru = "Попугай", shape = "Parrot", body = Color3.fromHex("#FFD93D"), basePct = 8,
+		  evolve = { "Попугай", "Зелёный попугай", "Тропический парусник", "Неоновый эльфийский птичий бог", "Мифическая райская птица" } },
+		{ id = "Fish", plot = 4, ru = "Рыбка", shape = "Fish", body = Color3.fromHex("#4CC9F0"), basePct = 6,
+		  evolve = { "Рыбка", "Дворовая рыбка", "Океанический дракончик", "Неоновый магический океанский дракон", "Мифическая кибер-рыбка" } },
+		{ id = "Panda", plot = 5, ru = "Панда", shape = "Panda", body = Color3.fromHex("#E9ECF2"), basePct = 11,
+		  evolve = { "Пандочка", "Пушистая пандочка", "Бамбуковый мастер-панда", "Лунный император-панда", "Мифическая звёздная панда" } },
+		{ id = "Fox", plot = 6, ru = "Лисёнок", shape = "Fox", body = Color3.fromHex("#FF8A3D"), basePct = 9,
+		  evolve = { "Лисёнок", "Рыжий лисёнок", "Огненный хитрый лис", "Девятихвостый кицунэ", "Мифический солнечный кицунэ" } },
+		{ id = "Rabbit", plot = 7, ru = "Кролик", shape = "Rabbit", body = Color3.fromHex("#FFB3D9"), basePct = 7,
+		  evolve = { "Кролик", "Пушистый кролик", "Лунный зайчик", "Космический лунный кролик", "Мифический звёздный кролик" } },
+		{ id = "Frog", plot = 8, ru = "Лягушка", shape = "Frog", body = Color3.fromHex("#6BD968"), basePct = 5,
+		  evolve = { "Лягушонок", "Зелёный лягушонок", "Болотный принц-жаба", "Король квакш", "Мифический золотой жабий дракон" } },
 	},
 
 	-- Только пресеты: свободного текста нет → текст-фильтр не нужен.
@@ -877,11 +914,20 @@ MapConfig.Pets = {
 		"Лучик", "Кексик", "Смайл", "Няшка",
 	},
 
+	-- Эффекты лабораторий (все питомцы универсальны — любой работает в любом цехе):
 	Effects = {
-		Money    = { perPower = 0.10 }, -- +10 % дохода хранилища за ед. мощности
+		Money    = { perPower = 0.10 }, -- +10 % дохода хранилища за ед. мощности (10% производительности)
 		Research = { perPower = 0.08 }, -- +8 % скорости исследований за ед. мощности
 		Upgrade  = { perPower = 0.02 }, -- −2 % цены слотов за ед. мощности
 	},
+}
+
+-- v8.25: все питомцы универсальны — пул каждого цеха состоит из всех восьми
+-- покровителей (любой питомец может жить в любой лаборатории).
+MapConfig.Pets.Species = {
+	Money = MapConfig.Pets.Patrons,
+	Research = MapConfig.Pets.Patrons,
+	Upgrade = MapConfig.Pets.Patrons,
 }
 
 MapConfig.Thresholds = {
@@ -2110,7 +2156,7 @@ function MapConfig.validate(): boolean
 	end
 	-- Конец валидации v6.2.4 (конвейер, рама, красота).
 
-	-- ── 8b. питомцы v6.2: конфигурация сущностей
+	-- ── 8b. питомцы v8.25: 8 покровителей по концепции
 	local PET = MapConfig.Pets
 	local function petCheck(cond: boolean, msg: string)
 		pairs += 1
@@ -2122,13 +2168,25 @@ function MapConfig.validate(): boolean
 			and (PET.RenderMode == "client" or PET.RenderMode == "server"),
 			"Pets.RenderMode: должен быть client или server")
 		petCheck(type(PET.BasePower) == "number" and PET.BasePower > 0, "Pets.BasePower должен быть > 0")
-		petCheck(type(PET.LevelGain) == "number" and PET.LevelGain >= 0, "Pets.LevelGain должен быть ≥ 0")
+		petCheck(type(PET.PowerPerPct) == "number" and PET.PowerPerPct > 0, "Pets.PowerPerPct должен быть > 0")
+		petCheck(PET.LevelGain == 0.10, "Pets.LevelGain: по концепции +10% за уровень (0.10)")
 		petCheck(type(PET.MaxLevel) == "number" and PET.MaxLevel >= 1, "Pets.MaxLevel должен быть ≥ 1")
+		petCheck(PET.RarityBonusPct == 10, "Pets.RarityBonusPct: по концепции +10% за ступень редкости")
+		petCheck(type(PET.ResearchBonusMaxPct) == "number" and PET.ResearchBonusMaxPct > 0,
+			"Pets.ResearchBonusMaxPct должен быть > 0")
+		petCheck(type(PET.ResearchStepPct) == "number" and PET.ResearchStepPct > 0,
+			"Pets.ResearchStepPct должен быть > 0")
 		petCheck(type(PET.MaxEffectBonus) == "number" and PET.MaxEffectBonus >= 1, "Pets.MaxEffectBonus должен быть ≥ 1")
 		petCheck(type(PET.MaxDiscount) == "number" and PET.MaxDiscount >= 0 and PET.MaxDiscount < 1,
 			"Pets.MaxDiscount должен быть в [0, 1)")
+		petCheck(type(PET.DnaLevelBase) == "number" and PET.DnaLevelBase > 0
+			and type(PET.DnaLevelGrowth) == "number" and PET.DnaLevelGrowth >= 1,
+			"Pets.DnaLevelBase/DnaLevelGrowth: стоимость уровня > 0, рост ≥ 1")
+		petCheck(type(PET.DnaEvolveBase) == "number" and PET.DnaEvolveBase > 0
+			and type(PET.DnaEvolveGrowth) == "number" and PET.DnaEvolveGrowth >= 1,
+			"Pets.DnaEvolveBase/DnaEvolveGrowth: стоимость эволюции > 0, рост ≥ 1")
 
-		-- Редкости: веса редкостей в сумме дают 100, множитель ≥ 1.
+		-- Редкости = ступени эволюции: веса в сумме 100, mult ≥ 1, stage по порядку.
 		petCheck(type(PET.Rarities) == "table", "Pets.Rarities отсутствует")
 		if type(PET.Rarities) == "table" then
 			local weightSum, rarityCount = 0, 0
@@ -2139,6 +2197,8 @@ function MapConfig.validate(): boolean
 					"Pets.Rarities." .. tostring(id) .. ": weight должен быть > 0")
 				petCheck(type(r.mult) == "number" and r.mult >= 1,
 					"Pets.Rarities." .. tostring(id) .. ": mult должен быть ≥ 1")
+				petCheck(type(r.stage) == "number" and r.stage >= 0 and r.stage % 1 == 0,
+					"Pets.Rarities." .. tostring(id) .. ": stage должен быть целым ≥ 0")
 				petCheck(typeof(r.color) == "Color3",
 					"Pets.Rarities." .. tostring(id) .. ": color не Color3")
 				weightSum += if type(r.weight) == "number" then r.weight else 0
@@ -2148,34 +2208,69 @@ function MapConfig.validate(): boolean
 				string.format("Pets.Rarities: сумма весов = %.4f (нужно 100)", weightSum))
 		end
 
-		-- Цеха: у каждого ≥ 1 вида, id уникальны, форма из белого списка.
+		-- Ступени эволюции по концепции: Common → Rare → Epic → Legendary → Mythical.
+		local order = PET.RarityOrder
+		local orderOk = type(order) == "table" and #order == 5
+		if orderOk then
+			local expectedOrder = { "Common", "Rare", "Epic", "Legendary", "Mythical" }
+			for i, id in ipairs(expectedOrder) do
+				if order[i] ~= id then orderOk = false end
+				local r = type(PET.Rarities) == "table" and PET.Rarities[id] or nil
+				if type(r) ~= "table" or r.stage ~= i - 1 then orderOk = false end
+			end
+		end
+		petCheck(orderOk, "Pets.RarityOrder: ступени должны идти Common → Rare → Epic → Legendary → Mythical (stage 0..4)")
+
+		-- Восемь питомцев-покровителей (в честь баз), универсальных для всех цехов.
 		petCheck(type(PET.Shapes) == "table", "Pets.Shapes отсутствует")
-		petCheck(type(PET.Species) == "table", "Pets.Species отсутствует")
+		petCheck(type(PET.Patrons) == "table" and #PET.Patrons == 8,
+			"Pets.Patrons: должно быть ровно 8 питомцев-покровителей")
 		petCheck(type(PET.Effects) == "table", "Pets.Effects отсутствует")
-		if type(PET.Species) == "table" and type(PET.Shapes) == "table" then
-			local seenIds = {}
-			for _, factory in ipairs({ "Money", "Research", "Upgrade" }) do
-				local pool = PET.Species[factory]
-				petCheck(type(pool) == "table" and #pool >= 1,
-					"Pets.Species." .. factory .. ": пустой пул видов")
-				if type(pool) == "table" then
-					for _, sp in ipairs(pool) do
-						petCheck(type(sp) == "table" and type(sp.id) == "string" and sp.id ~= "",
-							"Pets.Species." .. factory .. ": вид без id")
-						local id = type(sp) == "table" and sp.id or "?"
-						petCheck(not seenIds[id], "Pets.Species: дубликат id " .. tostring(id))
-						seenIds[id] = true
-						petCheck(type(sp.ru) == "string" and sp.ru ~= "",
-							"Pets.Species." .. tostring(id) .. ": нет русского имени")
-						petCheck(PET.Shapes[sp.shape] == true,
-							"Pets.Species." .. tostring(id) .. ": неизвестная форма " .. tostring(sp.shape))
-						petCheck(typeof(sp.body) == "Color3",
-							"Pets.Species." .. tostring(id) .. ": body не Color3")
+		if type(PET.Patrons) == "table" and type(PET.Rarities) == "table" then
+			local seenPatron, seenPlot = {}, {}
+			local conceptPct = { Cat = 10, Dog = 12, Parrot = 8, Fish = 6 } -- базовые % из концепции
+			local stages = type(order) == "table" and #order or 5
+			for _, sp in ipairs(PET.Patrons) do
+				local sid = tostring(type(sp) == "table" and sp.id or "?")
+				petCheck(type(sp) == "table" and type(sp.id) == "string" and sp.id ~= "" and not seenPatron[sp.id],
+					"Pets.Patrons: вид без id или дубликат id " .. sid)
+				if type(sp) == "table" then
+					seenPatron[sp.id] = true
+					petCheck(type(sp.plot) == "number" and sp.plot >= 1 and sp.plot <= MapConfig.Plots.Count
+						and sp.plot % 1 == 0 and not seenPlot[sp.plot],
+						"Pets.Patrons." .. sid .. ": участок 1.." .. MapConfig.Plots.Count .. " без повторов")
+					seenPlot[sp.plot] = true
+					petCheck(type(sp.ru) == "string" and sp.ru ~= "", "Pets.Patrons." .. sid .. ": нет русского имени")
+					petCheck(type(PET.Shapes) == "table" and PET.Shapes[sp.shape] == true,
+						"Pets.Patrons." .. sid .. ": неизвестная форма " .. tostring(sp.shape))
+					petCheck(typeof(sp.body) == "Color3", "Pets.Patrons." .. sid .. ": body не Color3")
+					petCheck(type(sp.basePct) == "number" and sp.basePct > 0,
+						"Pets.Patrons." .. sid .. ": basePct должен быть > 0")
+					if conceptPct[sp.id] then
+						petCheck(sp.basePct == conceptPct[sp.id],
+							string.format("Pets.Patrons.%s: basePct=%s, по концепции %d%%", sid, tostring(sp.basePct), conceptPct[sp.id]))
+					end
+					petCheck(type(sp.evolve) == "table" and #sp.evolve == stages,
+						"Pets.Patrons." .. sid .. ": в цепочке эволюции должно быть " .. tostring(stages) .. " названий")
+					if type(sp.evolve) == "table" then
+						for k, nm in ipairs(sp.evolve) do
+							petCheck(type(nm) == "string" and nm ~= "",
+								"Pets.Patrons." .. sid .. ": пустое название ступени " .. k)
+						end
 					end
 				end
-				local effect = type(PET.Effects) == "table" and PET.Effects[factory] or nil
-				petCheck(type(effect) == "table" and type(effect.perPower) == "number" and effect.perPower >= 0,
-					"Pets.Effects." .. factory .. ": нет perPower")
+			end
+			-- Универсальность: пул каждого цеха — те же восемь покровителей.
+			if type(PET.Species) == "table" then
+				for _, factory in ipairs({ "Money", "Research", "Upgrade" }) do
+					petCheck(PET.Species[factory] == PET.Patrons,
+						"Pets.Species." .. factory .. ": пул должен совпадать с Pets.Patrons (универсальные питомцы)")
+					local effect = type(PET.Effects) == "table" and PET.Effects[factory] or nil
+					petCheck(type(effect) == "table" and type(effect.perPower) == "number" and effect.perPower >= 0,
+						"Pets.Effects." .. factory .. ": нет perPower")
+				end
+			else
+				petCheck(false, "Pets.Species отсутствует")
 			end
 		end
 

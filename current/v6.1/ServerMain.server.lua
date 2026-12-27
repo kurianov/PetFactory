@@ -896,10 +896,11 @@ do
 
 		-- гирлянда флажков в цветах редкостей питомцев
 		k.box(0, 6.55, 5.9, 19.0, 0.06, 0.06, Color3.fromHex("#4A3728"), plastic, "PetBuntingRope")
+		-- v8.25: ступени концепции Common → Rare → Epic → Legendary → Mythical (Mythical — в центре гирлянды)
 		local R = MapConfig.Pets.Rarities
 		local flagCols = {
-			R.Common.color, R.Uncommon.color, R.Rare.color, R.Epic.color, R.Legendary.color,
-			R.Epic.color, R.Rare.color, R.Uncommon.color, R.Common.color,
+			R.Common.color, R.Rare.color, R.Epic.color, R.Legendary.color, R.Mythical.color,
+			R.Legendary.color, R.Epic.color, R.Rare.color, R.Common.color,
 		}
 		for i = 1, 9 do
 			k.box(-8.4 + (i - 1) * 2.1, 6.1, 5.9, 0.72, 0.72, 0.07, flagCols[i], plastic, "PetBuntingFlag", { rot = CFrame.Angles(0, 0, math.rad(45)) })
