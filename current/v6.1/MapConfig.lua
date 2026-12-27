@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.19-vault-treasure"
+MapConfig.Version = "8.20-seamless-avenue"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -104,9 +104,9 @@ MapConfig.Palette = {
 }
 
 -- ═══════════════════════════════════════════════════════════════
---  ХАБ «ДВЕ ПАЛАТКИ»  (r = 96)
+--  ХАБ «ДВЕ ПАЛАТКИ»  (r = 104, v8.20)
 --  Центральная зона по концепции: покупка яиц и продажа питомцев.
---  Площадь — вложенные круги: брусчатка 90–96 · крем 70–90 ·
+--  Площадь — вложенные круги: брусчатка 90–104 · крем 70–90 ·
 --  бирюзовое кольцо 63–70 · крем 46–63 · песок 0–46 (медальон и палатки).
 --  v8.9.1: палатки стоят на диаметре круга r = 29, коллинеарном прямой
 --  стыка заборов «Кролика» (уч. 7, розовый) и «Лягушки» (уч. 8, зелёный):
@@ -116,8 +116,8 @@ MapConfig.Palette = {
 --  и проход к центру) свободна.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Hub = {
-	Radius              = 96,
-	PavedRadius         = 90,     -- внутренний круг плитки, 90–96 — брусчатка
+	Radius              = 104,    -- v8.20: кольцо брусчатки 90–104 вмещает перекрёстки аллей у углов круга
+	PavedRadius         = 90,     -- внутренний круг плитки, 90–104 — брусчатка
 	TealRingRadius      = 70,     -- бирюзовое кольцо на HubInlayTop
 	CreamRingRadius     = 63,     -- светлый круг на HubMosaicTop
 	PlazaRadius         = 46,     -- песочная площадь под палатками
@@ -161,9 +161,9 @@ MapConfig.Hub = {
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Avenues = {
 	angles      = { 0, 90, 180, 270 },
-	innerRadius = 96,     -- = Hub.Radius
+	innerRadius = 104,    -- = Hub.Radius (v8.20)
 	outerRadius = 260,    -- = BlockHalf
-	width       = 12,     -- ширина дорожек к воротам (WalkWidth); оси — только для проверки палаток
+	width       = 14,     -- v8.20: ширина аллей к воротам (WalkWidth); оси — только для проверки палаток
 }
 -- ═══════════════════════════════════════════════════════════════
 --  УЧАСТОК 130×130 (v8.4) — компактные корпуса и фабрики Igra
@@ -1035,7 +1035,7 @@ end
 -- на 18 студов к воротам (PlazaOffsetZ = -18); заборы и ворота на месте.
 do
 	local P = MapConfig.Plots
-	P.WalkWidth = 12                                 -- 12: ширина дорожек к воротам (не зависит от Gap)
+	P.WalkWidth = 14                                 -- v8.20: ширина аллей к воротам = 14, как у PathMain (не зависит от Gap)
 	P.RowOffset = (P.Size.X + P.Gap) / 2             -- 65: смещение центров пары от оси стороны
 	P.CourtHalf = P.Size.X + P.Gap / 2               -- 130: полусторона двора (130 + 0 + 130 = 260)
 	P.BlockHalf = P.CourtHalf + P.Size.X             -- 260: внешняя кромка квадрата баз
@@ -1081,6 +1081,25 @@ function MapConfig.Plots.padPosition(index: number): Vector3
 	local dist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
 	local r = MapConfig.Hub.TeleportRadius
 	return Vector3.new(gate.X / dist * r, 0, gate.Z / dist * r)
+end
+
+-- v8.20: поперечный наклон аллеи «круг хаба → ворота → PathMain» (тангенс угла).
+-- Плоскость поднимается от HubCobbleTop на окружности хаба к PlotPathTop у ворот;
+-- градиент направлен по нормали круга в устье, поэтому у круга аллея сходится с
+-- брусчаткой заподлицо, а в плоскости ворот её верх = 1.16 + bank * x — ровно та же
+-- наклонная плоскость продолжается внутри участка аллеей PathMain (без стыка).
+function MapConfig.Plots.avenueBank(index: number): number
+	local P = MapConfig.Plots
+	local half = P.Size.X / 2
+	local hubR = MapConfig.Hub.Radius
+	local h = P.frame(index):PointToObjectSpace(Vector3.new(0, 0, 0))
+	local dxh = -h.X
+	local dzGate = -half - h.Z
+	local chord = math.sqrt(hubR * hubR - dxh * dxh)
+	local tMouth = dzGate - chord
+	local nz = chord / hubR
+	local rise = MapConfig.SurfaceLevels.PlotPathTop - MapConfig.SurfaceLevels.HubCobbleTop
+	return rise * (dxh / hubR) / (nz * tMouth)
 end
 
 -- ═══════════════════════════════════════════════════════════════

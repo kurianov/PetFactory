@@ -5319,28 +5319,66 @@ function PlotBuilder.build(index: number, config): Model
 		end
 		local cx = (bx0 + bx1) / 2
 		local cz = (bz0 + bz1) / 2
-		surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathSlabC[path.name] or pathC, Enum.Material.SmoothPlastic, path.name, model, true)
+		if path.name ~= "PathMain" then
+			-- v8.20: PathMain рисуется ниже наклонной плоскостью в тон аллее GateWalk.
+			surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathSlabC[path.name] or pathC, Enum.Material.SmoothPlastic, path.name, model, true)
+		end
 	end
 
-	-- 5а. v8.15: аллея от ворот — та же форма 7.2, в акцентном цвете участка:
-	-- тёмный мрамор #161E2E, неоновые канты и жила — один основной accent.color,
-	-- звёзды-медальоны; доведена до окружности площади (z −19.05) под безель.
+	-- 5а. v8.20: аллея от ворот до площади — продолжение аллеи GateWalk со стороны
+	-- круга хаба: та же наклонная плоскость (верх 1.16 + bank * x), цвет плиты,
+	-- тёмный мрамор 7.2, неоновые канты и жила, звёзды-медальоны. В плоскости
+	-- ворот верх совпадает с GateWalk (1.16 + bank * x) — стыка нет.
 	do
-		local z0, z1 = -(half - 0.35), (P.PlazaOffsetZ or 0) - 19.05
+		local bank = P.avenueBank(index)
+		local nVec = Vector3.new(-bank, 1, 0).Unit
+		local vX = Vector3.new(1, bank, 0).Unit
+		local vZ = Vector3.new(0, 0, 1)
+		local function bankPart(name: string, topCenter: Vector3, sx: number, sz: number, thick: number, color: Color3, material: Enum.Material, collide: boolean?, shadow: boolean?): Part
+			return part({
+				pos = frame * CFrame.fromMatrix(topCenter - nVec * (thick / 2), vX, nVec, vZ),
+				size = Vector3.new(sx, thick, sz),
+				color = color, material = material, name = name,
+				collide = collide == true, shadow = shadow == true, parent = model,
+			})
+		end
+		local pz = P.PlazaOffsetZ or 0
+		local trimR = P.PlazaTrim or 20
+		local z0, z1 = -half, pz - 19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
-		plotSlab("PathMainRunner", 0, cz, 7.2, len, 1.20, 0.10, PATH_GATE.base, Enum.Material.Marble)
+		-- плита 14: от плоскости ворот до круга площади (край уходит под безель)
+		local slabEnd = pz - trimR + 2.0
+		local slabLen = slabEnd - z0
+		bankPart("PathMain", Vector3.new(0, pathTop, (z0 + slabEnd) / 2), 14, slabLen, 0.26, PATH_GATE.slab, Enum.Material.SmoothPlastic, true, true)
+		bankPart("PathMainRunner", Vector3.new(0, 1.20, cz), 7.2, len, 0.10, PATH_GATE.base, Enum.Material.Marble)
 		for _, sx in { -1, 1 } do
-			plotSlab("PathMainPiping", sx * 3.49, cz, 0.22, len, 1.225, 0.06, PATH_GATE.inner, Enum.Material.Neon)
+			local px = sx * 3.49
+			local pipeEnd = pz - math.sqrt(trimR * trimR - px * px) + 0.05
+			local pLen = pipeEnd - z0
+			bankPart("PathMainPiping", Vector3.new(px, 1.225 + bank * px, z0 + pLen / 2), 0.22, pLen, 0.06, PATH_GATE.inner, Enum.Material.Neon)
 		end
-		plotSlab("PathMainSpine", 0, cz, 0.16, len, 1.27, 0.08, PATH_GATE.rail, Enum.Material.Neon, { pulse = 0.06 })
+		local spine = bankPart("PathMainSpine", Vector3.new(0, 1.27, cz), 0.16, len, 0.08, PATH_GATE.rail, Enum.Material.Neon)
+		MapBuilder.tag(spine, "Pulse")
+		spine:SetAttribute("PulseAmount", 0.06)
+		local vX45 = (vX + vZ).Unit
+		local vZ45 = (vX - vZ).Unit
 		for _, mz in { z0 + len * 0.223, z0 + len * 0.777 } do
-			plotSlab("PathMainMedalRim", 0, mz, 2.0, 2.0, 1.29, 0.10, brassHi, Enum.Material.Metal, { yaw = math.rad(45) })
-			plotSlab("PathMainMedal", 0, mz, 1.5, 1.5, 1.32, 0.10, cream, Enum.Material.Marble, { yaw = math.rad(45) })
-			topDisc(frame, 0, mz, 0.62, 0.06, 1.35, PATH_GATE.rail, Enum.Material.Neon, "PathMainMedalDot", model)
+			part({
+				pos = frame * CFrame.fromMatrix(Vector3.new(0, pathTop + 0.13, mz) - nVec * 0.05, vX45, nVec, vZ45),
+				size = Vector3.new(2.0, 0.10, 2.0),
+				color = brassHi, material = Enum.Material.Metal,
+				name = "PathMainMedalRim", shadow = false, parent = model,
+			})
+			part({
+				pos = frame * CFrame.fromMatrix(Vector3.new(0, pathTop + 0.16, mz) - nVec * 0.05, vX45, nVec, vZ45),
+				size = Vector3.new(1.5, 0.10, 1.5),
+				color = cream, material = Enum.Material.Marble,
+				name = "PathMainMedal", shadow = false, parent = model,
+			})
+			topDisc(frame, 0, mz, 0.62, 0.06, pathTop + 0.19, PATH_GATE.rail, Enum.Material.Neon, "PathMainMedalDot", model)
 		end
 	end
-
 	-- 5б. v7.3 «Ковры трёх цехов»: цветные дорожки от ступеней фабрик до
 	-- безеля площади — продолжение внутренних аллей (те же мраморы и неон).
 	-- v8.13: те же форма и материалы, а цвета — своих фабрик.
