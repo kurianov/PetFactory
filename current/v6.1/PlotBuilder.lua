@@ -5133,22 +5133,26 @@ function PlotBuilder.build(index: number, config): Model
 	local pathC = config.color("Path")
 
 	-- 1. Спокойное однотонное покрытие вместо рябящей Grass-текстуры.
+	-- v8.22: пол 124×124 — внутри отмостки-цоколя, чтобы трава PlotFloor
+	-- не выглядывала торцом на стыке базы с площадкой двора.
+	local bw = P.BorderWidth
 	part({
 		pos = frame * CFrame.new(0, floorTop / 2, 0),
-		size = Vector3.new(P.Size.X, floorTop, P.Size.Y),
+		size = Vector3.new(P.Size.X - 2 * bw, floorTop, P.Size.Y - 2 * bw),
 		color = config.color("GroundLight"), material = Enum.Material.SmoothPlastic,
 		name = "PlotFloor", collide = true, shadow = true, parent = model,
 	})
 
 	-- 2. v8.19: отмостка — 4 плиты (перед/зад на всю ширину + боковые между ними):
 	-- тот же крест из 8 плит, но без отдельных угловых вставок (−4 детали на участок).
-	local bw = P.BorderWidth
+	-- v8.22: плиты идут от земли (y=0) до PlotBorderTop — наружная грань участка
+	-- со стороны двора каменная на всю высоту (0.60 → 1.08), травяного торца нет.
 	local inset = half - bw / 2
 	for _, sz in { -1, 1 } do
-		surfacePart(frame, 0, sz * inset, Vector3.new(P.Size.X, 0.16, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
+		surfacePart(frame, 0, sz * inset, Vector3.new(P.Size.X, borderTop, bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
 	end
 	for _, sx in { -1, 1 } do
-		surfacePart(frame, sx * inset, 0, Vector3.new(bw, 0.16, P.Size.Y - 2 * bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
+		surfacePart(frame, sx * inset, 0, Vector3.new(bw, borderTop, P.Size.Y - 2 * bw), borderTop, borderC, Enum.Material.Cobblestone, "PlotBorder", model)
 	end
 
 	-- 3. Цельный вид забора: секции приходят в столбы, но не пересекают их.
@@ -5320,15 +5324,17 @@ function PlotBuilder.build(index: number, config): Model
 		local cx = (bx0 + bx1) / 2
 		local cz = (bz0 + bz1) / 2
 		if path.name ~= "PathMain" then
-			-- v8.20: PathMain рисуется ниже наклонной плоскостью в тон аллее GateWalk.
+			-- v8.22: PathMain рисуется ниже наклонной плоскостью (внутри участка;
+			-- снаружи, после выхода из базы, — простая серая дорожка двора GateWalk).
 			surfacePart(frame, cx, cz, Vector3.new(bx1 - bx0, 0.16, bz1 - bz0), pathTop, pathSlabC[path.name] or pathC, Enum.Material.SmoothPlastic, path.name, model, true)
 		end
 	end
 
-	-- 5а. v8.20: аллея от ворот до площади — продолжение аллеи GateWalk со стороны
-	-- круга хаба: та же наклонная плоскость (верх 1.16 + bank * x), цвет плиты,
-	-- тёмный мрамор 7.2, неоновые канты и жила, звёзды-медальоны. В плоскости
-	-- ворот верх совпадает с GateWalk (1.16 + bank * x) — стыка нет.
+	-- 5а. v8.22: аллея внутри участка от ворот до площади — наклонная плоскость
+	-- (верх 1.16 + bank * x) с плитой в оттенке базы, тёмным мрамором 7.2,
+	-- неоновыми кантами и жилой, звёздами-медальонами. Снаружи (после выхода
+	-- из базы) мрамора нет: там простая серая дорожка двора GateWalk, которая
+	-- идёт к воротам под углом (излом, как до v8.20) и ведёт к телепорт-паду.
 	do
 		local bank = P.avenueBank(index)
 		local nVec = Vector3.new(-bank, 1, 0).Unit
@@ -5347,10 +5353,13 @@ function PlotBuilder.build(index: number, config): Model
 		local z0, z1 = -half, pz - 19.05
 		local len = z1 - z0
 		local cz = (z0 + z1) / 2
-		-- плита 14: от плоскости ворот до круга площади (край уходит под безель)
+		-- плита 14: от плоскости ворот до круга площади (край уходит под безель);
+		-- v8.22: торец плиты на 0.02 выступает за кромку участка, чтобы не
+		-- совпадать с плоскостью каменного цоколя (PlotBorder) — без z-fighting.
 		local slabEnd = pz - trimR + 2.0
-		local slabLen = slabEnd - z0
-		bankPart("PathMain", Vector3.new(0, pathTop, (z0 + slabEnd) / 2), 14, slabLen, 0.26, PATH_GATE.slab, Enum.Material.SmoothPlastic, true, true)
+		local slabZ0 = z0 - 0.02
+		local slabLen = slabEnd - slabZ0
+		bankPart("PathMain", Vector3.new(0, pathTop, (slabZ0 + slabEnd) / 2), 14, slabLen, 0.26, PATH_GATE.slab, Enum.Material.SmoothPlastic, true, true)
 		bankPart("PathMainRunner", Vector3.new(0, 1.20, cz), 7.2, len, 0.10, PATH_GATE.base, Enum.Material.Marble)
 		for _, sx in { -1, 1 } do
 			local px = sx * 3.49

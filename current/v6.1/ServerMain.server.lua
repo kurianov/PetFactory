@@ -203,7 +203,6 @@ do
 	local topY = levels.RingRoadTop
 	local walkTop = levels.RingInteriorTop
 	local borderC = MapConfig.color("Border")
-	local pathC = MapConfig.color("Path")
 	local stoneC = MapConfig.color("Stone")
 	local court = P.CourtHalf
 	local half = P.Size.X / 2
@@ -218,101 +217,32 @@ do
 	-- Двор: каменное основание 2×CourtHalf (260×260) на уровне улицы.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
 
-	-- Дорожки двора v8.20: аллея от круга хаба до ворот каждого участка —
-	-- та же форма и цвет, что у аллеи PathMain базы (плита 14 в акцентном
-	-- цвете участка, тёмный мрамор 7.2, неоновые канты и жила, медальоны).
-	-- Ось аллеи продолжает ось PathMain (локальная x = 0); плоскость аллеи
-	-- наклонена (подъём от HubCobbleTop у круга к PlotPathTop у ворот) и в
-	-- плоскости ворот продолжается плоскостью PathMain: верх = 1.16 + bank * x,
-	-- поэтому стыка нет ни по цвету, ни по высоте. Градиент — по нормали круга
-	-- в устье: у круга аллея сходится с брусчаткой хаба заподлицо, а внутри
-	-- круга плита уходит под HubCobble.
+	-- Дорожки двора v8.22: снова простая серая плита в оттенке своей базы —
+	-- без мрамора, неона и медальонов после выхода из базы (мраморная аллея
+	-- остаётся только внутри участка, PathMain). Дорожка идёт по лучу
+	-- «центр хаба → ворота участка»: к воротам она подходит под углом к оси
+	-- PathMain (излом, как до v8.20), а к кругу хаба выходит точно на луче
+	-- к телепорт-паду своего участка (r = 84). Верх RingInteriorTop (0.08 над
+	-- двором), ширина WalkWidth 12; от r = hubR - 3 (под кольцом брусчатки
+	-- хаба) до ворот + 1.6 (под полом участка, скрыто).
 	local hubR = H.Radius
-	local SLAB_W = 14
-	local PATH_TOP = levels.PlotPathTop
-	local HUB_TOP = levels.HubCobbleTop
-	local RISE = PATH_TOP - HUB_TOP
-	local GATE_BASE = Color3.fromHex("#161E2E")
-	local BRASS_HI = Color3.fromHex("#F0C878")
-	local CREAM = MapConfig.color("Hub")
-	local function avenuePart(name: string, cfWorld: CFrame, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material, collide: boolean?): Part
+	local walkW = P.WalkWidth
+	local GATE_OVERLAP = 1.6
+	local function walkStrip(name: string, dx: number, dz: number, fromR: number, toR: number, color: Color3): Part
+		local len = toR - fromR
+		local mid = (fromR + toR) / 2
 		return part({
-			pos = cfWorld, size = Vector3.new(sx, sy, sz),
-			color = color, material = material, name = name,
-			collide = collide == true, shadow = false, parent = folders.Roads,
+			pos = CFrame.new(dx * mid, walkTop / 2, dz * mid) * CFrame.Angles(0, math.atan2(dx, dz), 0),
+			size = Vector3.new(walkW, walkTop, len),
+			color = color, material = Enum.Material.SmoothPlastic,
+			name = name, collide = true, shadow = false, parent = folders.Roads,
 		})
 	end
 	for i = 1, P.Count do
-		local frame = P.frame(i)
-		local accent = P.accent(i).color
-		local slabC = P.avenueSlabColor(i) -- v8.21: серая плита с оттенком цвета базы
-		local bank = P.avenueBank(i)
-		local hubLocal = frame:PointToObjectSpace(Vector3.new(0, 0, 0))
-		local hubX, hubZ = hubLocal.X, hubLocal.Z
-		local dzGate = -half - hubZ
-		local chord = math.sqrt(hubR * hubR - hubX * hubX)
-		local tMouth = dzGate - chord
-		if tMouth <= 0 then
-			continue
-		end
-		local slopeZ = RISE / tMouth
-		local zMouth = -half - tMouth
-		local function heightAt(x: number, z: number): number
-			return HUB_TOP + bank * x + slopeZ * (z - zMouth)
-		end
-		local nVec = Vector3.new(-bank, 1, -slopeZ).Unit
-		local vX = Vector3.new(1, bank, 0).Unit
-		local vZ = vX:Cross(nVec).Unit
-		local function tBoundary(x: number): number
-			local rel = x - hubX
-			return dzGate - math.sqrt(hubR * hubR - rel * rel)
-		end
-		local function roadStrip(name: string, x: number, width: number, tEnd: number, off: number, thick: number, color: Color3, material: Enum.Material): Part
-			local zGate = -half
-			local a = Vector3.new(x, heightAt(x, zGate) + off, zGate)
-			local zEnd = zGate - tEnd
-			local b = Vector3.new(x, heightAt(x, zEnd) + off, zEnd)
-			local mid = (a + b) / 2
-			local len = (b - a).Magnitude
-			return avenuePart(name, frame * CFrame.fromMatrix(mid - nVec * (thick / 2), vX, nVec, vZ), width, thick, len, color, material, false)
-		end
-		local slabEnd = 68.5
-		local pGate = Vector3.new(0, heightAt(0, -half), -half)
-		local zEnd = -half - slabEnd
-		local pHub = Vector3.new(0, heightAt(0, zEnd), zEnd)
-		local slabMid = (pGate + pHub) / 2
-		local slabLen = (pHub - pGate).Magnitude
-		avenuePart("GateWalk", frame * CFrame.fromMatrix(slabMid - nVec * 0.31, vX, nVec, vZ), SLAB_W, 0.62, slabLen, slabC, Enum.Material.SmoothPlastic, true)
-		roadStrip("GateWalkRunner", 0, 7.2, tMouth, 0.04, 0.10, GATE_BASE, Enum.Material.Marble)
-		for _, sx in { -1, 1 } do
-			local xc = sx * 3.49
-			roadStrip("GateWalkPiping", xc, 0.22, tBoundary(xc), 0.065, 0.06, accent, Enum.Material.Neon)
-		end
-		local spine = roadStrip("GateWalkSpine", 0, 0.16, tMouth, 0.11, 0.08, accent, Enum.Material.Neon)
-		MapBuilder.tag(spine, "Pulse")
-		spine:SetAttribute("PulseAmount", 0.06)
-		for _, frac in { 0.30, 0.72 } do
-			local t = tMouth * frac
-			local z = -half - t
-			local h = heightAt(0, z)
-			local vX45 = (vX + vZ).Unit
-			local vZ45 = (vX - vZ).Unit
-			part({
-				pos = frame * CFrame.fromMatrix(Vector3.new(0, h + 0.13, z) - nVec * 0.05, vX45, nVec, vZ45),
-				size = Vector3.new(2.0, 0.10, 2.0),
-				color = BRASS_HI, material = Enum.Material.Metal,
-				name = "GateWalkMedalRim", shadow = false, parent = folders.Roads,
-			})
-			part({
-				pos = frame * CFrame.fromMatrix(Vector3.new(0, h + 0.16, z) - nVec * 0.05, vX45, nVec, vZ45),
-				size = Vector3.new(1.5, 0.10, 1.5),
-				color = CREAM, material = Enum.Material.Marble,
-				name = "GateWalkMedal", shadow = false, parent = folders.Roads,
-			})
-			local dotCenter = frame:PointToWorldSpace(Vector3.new(0, 0, z))
-			local dotTop = frame:PointToWorldSpace(Vector3.new(0, h + 0.19, z)).Y
-			discTop(dotCenter, 0.62, 0.06, dotTop, accent, Enum.Material.Neon, "GateWalkMedalDot", folders.Roads)
-		end
+		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
+		local dist = math.sqrt(gate.X * gate.X + gate.Z * gate.Z)
+		local dx, dz = gate.X / dist, gate.Z / dist
+		walkStrip("GateWalk", dx, dz, hubR - 3, dist + GATE_OVERLAP, P.avenueSlabColor(i))
 	end
 	-- Четыре угловые клумбы-сада во дворе (симметрия поворота 90°).
 	local bedOff = court - 36

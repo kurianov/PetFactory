@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.21-gray-tint-avenues"
+MapConfig.Version = "8.22-plinth-seam-and-avenue-kink"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -163,7 +163,7 @@ MapConfig.Avenues = {
 	angles      = { 0, 90, 180, 270 },
 	innerRadius = 104,    -- = Hub.Radius (v8.20)
 	outerRadius = 260,    -- = BlockHalf
-	width       = 14,     -- v8.20: ширина аллей к воротам (WalkWidth); оси — только для проверки палаток
+	width       = 12,     -- v8.22: ширина дорожек двора GateWalk снова 12 (как до v8.20); оси — только для проверки палаток
 }
 -- ═══════════════════════════════════════════════════════════════
 --  УЧАСТОК 130×130 (v8.4) — компактные корпуса и фабрики Igra
@@ -1035,7 +1035,7 @@ end
 -- на 18 студов к воротам (PlazaOffsetZ = -18); заборы и ворота на месте.
 do
 	local P = MapConfig.Plots
-	P.WalkWidth = 14                                 -- v8.20: ширина аллей к воротам = 14, как у PathMain (не зависит от Gap)
+	P.WalkWidth = 12                                 -- v8.22: ширина дорожек двора GateWalk снова 12, как до v8.20 (не зависит от Gap)
 	P.RowOffset = (P.Size.X + P.Gap) / 2             -- 65: смещение центров пары от оси стороны
 	P.CourtHalf = P.Size.X + P.Gap / 2               -- 130: полусторона двора (130 + 0 + 130 = 260)
 	P.BlockHalf = P.CourtHalf + P.Size.X             -- 260: внешняя кромка квадрата баз
