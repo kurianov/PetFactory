@@ -245,7 +245,7 @@ do
 	for i = 1, P.Count do
 		local frame = P.frame(i)
 		local accent = P.accent(i).color
-		local slabC = accent:Lerp(Color3.fromHex("#C9B896"), 0.72)
+		local slabC = P.avenueSlabColor(i) -- v8.21: серая плита с оттенком цвета базы
 		local bank = P.avenueBank(i)
 		local hubLocal = frame:PointToObjectSpace(Vector3.new(0, 0, 0))
 		local hubX, hubZ = hubLocal.X, hubLocal.Z

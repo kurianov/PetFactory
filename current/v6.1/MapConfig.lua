@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.20-seamless-avenue"
+MapConfig.Version = "8.21-gray-tint-avenues"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1100,6 +1100,13 @@ function MapConfig.Plots.avenueBank(index: number): number
 	local nz = chord / hubR
 	local rise = MapConfig.SurfaceLevels.PlotPathTop - MapConfig.SurfaceLevels.HubCobbleTop
 	return rise * (dxh / hubR) / (nz * tMouth)
+end
+
+-- v8.21: плита аллеи — серый камень с лёгким оттенком цвета базы (28% accent,
+-- 72% нейтральный серый #B4BBC6): «серая дорожка» в тоне своей базы; одна
+-- формула для GateWalk (ServerMain) и PathMain (PlotBuilder).
+function MapConfig.Plots.avenueSlabColor(index: number): Color3
+	return MapConfig.Plots.accent(index).color:Lerp(Color3.fromHex("#B4BBC6"), 0.72)
 end
 
 -- ═══════════════════════════════════════════════════════════════

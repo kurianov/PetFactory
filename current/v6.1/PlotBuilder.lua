@@ -5258,7 +5258,7 @@ function PlotBuilder.build(index: number, config): Model
 	local PATH_RESEARCH = { slab = Color3.fromHex("#A3BFD4"), base = Color3.fromHex("#14324A"), rail = Color3.fromHex("#35C9F2"), inner = Color3.fromHex("#35C9F2") }
 	local PATH_UPGRADE = { slab = Color3.fromHex("#B7A9D6"), base = Color3.fromHex("#241638"), rail = Color3.fromHex("#A855F7"), inner = Color3.fromHex("#A855F7") }
 	local PATH_GATE = {
-		slab = accent.color:Lerp(Color3.fromHex("#C9B896"), 0.72),
+		slab = P.avenueSlabColor(index), -- v8.21: серая плита с оттенком цвета базы (как GateWalk)
 		base = Color3.fromHex("#161E2E"),
 		rail = accent.color,
 		inner = accent.color,
