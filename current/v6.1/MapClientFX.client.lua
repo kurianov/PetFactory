@@ -1277,7 +1277,7 @@ local function kioskBuildUI()
 	eggLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	eggLayout.Parent = eggScroll
 
-	local eggMenu = { suppressed = false, lastSig = "" }
+	local eggMenu = { lastSig = "" }
 
 	local function buildEggMenuRows(rosterTbl: any, coins: number)
 		clearChildren(eggScroll)
@@ -1375,7 +1375,6 @@ local function kioskBuildUI()
 	end
 
 	eggClose.Activated:Connect(function()
-		eggMenu.suppressed = true
 		eggMenuHide()
 	end)
 
@@ -1762,9 +1761,19 @@ local function kioskBuildUI()
 	end)
 
 	-- ═══════════════════════════════════════════════════════════
-	--  3) ОТКРЫТИЕ ЯЙЦА: 3D-яйцо из рецепта (половинки Top/Bottom) трясётся
-	--  перед камерой, трещины проявляются по очереди, скорлупа лопается:
-	--  половинки разлетаются, осколки и вспышка; затем карточка питомца.
+	--  3) ОТКРЫТИЕ ЯЙЦА v8.31: многофазная 3D-анимация проработанного яйца
+	--  (модель из рецепта MapBuilder.EggRecipe):
+	--    Фаза 0 (0.55 с) — яйцо «выезжает» из тёплого кольца (подъём + наезд камеры,
+	--                      растворение, орбита искр);
+	--    Фаза 1 (1.5 с)  — тряска и нагрев: амплитуда растёт, кольцо пульсирует,
+	--                      проявляется неоновая оболочка-свечение, вокруг летают искры;
+	--    Фаза 2 (1.95 с) — трещины на 3D-скорлупе по очереди (4 группы): вспышка в
+	--                      месте трещины, пыль из трещины, тряска всё сильнее;
+	--    Фаза 3 (1.25 с) — РАСКОЛ: половинки Top/Bottom разлетаются с кувырком и
+	--                      тают, внутри вспыхивает ядро-свет, 12 лучей, ударная
+	--                      волна-диск, 24 осколка скорлупы, 14 цветных частиц узора,
+	--                      вспышка и залп 46 искр; затем карточка питомца «выпрыгивает».
+	--  Все детали эффектов — клиентские (в камере), серверный бюджет не растёт.
 	-- ═══════════════════════════════════════════════════════════
 	local hatchGui = Instance.new("ScreenGui")
 	hatchGui.Name = "KioskHatchGui"
@@ -1804,6 +1813,9 @@ local function kioskBuildUI()
 	hatchCard.Parent = hatchGui
 	addCorner(hatchCard, 22)
 	local hatchStroke = addStroke(hatchCard, GOLD, 3, 0.05)
+	local hatchCardScale = Instance.new("UIScale")
+	hatchCardScale.Scale = 1
+	hatchCardScale.Parent = hatchCard
 
 	local hTitle = newLabel(hatchCard, "Title", UDim2.new(0, 20, 0, 24), UDim2.new(1, -40, 0, 32),
 		Enum.Font.FredokaOne, GOLD, Enum.TextXAlignment.Center)
@@ -1823,7 +1835,7 @@ local function kioskBuildUI()
 	local hTake = newButton(hatchCard, "Take", UDim2.new(0.5, 0, 1, -70), UDim2.fromOffset(240, 50),
 		Vector2.new(0.5, 0), GOLD, DARK, "В инвентарь!")
 
-	-- состояние 3D-анимации (модели-половинки в камере)
+	-- состояние 3D-анимации (модели-половинки и эффекты в камере)
 	local hatchToken = 0
 	local hatchAnim = nil -- { container, cracks = {[g] = {parts}}, top, bottom }
 
@@ -1839,6 +1851,27 @@ local function kioskBuildUI()
 		clearHatchAnim()
 	end)
 
+	-- вспомогательная деталь эффекта (якорная, без коллизий, в камере)
+	local function mkFx(parent: Instance, name: string, shape: Enum.PartType, size: Vector3, color: Color3,
+		material: Enum.Material, transparency: number)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = shape
+		p.Size = size
+		p.Color = color
+		p.Material = material
+		p.Transparency = transparency
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = parent
+		return p
+	end
+
 	local function showHatch(payload: any)
 		if type(payload) ~= "table" then return end
 		local pet = type(payload.pet) == "table" and payload.pet or {}
@@ -1846,25 +1879,29 @@ local function kioskBuildUI()
 		local rar = RAR[rarity] or RAR.Common
 		local eggInfo = findEggByRarity(rarity)
 		local eggColor = (eggInfo and eggInfo.color) or rar.color
+		local eggLight = eggColor:Lerp(Color3.new(1, 1, 1), 0.45)
+		local white = Color3.new(1, 1, 1)
+		local gold = Color3.fromHex("#FFD24A")
 		hatchToken += 1
 		local token = hatchToken
 		clearHatchAnim()
 
+		-- тексты и оформление
 		hatchStroke.Color = rar.color
 		hatchHintStroke.Color = rar.color
 		hatchCard.Visible = false
+		hatchCardScale.Scale = 1
 		hatchShade.Visible = true
-		hatchShade.BackgroundTransparency = 0.42
+		hatchShade.BackgroundTransparency = 0.55
 		hatchHint.Visible = true
-		hatchHint.TextColor3 = eggColor:Lerp(Color3.new(1, 1, 1), 0.35)
-		hatchHint.Text = string.format("Яйцо «%s» трясётся…", tostring(payload.eggName or "Яйцо"))
+		hatchHint.TextColor3 = eggLight
+		hatchHint.Text = string.format("Яйцо «%s» появляется…", tostring(payload.eggName or "Яйцо"))
 		hName.TextColor3 = rar.color
 		hName.Text = string.format("%s · Ур.%d", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1)
 		hSub.Text = string.format("«%s»", tostring(pet.title or ""))
 		hInfo.Text = string.format("%s · %d%% производительности", rarity, math.floor((tonumber(pet.pct) or 0) + 0.5))
 		hatchGui.Enabled = true
 
-		-- 3D-яйцо: две половинки модели (Top/Bottom) + скрытые трещины 4 групп
 		local cam = workspace.CurrentCamera
 		local container = Instance.new("Model")
 		container.Name = "HatchEggAnim"
@@ -1872,159 +1909,361 @@ local function kioskBuildUI()
 		local topHalf = buildEggModel(rarity, "top", true, container, true)
 		local bottomHalf = buildEggModel(rarity, "bottom", true, container, true)
 		local cracks = { {}, {}, {}, {} }
+		local shellParts = {}
 		for _, p in ipairs(container:GetDescendants()) do
 			if p:IsA("BasePart") then
+				table.insert(shellParts, p)
 				local g = p:GetAttribute("CrackGroup")
 				if type(g) == "number" and cracks[g] then table.insert(cracks[g], p) end
 			end
 		end
-		-- мягкая подсветка яйца (только у этого клиента)
-		local lightPart = Instance.new("Part")
-		lightPart.Name = "HatchLight"
-		lightPart.Anchored = true
-		lightPart.CanCollide = false
-		lightPart.CanQuery = false
-		lightPart.CanTouch = false
-		lightPart.CastShadow = false
-		lightPart.Transparency = 1
-		lightPart.Size = Vector3.new(0.2, 0.2, 0.2)
-		lightPart.Parent = container
+		container.WorldPivot = CFrame.new(0, 1.5, 0) -- центр яйца (локально y = 1.5)
+
+		-- подсветка + эмиттер искр
+		local lightPart = mkFx(container, "HatchLight", Enum.PartType.Ball, Vector3.new(0.2, 0.2, 0.2), white, Enum.Material.SmoothPlastic, 1)
+		lightPart.CFrame = CFrame.new(0, 1.5, -2.4)
 		local pl = Instance.new("PointLight")
 		pl.Color = Color3.new(1, 0.96, 0.88)
-		pl.Brightness = 2.4
-		pl.Range = 14
+		pl.Brightness = 1.35
+		pl.Range = 10
 		pl.Shadows = false
 		pl.Parent = lightPart
-		container.WorldPivot = CFrame.new(0, 1.5, 0) -- центр яйца (для PivotTo)
-		hatchAnim = { container = container, cracks = cracks, top = topHalf, bottom = bottomHalf }
-		local lightRef = lightPart
+		pcall(function()
+			local pe = Instance.new("ParticleEmitter")
+			pe.Color = ColorSequence.new(eggLight)
+			pe.LightEmission = 1
+			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(1, 0) })
+			pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+			pe.Lifetime = NumberRange.new(0.5, 1.1)
+			pe.Speed = NumberRange.new(1.2, 3.2)
+			pe.SpreadAngle = Vector2.new(180, 180)
+			pe.Rate = 12
+			pe.Acceleration = Vector3.new(0, -1.2, 0)
+			pe.Parent = lightPart
+		end)
 
-		-- позиция ЦЕНТРА яйца перед камерой: чуть выше центра экрана, 5 студов от камеры
-		local function animBaseCF(): CFrame
-			return cam.CFrame * CFrame.new(0, 0.42, -5.0) * CFrame.Angles(0, math.pi, 0)
+		-- орбита искр вокруг яйца
+		local sparkles = {}
+		for i = 1, 12 do
+			local sp = mkFx(container, "Sparkle", Enum.PartType.Ball, Vector3.new(0.13, 0.13, 0.13), if i % 3 == 0 then white else eggLight, Enum.Material.Neon, 1)
+			table.insert(sparkles, { part = sp, phase = i * 0.7, radius = 1.75 + (i % 4) * 0.22, speed = 2.2 + (i % 3) * 0.5, y = (i % 5 - 2) * 0.42 })
 		end
-		local shown = { false, false, false, false }
-		local function revealCrack(g: number)
-			if shown[g] then return end
-			shown[g] = true
-			for _, p in ipairs(cracks[g]) do p.Transparency = 0 end
+		-- тепло-кольцо у основания яйца (пульсирует)
+		local heatRing = mkFx(container, "HeatRing", Enum.PartType.Cylinder, Vector3.new(0.08, 2.3, 2.3), eggLight, Enum.Material.Neon, 0.4)
+		heatRing.CFrame = CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90))
+		-- неоновая оболочка-свечение (проявляется к трещинам)
+		local glowShell = mkFx(container, "GlowShell", Enum.PartType.Ball, Vector3.new(3.4, 3.9, 3.4), eggLight, Enum.Material.Neon, 1)
+		glowShell.CFrame = CFrame.new(0, 1.5, 0)
+		-- вспышка в месте трещины
+		local crackGlow = mkFx(container, "CrackGlow", Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
+		crackGlow.CFrame = CFrame.new(0, 1.5, -0.9)
+		-- ядро-свет, лучи, ударная волна, вспышка
+		local core = mkFx(container, "Core", Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
+		core.CFrame = CFrame.new(0, 1.5, 0)
+		local rays = {}
+		for i = 1, 12 do
+			local ray = mkFx(container, "Ray", Enum.PartType.Block, Vector3.new(0.12, 0.12, 1.7), if i % 2 == 0 then eggLight else white, Enum.Material.Neon, 1)
+			table.insert(rays, { part = ray, angle = i * 30 + (i % 2) * 8, yOff = ((i % 3) - 1) * 0.55, speed = 3.0 + (i % 3) * 0.6 })
+		end
+		local shock = mkFx(container, "Shockwave", Enum.PartType.Cylinder, Vector3.new(0.06, 0.8, 0.8), eggLight, Enum.Material.Neon, 1)
+		shock.CFrame = CFrame.new(0, 1.15, 0) * CFrame.Angles(0, 0, math.rad(90))
+		local flash = mkFx(container, "Flash", Enum.PartType.Ball, Vector3.new(0.6, 0.6, 0.6), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
+		flash.CFrame = CFrame.new(0, 1.5, 0)
+		-- осколки скорлупы (24) и цветные частицы узора (14)
+		local shards = {}
+		for i = 1, 24 do
+			local a = i * 2.399963
+			local yy = ((i * 0.37) % 1.0) * 1.9 - 0.95
+			local rr = math.sqrt(math.max(0, 1 - (yy * yy) / 1.15))
+			local off = Vector3.new(math.cos(a) * rr * 0.95, 1.5 + yy, math.sin(a) * rr * 0.95)
+			local dir = Vector3.new(math.cos(a) * (0.6 + (i % 5) * 0.18), 0.35 + (i % 4) * 0.22, math.sin(a) * (0.6 + (i % 3) * 0.2)).Unit
+			local sh = mkFx(container, "Shard", Enum.PartType.Block,
+				Vector3.new(0.16 + (i % 3) * 0.08, 0.12 + (i % 2) * 0.07, 0.08 + (i % 4) * 0.02),
+				if i % 4 == 0 then eggLight else eggColor:Lerp(Color3.new(0, 0, 0), 0.05 * (i % 3)), Enum.Material.SmoothPlastic, 1)
+			sh.CFrame = CFrame.new(off)
+			table.insert(shards, { part = sh, off = Vector3.new(off.X, off.Y - 1.5, off.Z), dir = dir, spin = Vector3.new((i % 5 - 2) * 4.2, (i % 3 - 1) * 3.4, (i % 4 - 1.5) * 4.6), dist = 2.0 + (i % 4) * 0.55 })
+		end
+		local gems = {}
+		local gemCols = { gold, eggLight, white, eggColor:Lerp(gold, 0.5) }
+		for i = 1, 14 do
+			local a = i * 1.9
+			local yy = ((i * 0.53) % 1.0) * 1.6 - 0.8
+			local dir = Vector3.new(math.cos(a), 0.55 + (i % 3) * 0.3, math.sin(a)).Unit
+			local gm = mkFx(container, "Gem", Enum.PartType.Ball, Vector3.new(0.16, 0.16, 0.16), gemCols[(i - 1) % #gemCols + 1], Enum.Material.Neon, 1)
+			gm.CFrame = CFrame.new(math.cos(a) * 0.6, 1.5 + yy, math.sin(a) * 0.6)
+			table.insert(gems, { part = gm, off = Vector3.new(math.cos(a) * 0.6, yy, math.sin(a) * 0.6), dir = dir, dist = 3.2 + (i % 3) * 0.7 })
+		end
+		-- пыль из трещин
+		local dust = {}
+		for i = 1, 20 do
+			local d = mkFx(container, "Dust", Enum.PartType.Ball, Vector3.new(0.09, 0.09, 0.09), eggLight, Enum.Material.Neon, 1)
+			d.CFrame = CFrame.new(0, 1.5, 0)
+			table.insert(dust, { part = d, active = false, pos = Vector3.new(), vel = Vector3.new(), life = 0 })
+		end
+		hatchAnim = { container = container, cracks = cracks, top = topHalf, bottom = bottomHalf }
+
+		-- позиция ЦЕНТРА яйца перед камерой (чуть выше центра экрана)
+		local function baseCF(dist: number, yOff: number): CFrame
+			return cam.CFrame * CFrame.new(0, yOff, -dist) * CFrame.Angles(0, math.pi, 0)
+		end
+		local function setShellAlpha(mul: number)
+			for _, p in ipairs(shellParts) do
+				if p:GetAttribute("CrackGroup") then
+					p.Transparency = 1
+				else
+					p.Transparency = math.clamp(mul, 0, 1)
+				end
+			end
+		end
+		local function setSparkles(t: number, base: CFrame, alpha: number, radiusMul: number)
+			for _, sp in ipairs(sparkles) do
+				local a = sp.phase + t * sp.speed
+				local r = sp.radius * radiusMul * (1 + 0.12 * math.sin(t * 3 + sp.phase))
+				local y = sp.y + 0.22 * math.sin(t * 2.2 + sp.phase * 1.7)
+				sp.part.CFrame = base * CFrame.new(math.cos(a) * r, y, math.sin(a) * r)
+				sp.part.Transparency = alpha
+			end
 		end
 
 		task.spawn(function()
-			-- фаза 1: тряска усиливается, трещины на 3D-скорлупе появляются по очереди
+			-- ── ФАЗА 0 (0.55 с): яйцо появляется — выезжает из тёплого кольца
 			local t0 = os.clock()
-			local D1 = 2.3
-			while hatchToken == token and hatchGui.Enabled and os.clock() - t0 < D1 do
-				local t = os.clock() - t0
-				local u = t / D1
-				local amp = 3 + 14 * u
-				local base = animBaseCF()
-				local shake = CFrame.new(math.sin(t * 43) * amp * 0.012, 0, 0) * CFrame.Angles(0, 0, math.rad(math.sin(t * 36) * amp))
-				container:PivotTo(base * shake)
-				lightRef.CFrame = cam.CFrame * CFrame.new(0, 1.1, -2.5)
-				if t >= 0.45 and not shown[1] then
-					revealCrack(1)
-					hatchHint.Text = "Появилась первая трещина…"
-				end
-				if t >= 0.95 and not shown[2] then
-					revealCrack(2)
-					hatchHint.Text = "Скорлупа трескается…"
-				end
-				if t >= 1.45 and not shown[3] then
-					revealCrack(3)
-					hatchHint.Text = "Ещё чуть-чуть!"
-				end
-				if t >= 1.9 and not shown[4] then
-					revealCrack(4)
-					hatchHint.Text = "Сейчас лопнет!"
+			while hatchToken == token and hatchGui.Enabled and os.clock() - t0 < 0.55 do
+				local u = math.clamp((os.clock() - t0) / 0.55, 0, 1)
+				local e = 1 - (1 - u) ^ 3
+				local B = baseCF(6.2 - 1.3 * e, 0.42 - 0.9 * (1 - e))
+				container:PivotTo(B)
+				setShellAlpha(0.85 * (1 - e))
+				heatRing.Transparency = 0.62 - 0.2 * e
+				local hr = 2.0 + 1.3 * e
+				heatRing.Size = Vector3.new(0.08, hr, hr)
+				heatRing.CFrame = B * CFrame.new(0, -1.45, 0) * CFrame.Angles(0, 0, math.rad(90))
+				lightPart.CFrame = B * CFrame.new(0, 0, -2.4)
+				setSparkles(os.clock(), B, 0.15 + 0.65 * (1 - e), 0.7 + 0.3 * e)
+				task.wait(0.03)
+			end
+			if hatchToken ~= token then return end
+			setShellAlpha(0)
+
+			-- ── ФАЗА 1 (1.5 с): тряска и нагрев
+			hatchHint.Text = string.format("Яйцо «%s» трясётся…", tostring(payload.eggName or "Яйцо"))
+			local t1 = os.clock()
+			local D1 = 1.5
+			local heated = false
+			while hatchToken == token and hatchGui.Enabled and os.clock() - t1 < D1 do
+				local t = os.clock() - t1
+				local u = math.clamp(t / D1, 0, 1)
+				local amp = 2.5 + 6.5 * u
+				local B = baseCF(4.9, 0.42) * CFrame.new(math.sin(t * 43) * amp * 0.012, 0, 0) * CFrame.Angles(0, 0, math.rad(math.sin(t * 34) * amp))
+				container:PivotTo(B)
+				heatRing.Transparency = 0.5 + 0.08 * math.sin(t * 14)
+				local hr = 2.4 + 0.25 * math.sin(t * 14) + 0.25 * u
+				heatRing.Size = Vector3.new(0.08, hr, hr)
+				heatRing.CFrame = B * CFrame.new(0, -1.45, 0) * CFrame.Angles(0, 0, math.rad(90))
+				glowShell.Transparency = 0.995 - 0.045 * u
+				glowShell.CFrame = B
+				lightPart.CFrame = B * CFrame.new(0, 0, -2.4)
+				setSparkles(t + 0.55, B, 0.08, 1 + 0.15 * u)
+				if not heated and t >= 0.7 then
+					heated = true
+					hatchHint.Text = "Яйцо нагревается…"
 				end
 				task.wait(0.03)
 			end
 			if hatchToken ~= token then return end
-			for g = 1, 4 do revealCrack(g) end
 
-			-- фаза 2: скорлупа лопается — половинки 3D-модели разлетаются,
-			-- осколки и вспышка; яйцо растворяется
-			local baseNow = animBaseCF()
-			container:PivotTo(baseNow)
-			-- центр яйца после container:PivotTo(baseNow) оказался в baseNow — это и есть
-			-- мировой пивот каждой половинки (их части лежат в локальных координатах)
-			topHalf.WorldPivot = baseNow
-			bottomHalf.WorldPivot = baseNow
-			lightRef.CFrame = baseNow
-			hatchHint.Text = "Скорлупа лопается!"
-			local shards = {}
-			for i = 1, 16 do
-				local p = Instance.new("Part")
-				p.Name = "HatchShard"
-				p.Anchored = true
-				p.CanCollide = false
-				p.CanQuery = false
-				p.CanTouch = false
-				p.CastShadow = false
-				p.Material = Enum.Material.SmoothPlastic
-				p.Color = if i % 3 == 0 then eggColor:Lerp(Color3.new(1, 1, 1), 0.55) else eggColor:Lerp(Color3.new(0, 0, 0), 0.06)
-				p.Size = Vector3.new(0.2 + (i % 3) * 0.09, 0.15 + (i % 2) * 0.08, 0.1)
-				p.CFrame = baseNow * CFrame.new(0, 1.5, 0)
-				p.Parent = container
-				table.insert(shards, {
-					part = p,
-					dir = Vector3.new(math.sin(i * 2.4) * 0.9 + math.sin(i * 1.3) * 0.4, math.abs(math.cos(i * 1.7)) * 0.8 + 0.25, math.cos(i * 2.4) * 0.9),
-					spin = (i % 5 - 2) * 70,
-				})
-			end
-			local flash = Instance.new("Part")
-			flash.Name = "HatchFlash"
-			flash.Shape = Enum.PartType.Ball
-			flash.Anchored = true
-			flash.CanCollide = false
-			flash.CanQuery = false
-			flash.CanTouch = false
-			flash.CastShadow = false
-			flash.Material = Enum.Material.Neon
-			flash.Color = Color3.fromHex("#FFF3D6")
-			flash.Transparency = 0.1
-			flash.Size = Vector3.new(0.5, 0.5, 0.5)
-			flash.CFrame = baseNow * CFrame.new(0, 1.5, 0)
-			flash.Parent = container
-
-			local t1 = os.clock()
-			local D2 = 0.75
-			while hatchToken == token and hatchGui.Enabled and os.clock() - t1 < D2 do
-				local u = math.clamp((os.clock() - t1) / D2, 0, 1)
-				local e = 1 - (1 - u) * (1 - u)
-				local b2 = animBaseCF()
-				topHalf:PivotTo(b2 * CFrame.new(-0.95 * e, 1.75 * e, 0.55 * e) * CFrame.Angles(math.rad(-18 * e), math.rad(24 * e), math.rad(-52 * e)))
-				bottomHalf:PivotTo(b2 * CFrame.new(0.75 * e, -1.35 * e, 0.4 * e) * CFrame.Angles(math.rad(18 * e), math.rad(-20 * e), math.rad(34 * e)))
-				local fade = math.clamp((u - 0.35) / 0.65, 0, 1)
-				for _, m in ipairs({ topHalf, bottomHalf }) do
-					for _, p in ipairs(m:GetChildren()) do
-						if p:IsA("BasePart") and not p:GetAttribute("CrackGroup") then
-							p.Transparency = fade * 0.95
-						elseif p:IsA("BasePart") then
-							p.Transparency = fade
+			-- ── ФАЗА 2 (1.95 с): трещины по очереди — вспышка, пыль, тряска сильнее
+			local CRACK_TIMES = { 0.25, 0.75, 1.25, 1.7 }
+			local CRACK_HINTS = { "Появилась первая трещина…", "Скорлупа трескается…", "Трещины всё шире!", "Сейчас лопнет!" }
+			-- позиции трещин относительно центра яйца (передняя грань, −Z)
+			local CRACK_POS = { Vector3.new(-0.3, 0.2, -0.92), Vector3.new(0.32, 0.52, -0.8), Vector3.new(0.0, -0.4, -0.9), Vector3.new(-0.02, 1.02, -0.42) }
+			local t2 = os.clock()
+			local D2 = 1.95
+			local shown = { false, false, false, false }
+			local crackGlowT = -1
+			local crackGlowPos = Vector3.new()
+			while hatchToken == token and hatchGui.Enabled and os.clock() - t2 < D2 do
+				local t = os.clock() - t2
+				local u = math.clamp(t / D2, 0, 1)
+				local amp = 9 + 13 * u
+				local B = baseCF(4.9, 0.42) * CFrame.new(math.sin(t * 46) * amp * 0.014, math.sin(t * 31) * amp * 0.006, 0) * CFrame.Angles(0, 0, math.rad(math.sin(t * 36) * amp))
+				container:PivotTo(B)
+				heatRing.Transparency = 0.46 + 0.08 * math.sin(t * 18)
+				local hr = 2.65 + 0.25 * math.sin(t * 18) + 0.3 * u
+				heatRing.Size = Vector3.new(0.08, hr, hr)
+				heatRing.CFrame = B * CFrame.new(0, -1.45, 0) * CFrame.Angles(0, 0, math.rad(90))
+				glowShell.Transparency = 0.95 - 0.09 * u - 0.02 * math.sin(t * 20)
+				glowShell.CFrame = B
+				lightPart.CFrame = B * CFrame.new(0, 0, -2.4)
+				setSparkles(t + 2.05, B, 0.05, 1.1 + 0.2 * u)
+				for i = 1, 4 do
+					if not shown[i] and t >= CRACK_TIMES[i] then
+						shown[i] = true
+						for _, p in ipairs(cracks[i]) do p.Transparency = 0 end
+						hatchHint.Text = CRACK_HINTS[i]
+						crackGlowT = 0
+						crackGlowPos = CRACK_POS[i]
+						local spawned = 0
+						for _, d in ipairs(dust) do
+							if not d.active and spawned < 5 then
+								spawned += 1
+								d.active = true
+								d.life = 0.55 + math.random() * 0.25
+								d.pos = CRACK_POS[i] + Vector3.new((math.random() - 0.5) * 0.25, (math.random() - 0.5) * 0.3, 0)
+								d.vel = Vector3.new((math.random() - 0.5) * 1.8, 0.4 + math.random() * 1.3, -0.5 - math.random() * 0.9)
+								d.part.Position = Vector3.new(0, 0, 0)
+							end
+						end
+						pcall(function()
+							local fx = lightPart:FindFirstChildOfClass("ParticleEmitter")
+							if fx then fx:Emit(10) end
+						end)
+					end
+				end
+				if crackGlowT >= 0 then
+					crackGlowT += 0.03
+					local gu = math.clamp(crackGlowT / 0.24, 0, 1)
+					crackGlow.CFrame = B * CFrame.new(crackGlowPos)
+					local gs = 0.4 + 0.9 * gu
+					crackGlow.Size = Vector3.new(gs, gs, gs)
+					crackGlow.Transparency = 0.05 + 0.95 * gu
+					if gu >= 1 then
+						crackGlowT = -1
+						crackGlow.Transparency = 1
+					end
+				end
+				for _, d in ipairs(dust) do
+					if d.active then
+						d.life -= 0.03
+						if d.life <= 0 then
+							d.active = false
+							d.part.Transparency = 1
+						else
+							d.vel = d.vel + Vector3.new(0, -2.6 * 0.03, 0)
+							d.pos = d.pos + d.vel * 0.03
+							d.part.CFrame = B * CFrame.new(d.pos)
+							d.part.Transparency = math.clamp(1 - d.life / 0.5, 0, 1) * 0.9 + 0.1
 						end
 					end
 				end
-				for _, sh in ipairs(shards) do
-					local sp = 3.4 * e
-					sh.part.CFrame = b2 * CFrame.new(sh.dir.X * sp, 1.5 + sh.dir.Y * sp * 1.15 - 2.6 * e * e, sh.dir.Z * sp) * CFrame.Angles(math.rad(sh.spin * e), math.rad(sh.spin * e * 2), math.rad(sh.spin * e))
-					sh.part.Transparency = math.clamp(u * 1.05, 0, 1)
+				task.wait(0.03)
+			end
+			if hatchToken ~= token then return end
+			for g = 1, 4 do
+				for _, p in ipairs(cracks[g]) do p.Transparency = 0 end
+			end
+			crackGlow.Transparency = 1
+			for _, d in ipairs(dust) do
+				d.active = false
+				d.part.Transparency = 1
+			end
+			hatchHint.Text = "Скорлупа лопается!"
+
+			-- ── ФАЗА 3 (1.25 с): РАСКОЛ — половинки разлетаются, ядро-свет, лучи,
+			--    ударная волна, 24 осколка, 14 цветных частиц узора, вспышка
+			local baseNow = baseCF(4.9, 0.42)
+			container:PivotTo(baseNow)
+			topHalf.WorldPivot = baseNow
+			bottomHalf.WorldPivot = baseNow
+			lightPart.CFrame = baseNow * CFrame.new(0, 0, -2.4)
+			local D3 = 1.25
+			local t3 = os.clock()
+			local emitted = false
+			while hatchToken == token and hatchGui.Enabled and os.clock() - t3 < D3 do
+				local t = os.clock() - t3
+				local u = math.clamp(t / D3, 0, 1)
+				local e = 1 - (1 - u) ^ 3
+				-- половинки: верхняя вверх-назад с кувырком, нижняя вниз-в сторону
+				topHalf:PivotTo(baseNow * CFrame.new(-1.15 * e, 2.0 * e, 0.9 * e) * CFrame.Angles(math.rad(-24 * e), math.rad(38 * e), math.rad(-74 * e)))
+				bottomHalf:PivotTo(baseNow * CFrame.new(0.85 * e, -1.55 * e, 0.6 * e) * CFrame.Angles(math.rad(22 * e), math.rad(-28 * e), math.rad(44 * e)))
+				local fade = math.clamp((u - 0.35) / 0.65, 0, 1)
+				for _, m in ipairs({ topHalf, bottomHalf }) do
+					for _, p in ipairs(m:GetChildren()) do
+						if p:IsA("BasePart") then
+							p.Transparency = if p:GetAttribute("CrackGroup") then fade else fade * 0.96
+						end
+					end
 				end
-				local fs = 0.5 + 4.6 * e
+				-- ядро-свет
+				local cs = 0.5 + 2.5 * math.min(1, u * 2.2)
+				core.Size = Vector3.new(cs, cs, cs)
+				core.Transparency = math.clamp((u - 0.45) / 0.55, 0, 1) * 0.95 + 0.05
+				core.CFrame = baseNow
+				-- лучи из центра
+				for _, r in ipairs(rays) do
+					local ang = math.rad(r.angle)
+					local len = r.speed * (0.6 + 1.6 * e)
+					r.part.CFrame = baseNow * CFrame.Angles(0, ang, 0) * CFrame.new(0, r.yOff * (0.4 + e), -(0.5 + len * 0.5))
+					r.part.Transparency = math.clamp(0.05 + 0.95 * u, 0, 1)
+				end
+				-- ударная волна (плоский диск расходится внизу)
+				local sd = 0.8 + 10.5 * e
+				shock.Size = Vector3.new(0.06, sd, sd)
+				shock.CFrame = baseNow * CFrame.new(0, -0.35 - 0.5 * e, 0) * CFrame.Angles(0, 0, math.rad(90))
+				shock.Transparency = math.clamp(0.15 + 0.85 * u, 0, 1)
+				-- вспышка
+				local fs = 0.6 + 5.4 * e
 				flash.Size = Vector3.new(fs, fs, fs)
-				flash.Transparency = 0.1 + 0.9 * e
+				flash.Transparency = math.clamp(0.03 + 1.05 * math.min(1, u * 2.0), 0, 1)
+				-- осколки скорлупы
+				for _, s in ipairs(shards) do
+					local off = s.off * (1 + s.dist * e) + Vector3.new(0, s.dir.Y * s.dist * 0.9 * e - 2.6 * e * e, 0)
+					s.part.CFrame = baseNow * CFrame.new(off) * CFrame.Angles(s.spin.X * e, s.spin.Y * e, s.spin.Z * e)
+					s.part.Transparency = math.clamp((u - 0.4) / 0.6, 0, 1)
+				end
+				-- цветные частицы узора
+				for _, gm in ipairs(gems) do
+					local off = gm.off + gm.dir * (gm.dist * e) + Vector3.new(0, -1.8 * e * e, 0)
+					local gs = 0.16 * (1 - 0.5 * u)
+					gm.part.Size = Vector3.new(gs, gs, gs)
+					gm.part.CFrame = baseNow * CFrame.new(off)
+					gm.part.Transparency = math.clamp(u * 1.15, 0, 1)
+				end
+				-- тепло-кольцо и свечение гаснут
+				heatRing.Transparency = math.clamp(0.1 + 0.9 * math.min(1, u * 1.8), 0, 1)
+				glowShell.Transparency = math.clamp(0.62 + 0.38 * math.min(1, u * 1.6), 0, 1)
+				glowShell.CFrame = baseNow
+				-- искры-орбиты разлетаются
+				for _, sp in ipairs(sparkles) do
+					local a = sp.phase + (t3 + t) * sp.speed
+					local r = sp.radius * (1.1 + 3.2 * e)
+					sp.part.CFrame = baseNow * CFrame.new(math.cos(a) * r, sp.y * (1 + 2 * e), math.sin(a) * r)
+					sp.part.Transparency = math.clamp(0.1 + 0.9 * u, 0, 1)
+				end
+				-- залп частиц в момент раскола
+				if not emitted and u > 0.02 then
+					emitted = true
+					pcall(function()
+						local fx = lightPart:FindFirstChildOfClass("ParticleEmitter")
+						if fx then
+							fx.Rate = 0
+							fx.Speed = NumberRange.new(4, 8)
+							fx.Lifetime = NumberRange.new(0.5, 1.0)
+							fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.24), NumberSequenceKeypoint.new(0.4, 0.16), NumberSequenceKeypoint.new(1, 0) })
+							fx:Emit(46)
+						end
+					end)
+				end
 				task.wait(0.03)
 			end
 			if hatchToken ~= token then return end
 			clearHatchAnim()
 			hatchHint.Visible = false
 			hatchShade.BackgroundTransparency = 0.4
+			-- карточка питомца «выпрыгивает» (easeOutBack)
 			hatchCard.Visible = true
+			hatchCardScale.Scale = 0.62
+			local tc = os.clock()
+			while hatchToken == token and hatchGui.Enabled and os.clock() - tc < 0.34 do
+				local u = math.clamp((os.clock() - tc) / 0.34, 0, 1)
+				local e = 1 + 2.70158 * (u - 1) ^ 3 + 1.70158 * (u - 1) ^ 2
+				hatchCardScale.Scale = 0.62 + 0.38 * e
+				task.wait(0.02)
+			end
+			hatchCardScale.Scale = 1
 		end)
 	end
 
-	-- ═══════════════════════════════════════════════════════════
 	--  4) ВИТРИНА СКУПКИ ПИТОМЦЕВ (палатка «ПРОДАЖА ПИТОМЦЕВ»)
 	-- ═══════════════════════════════════════════════════════════
 	local sellGui = Instance.new("ScreenGui")
@@ -2357,6 +2596,9 @@ local function kioskBuildUI()
 			sellGui.Enabled = true
 			lastSig = ""
 			refresh()
+		elseif kind == "openEggMenu" then
+			-- v8.31: меню покупки яиц открывается по E у прилавка (промпт «Открыть меню»)
+			eggMenuShow()
 		elseif kind == "hatched" then
 			showHatch(payload)
 		end
@@ -2377,7 +2619,7 @@ local function kioskBuildUI()
 		end
 	end)
 
-	-- меню яиц открывается само при подходе к прилавку с яйцами (EggMenuPoint)
+	-- меню яиц по E у прилавка (EggMenuPoint) закрывается при уходе дальше 18 студов
 	local eggMenuPoint: BasePart? = nil
 	local function findEggMenuPoint(): BasePart?
 		if eggMenuPoint and eggMenuPoint.Parent then return eggMenuPoint end
@@ -2391,7 +2633,7 @@ local function kioskBuildUI()
 		end
 		return nil
 	end
-	local EGG_MENU_SHOW, EGG_MENU_HIDE = 9.5, 13.0
+	local EGG_MENU_HIDE = 18.0
 
 	task.spawn(function()
 		while true do
@@ -2403,11 +2645,9 @@ local function kioskBuildUI()
 			if hrp and point then
 				dist = (hrp.Position - point.Position).Magnitude
 			end
-			if dist <= EGG_MENU_SHOW then
-				-- ручное закрытие (X) держит меню скрытым, пока игрок не отойдёт
-				if not eggMenu.suppressed then eggMenuShow() end
-			elseif dist >= EGG_MENU_HIDE then
-				eggMenu.suppressed = false
+			-- v8.31: меню само НЕ открывается — только по E на промпте киоска;
+			-- если игрок ушёл далеко от прилавка, открытое меню закрывается
+			if dist >= EGG_MENU_HIDE then
 				eggMenuHide()
 			end
 		end

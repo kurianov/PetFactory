@@ -548,6 +548,19 @@ function KioskService.start(mapFolder: Instance?)
 	end
 	local menuPoint = eggTent and eggTent:FindFirstChild("EggMenuPoint", true) or nil
 
+	-- 1b) v8.31: меню покупки яиц открывается по E у прилавка — ProximityPrompt
+	-- «Открыть меню» на невидимой точке EggMenuPoint (клиент получает openEggMenu).
+	local menuPromptOk = false
+	if menuPoint and menuPoint:IsA("BasePart") then
+		addPrompt(menuPoint, "MenuPrompt", "Открыть меню", "Киоск яиц", 0.1, 9, true,
+			function(player: Player)
+				if kioskEvent and player and player.Parent then
+					kioskEvent:FireClient(player, "openEggMenu", {})
+				end
+			end)
+		menuPromptOk = true
+	end
+
 	-- 2) Установка питомца из рук: PlacePrompt на паде каждого места.
 	local placePrompts = createPlacePrompts(mapFolder)
 
@@ -567,13 +580,16 @@ function KioskService.start(mapFolder: Instance?)
 	end
 
 	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d (и столько же «Снять питомца») · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
-		CFG.Version, #EGGS, eggParts, menuPoint and "подключено" or "НЕТ",
+		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	if eggParts < #EGGS then
 		warn(string.format("[KioskService] витрин яиц %d из %d — проверьте EggBuy_XX в Tent_Eggs", eggParts, #EGGS))
 	end
 	if placePrompts == 0 then
 		warn("[KioskService] не найдено ни одного PlacePrompt — проверьте PetSlot_XX/SlotPad в Map.Plots")
+	end
+	if not menuPromptOk then
+		warn("[KioskService] не найден EggMenuPoint в Tent_Eggs — меню киоска по E не подключено")
 	end
 end
 
