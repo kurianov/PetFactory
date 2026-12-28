@@ -935,6 +935,348 @@ end)
 if PETCFG then syncRosters() end
 
 -- ═══════════════════════════════════════════════════════════════
+--  7b. КИОСК v8.26: витрина скупки питомцев и уведомления (toast).
+--  Сервер (KioskService) шлёт KioskEvent:
+--    "openSell" → открыть витрину питомцев игрока с ценами продажи;
+--    "toast"    → сообщение о покупке яйца / продаже / ошибке.
+--  Кнопка «Продать» шлёт KioskEvent:FireServer("sell", factory, slot) —
+--  все проверки и начисление монет делает сервер.
+-- ═══════════════════════════════════════════════════════════════
+local kioskUiBuilt = false
+local function kioskBuildUI()
+	if kioskUiBuilt or not PETCFG then return end
+	kioskUiBuilt = true
+	local player = game:GetService("Players").LocalPlayer
+	local pg = player:WaitForChild("PlayerGui")
+	local remotes = PetReplicatedStorage:WaitForChild("PetFactoryRemotes", 30)
+	local kioskEvent = remotes and remotes:WaitForChild("KioskEvent", 30)
+	if not kioskEvent then
+		kioskUiBuilt = false
+		return
+	end
+
+	local DARK = Color3.fromHex("#141826")
+	local PANEL = Color3.fromHex("#1B2236")
+	local GOLD = Color3.fromHex("#FFD36E")
+	local CREAM = Color3.fromHex("#FFF3D6")
+	local MUTED = Color3.fromHex("#AAB6D3")
+	local PINK = Color3.fromHex("#FF8FB8")
+
+	local function fmt(n: number): string
+		local out = tostring(math.floor(tonumber(n) or 0))
+		while true do
+			local new = out:gsub("^(%d+)(%d%d%d)", "%1 %2")
+			if new == out then break end
+			out = new
+		end
+		return out
+	end
+
+	local function getCoins(): number
+		local ls = player:FindFirstChild("leaderstats")
+		local cv = ls and ls:FindFirstChild("Coins")
+		return (cv and tonumber(cv.Value)) or 0
+	end
+
+	-- ── уведомления (toast) сверху экрана
+	local toastGui = Instance.new("ScreenGui")
+	toastGui.Name = "KioskToastGui"
+	toastGui.ResetOnSpawn = false
+	toastGui.IgnoreGuiInset = true
+	toastGui.DisplayOrder = 60
+	toastGui.Parent = pg
+
+	local toast = Instance.new("TextLabel")
+	toast.Name = "Toast"
+	toast.AnchorPoint = Vector2.new(0.5, 0)
+	toast.Position = UDim2.new(0.5, 0, 0, 92)
+	toast.Size = UDim2.new(0, 760, 0, 68)
+	toast.BackgroundColor3 = DARK
+	toast.BackgroundTransparency = 0.08
+	toast.BorderSizePixel = 0
+	toast.Font = Enum.Font.GothamBold
+	toast.TextScaled = true
+	toast.TextWrapped = true
+	toast.TextColor3 = CREAM
+	toast.Text = ""
+	toast.Visible = false
+	toast.Parent = toastGui
+	local toastCorner = Instance.new("UICorner")
+	toastCorner.CornerRadius = UDim.new(0, 14)
+	toastCorner.Parent = toast
+	local toastStroke = Instance.new("UIStroke")
+	toastStroke.Color = GOLD
+	toastStroke.Thickness = 2
+	toastStroke.Transparency = 0.25
+	toastStroke.Parent = toast
+
+	local toastToken = 0
+	local function showToast(text: string, rarity: string?)
+		toastToken += 1
+		local my = toastToken
+		local rar = rarity and PETCFG.Rarities and PETCFG.Rarities[rarity] or nil
+		toast.TextColor3 = (rar and rar.color) or CREAM
+		toast.Text = text
+		toast.Visible = true
+		task.delay(4.5, function()
+			if toastToken == my then toast.Visible = false end
+		end)
+	end
+
+	-- ── витрина скупки питомцев
+	local sellGui = Instance.new("ScreenGui")
+	sellGui.Name = "KioskSellGui"
+	sellGui.ResetOnSpawn = false
+	sellGui.IgnoreGuiInset = true
+	sellGui.DisplayOrder = 50
+	sellGui.Enabled = false
+	sellGui.Parent = pg
+
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.new(0.5, 0, 0.52, 0)
+	panel.Size = UDim2.new(0, 680, 0, 540)
+	panel.BackgroundColor3 = PANEL
+	panel.BackgroundTransparency = 0.03
+	panel.BorderSizePixel = 0
+	panel.Parent = sellGui
+	local pCorner = Instance.new("UICorner")
+	pCorner.CornerRadius = UDim.new(0, 18)
+	pCorner.Parent = panel
+	local pStroke = Instance.new("UIStroke")
+	pStroke.Color = PINK
+	pStroke.Thickness = 2.5
+	pStroke.Transparency = 0.15
+	pStroke.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.new(0, 24, 0, 14)
+	title.Size = UDim2.new(1, -120, 0, 38)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Color3.fromHex("#FFC2DB")
+	title.Text = "СКУПКА ПИТОМЦЕВ"
+	title.Parent = panel
+
+	local coinsLabel = Instance.new("TextLabel")
+	coinsLabel.Name = "Coins"
+	coinsLabel.BackgroundTransparency = 1
+	coinsLabel.Position = UDim2.new(0, 24, 0, 52)
+	coinsLabel.Size = UDim2.new(1, -48, 0, 26)
+	coinsLabel.Font = Enum.Font.GothamBold
+	coinsLabel.TextScaled = true
+	coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	coinsLabel.TextColor3 = GOLD
+	coinsLabel.Text = "Монеты: 0 $"
+	coinsLabel.Parent = panel
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Name = "Close"
+	closeBtn.AnchorPoint = Vector2.new(1, 0)
+	closeBtn.Position = UDim2.new(1, -14, 0, 12)
+	closeBtn.Size = UDim2.fromOffset(42, 42)
+	closeBtn.BackgroundColor3 = Color3.fromHex("#FF6FA5")
+	closeBtn.BorderSizePixel = 0
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.TextScaled = true
+	closeBtn.TextColor3 = Color3.fromHex("#FFFFFF")
+	closeBtn.Text = "X"
+	closeBtn.Parent = panel
+	local cCorner = Instance.new("UICorner")
+	cCorner.CornerRadius = UDim.new(0, 10)
+	cCorner.Parent = closeBtn
+	closeBtn.Activated:Connect(function() sellGui.Enabled = false end)
+
+	local hint = Instance.new("TextLabel")
+	hint.Name = "Hint"
+	hint.BackgroundTransparency = 1
+	hint.Position = UDim2.new(0, 24, 0, 82)
+	hint.Size = UDim2.new(1, -48, 0, 22)
+	hint.Font = Enum.Font.Gotham
+	hint.TextScaled = true
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.TextColor3 = MUTED
+	hint.Text = string.format("Выберите питомца: продажа освобождает место · цена = %s $ за 1%% производительности",
+		tostring((PETCFG.Sale and PETCFG.Sale.CoinsPerPct) or 6))
+	hint.Parent = panel
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "List"
+	scroll.Position = UDim2.new(0, 20, 0, 112)
+	scroll.Size = UDim2.new(1, -40, 1, -132)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollBarImageColor3 = PINK
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroll
+
+	local emptyLabel = Instance.new("TextLabel")
+	emptyLabel.Name = "Empty"
+	emptyLabel.BackgroundTransparency = 1
+	emptyLabel.Position = UDim2.new(0, 20, 0, 140)
+	emptyLabel.Size = UDim2.new(1, -40, 0, 90)
+	emptyLabel.Font = Enum.Font.GothamBold
+	emptyLabel.TextScaled = true
+	emptyLabel.TextWrapped = true
+	emptyLabel.TextColor3 = MUTED
+	emptyLabel.Text = "У вас пока нет питомцев.\nКупите яйцо в палатке «ПОКУПКА ЯИЦ» напротив!"
+	emptyLabel.Visible = false
+	emptyLabel.Parent = panel
+
+	local function makeRow(order: number, it: any)
+		local row = Instance.new("Frame")
+		row.Name = string.format("Row_%s_%d", it.factory, it.slot)
+		row.Size = UDim2.new(1, -8, 0, 58)
+		row.LayoutOrder = order
+		row.BackgroundColor3 = Color3.fromHex("#232C48")
+		row.BackgroundTransparency = 0.12
+		row.BorderSizePixel = 0
+		row.Parent = scroll
+		local rc = Instance.new("UICorner")
+		rc.CornerRadius = UDim.new(0, 10)
+		rc.Parent = row
+		local stripe = Instance.new("Frame")
+		stripe.Name = "Stripe"
+		stripe.Position = UDim2.new(0, 5, 0, 6)
+		stripe.Size = UDim2.new(0, 6, 1, -12)
+		stripe.BackgroundColor3 = it.rar.color
+		stripe.BorderSizePixel = 0
+		stripe.Parent = row
+		local sc = Instance.new("UICorner")
+		sc.CornerRadius = UDim.new(0, 3)
+		sc.Parent = stripe
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Name = "Name"
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.Position = UDim2.new(0, 22, 0, 5)
+		nameLbl.Size = UDim2.new(1, -200, 0, 26)
+		nameLbl.Font = Enum.Font.FredokaOne
+		nameLbl.TextScaled = true
+		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nameLbl.TextColor3 = it.rar.color
+		nameLbl.Text = string.format("%s · Ур.%d", tostring(it.pet.name), it.lvl)
+		nameLbl.Parent = row
+		local subLbl = Instance.new("TextLabel")
+		subLbl.Name = "Sub"
+		subLbl.BackgroundTransparency = 1
+		subLbl.Position = UDim2.new(0, 22, 0, 31)
+		subLbl.Size = UDim2.new(1, -200, 0, 21)
+		subLbl.Font = Enum.Font.Gotham
+		subLbl.TextScaled = true
+		subLbl.TextXAlignment = Enum.TextXAlignment.Left
+		subLbl.TextColor3 = MUTED
+		subLbl.Text = string.format("%s · %s · %d%% · %s, место %d", it.title, tostring(it.pet.r),
+			math.floor(it.pct + 0.5), it.factory, it.slot)
+		subLbl.Parent = row
+		local sellBtn = Instance.new("TextButton")
+		sellBtn.Name = "Sell"
+		sellBtn.AnchorPoint = Vector2.new(1, 0.5)
+		sellBtn.Position = UDim2.new(1, -10, 0.5, 0)
+		sellBtn.Size = UDim2.fromOffset(156, 38)
+		sellBtn.BackgroundColor3 = GOLD
+		sellBtn.BorderSizePixel = 0
+		sellBtn.Font = Enum.Font.GothamBold
+		sellBtn.TextScaled = true
+		sellBtn.TextColor3 = DARK
+		sellBtn.Text = string.format("Продать · %s $", fmt(it.price))
+		sellBtn.Parent = row
+		local bc = Instance.new("UICorner")
+		bc.CornerRadius = UDim.new(0, 9)
+		bc.Parent = sellBtn
+		local factory, slot = it.factory, it.slot
+		sellBtn.Activated:Connect(function()
+			kioskEvent:FireServer("sell", factory, slot)
+		end)
+	end
+
+	local lastSig = ""
+	local function refresh()
+		local sv = remotes:FindFirstChild("Roster_" .. player.UserId)
+		local json = (sv and sv.Value) or ""
+		local coins = getCoins()
+		local sig = tostring(coins) .. "|" .. json
+		if sig == lastSig then return end
+		lastSig = sig
+		coinsLabel.Text = string.format("Монеты: %s $", fmt(coins))
+		for _, ch in ipairs(scroll:GetChildren()) do
+			if ch:IsA("GuiObject") then ch:Destroy() end
+		end
+		local ok, rosterTbl = pcall(function() return PetHttpService:JSONDecode(json) end)
+		if not ok or type(rosterTbl) ~= "table" then rosterTbl = {} end
+		local list = {}
+		local sale = PETCFG.Sale or {}
+		for _, factory in ipairs(PET_FACTORIES) do
+			local bySlot = rosterTbl[factory]
+			if type(bySlot) == "table" then
+				for slot = 1, PETMAP.Slots.Count do
+					local pet = bySlot[slot] or bySlot[tostring(slot)]
+					if type(pet) == "table" then
+						local patron = findPatron(pet.sp)
+						local rar = PETCFG.Rarities[pet.r] or PETCFG.Rarities.Common
+						local order = PETCFG.RarityOrder or { "Common" }
+						local stage = math.clamp(math.floor(tonumber(rar.stage) or 0), 0, math.max(#order - 1, 0))
+						local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
+						local basePct = ((patron and patron.basePct) or 0) + (PETCFG.RarityBonusPct or 10) * stage
+						-- цена — как на сервере: без бонуса исследований
+						local pct = basePct * (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1))
+						local price = math.max(math.floor(sale.MinPrice or 0),
+							math.floor((sale.CoinsPerPct or 6) * pct + 0.5))
+						local titleText = (patron and patron.evolve and patron.evolve[stage + 1])
+							or (patron and patron.ru) or "Питомец"
+						table.insert(list, { factory = factory, slot = slot, pet = pet, pct = pct, price = price,
+							rar = rar, title = titleText, lvl = lvl })
+					end
+				end
+			end
+		end
+		table.sort(list, function(a, b)
+			if a.price ~= b.price then return a.price > b.price end
+			if a.factory ~= b.factory then return a.factory < b.factory end
+			return a.slot < b.slot
+		end)
+		emptyLabel.Visible = #list == 0
+		for i, it in ipairs(list) do
+			makeRow(i, it)
+		end
+	end
+
+	kioskEvent.OnClientEvent:Connect(function(kind, payload)
+		if kind == "toast" and type(payload) == "table" then
+			showToast(tostring(payload.text or ""), payload.ok and payload.rarity or nil)
+		elseif kind == "openSell" then
+			sellGui.Enabled = true
+			lastSig = ""
+			refresh()
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(0.3)
+			if sellGui.Enabled then refresh() end
+		end
+	end)
+end
+
+task.spawn(function()
+	for _ = 1, 20 do
+		if PETCFG then break end
+		task.wait(0.5)
+	end
+	kioskBuildUI()
+end)
+
+-- ═══════════════════════════════════════════════════════════════
 --  8. СТАРТ
 -- ═══════════════════════════════════════════════════════════════
 task.defer(collectBillboards)

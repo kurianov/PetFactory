@@ -481,6 +481,31 @@ function PetService.CanPlacePet(player: Player, factory: any, slot: any): (boole
 	return true, "ok"
 end
 
+-- v8.26: первое свободное ОТКРЫТОЕ место для новорождённого питомца (яйцо из
+-- киоска). Выбирается цех, где меньше всего питомцев; при равенстве порядок
+-- FACTORIES: Money → Research → Upgrade. nil — свободных открытых мест нет.
+function PetService.FindFreeSlot(player: Player): (string?, number?)
+	local st = player and roster[player.UserId]
+	if not st then return nil end
+	local bestFactory, bestSlot, bestCount = nil, nil, math.huge
+	for _, f in ipairs(FACTORIES) do
+		local open = math.clamp((st.openCounts and st.openCounts[f]) or 0, 0, S.Count)
+		local pets = st.pets[f] or {}
+		local count, free = 0, nil
+		for s = 1, open do
+			if pets[s] ~= nil then
+				count += 1
+			elseif not free then
+				free = s
+			end
+		end
+		if free and count < bestCount then
+			bestFactory, bestSlot, bestCount = f, free, count
+		end
+	end
+	return bestFactory, bestSlot
+end
+
 -- Размещает (покупает) питомца в открытом слоте. Вызывать ТОЛЬКО
 -- с сервера — в v6.3 это будет обработчик RemoteEvent после успешного
 -- списания валюты. Возвращает питомца или nil, reason.
@@ -497,6 +522,18 @@ function PetService.PlacePet(player: Player, factory: string, slot: number, opts
 		:format(player.Name, pet.name, pet.r, PetService.GetPetTitle(pet),
 			PetService.GetPetProductivity(pet, st.researchBonus or 0), factory, slot))
 	return pet
+end
+
+-- v8.26: убрать питомца из слота (скупка в палатке «ПРОДАЖА ПИТОМЦЕВ»).
+-- Возвращает снятого питомца (или nil, reason); слот остаётся открытым и
+-- пустым — в него можно купить следующее яйцо.
+function PetService.RemovePet(player: Player, factory: string, slot: number): (any?, string)
+	local pet, why = getPet(player, factory, slot)
+	if not pet then return nil, why end
+	roster[player.UserId].pets[factory][slot] = nil
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return pet, "ok"
 end
 
 -- ═══════════════════════════════════════════════════════════════

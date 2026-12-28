@@ -22,6 +22,7 @@ local VaultService = require(ServerScriptService.VaultService)
 local ResearchService = require(ServerScriptService.ResearchService)
 local PetService = require(ServerScriptService.PetService)
 local SlotService = require(ServerScriptService.SlotService)
+local KioskService = require(ServerScriptService.KioskService) -- v8.26: киоск яиц и скупки питомцев
 
 local part = MapBuilder.part
 local cyl = MapBuilder.cyl
@@ -648,6 +649,142 @@ do
 	end
 
 	-- ═══════════════════════════════════════════════════════════
+	--  v8.26: МОДЕЛЬ ЯЙЦА ПИТОМЦА (киоск «ПОКУПКА ЯИЦ»)
+	--  Яйцо = три эллипсоида (широкий низ → узкая макушка) + узор своего
+	--  типа: Обычное — крапинки; Редкое — волна, пузырьки и серебристый
+	--  пояс; Премиум — золотые пояса и неоновые кристаллы-ромбы; VIP —
+	--  золотое яйцо с короной, крыльями, рубинами, гало и искрами.
+	--  Нижнее тело называется EggBuy_XX: на него KioskService вешает
+	--  ProximityPrompt «Купить яйцо» (EggIndex = index).
+	-- ═══════════════════════════════════════════════════════════
+	local function buildPetEgg(k, xp: number, egg: any, index: number)
+		local z0 = 3.5
+		local y0 = 3.12                         -- верх чаши подставки (2.895 + 0.225)
+		local base = egg.color or eggCream
+		local kind = egg.id or "Common"
+		local gold = Color3.fromHex("#FFD24A")
+		local white = Color3.fromHex("#FFF8EC")
+		local CY, RY = y0 + 1.06, 1.06          -- центр и полувысота нижнего эллипсоида
+		local e = k.child("EggModel_" .. index)
+
+		-- Точка на поверхности нижнего эллипсоида: lat — широта (°), lon —
+		-- долгота от «лица» яйца (0° — к покупателю, −Z), scale — доля радиуса.
+		local function onEgg(latDeg: number, lonDeg: number, scale: number): (number, number, number)
+			local lat, lon = math.rad(latDeg), math.rad(lonDeg)
+			return xp + 0.98 * scale * math.cos(lat) * math.sin(lon),
+				CY + RY * scale * math.sin(lat),
+				z0 - 0.98 * scale * math.cos(lat) * math.cos(lon)
+		end
+		-- Передняя (и задняя) поверхность яйца на высоте y — для узоров «на лице».
+		local function frontZ(x: number, y: number): number
+			local nx, ny = (x - xp) / 0.98, (y - CY) / RY
+			local d = 1 - nx * nx - ny * ny
+			return z0 - 0.98 * math.sqrt(math.max(0.04, d))
+		end
+		-- Ромб-кристалл на поверхности яйца (грань смотрит наружу по lon).
+		local function gem(latDeg: number, lonDeg: number, size: number, color: Color3, material: Enum.Material, name: string)
+			local lat, lon = math.rad(latDeg), math.rad(lonDeg)
+			local gx = xp + 0.98 * 1.07 * math.cos(lat) * math.sin(lon)
+			local gy = CY + RY * 1.07 * math.sin(lat)
+			local gz = z0 - 0.98 * 1.07 * math.cos(lat) * math.cos(lon)
+			return e.box(gx, gy, gz, size, size, 0.16, color, material, name,
+				{ rot = CFrame.Angles(0, math.rad(-lonDeg), 0) * CFrame.Angles(0, 0, math.rad(45)) })
+		end
+
+		-- 1) Силуэт яйца (снизу вверх): тело, середина, макушка.
+		if kind == "Vip" then
+			-- неоновая аура вокруг VIP-яйца (как Aura у Epic+ питомцев)
+			e.ball(xp, y0 + 1.55, z0, Vector3.new(3.0, 3.55, 3.0), Color3.fromHex("#FFE066"), neonMat, "EggAura", { transparency = 0.84 })
+		end
+		local body = e.ball(xp, CY, z0, Vector3.new(1.96, 2.12, 1.96), base, plastic,
+			string.format("EggBuy_%02d", index), { shadow = true })
+		e.ball(xp, y0 + 1.94, z0, Vector3.new(1.56, 1.72, 1.56), lighten(base, 0.06), plastic, "EggMid", { shadow = true })
+		e.ball(xp, y0 + 2.56, z0, Vector3.new(0.98, 1.08, 0.98), lighten(base, 0.16), plastic, "EggTip", { shadow = true })
+
+		if kind == "Common" then
+			-- Обычное: пастельные крапинки по всему яйцу.
+			local spotCols = { Color3.fromHex("#FF9EC4"), Color3.fromHex("#9FE3C2"), Color3.fromHex("#9AD0FF"), Color3.fromHex("#FFE08A") }
+			local spots = {
+				{ -22, 0, 0.24 }, { 16, 34, 0.2 }, { 4, -42, 0.22 }, { 34, -14, 0.17 },
+				{ -8, 80, 0.2 }, { 22, -84, 0.19 }, { -28, 142, 0.2 }, { 14, 178, 0.22 }, { 40, 108, 0.16 },
+			}
+			for i, sp in ipairs(spots) do
+				local sx, sy, sz = onEgg(sp[1], sp[2], 0.93)
+				e.ball(sx, sy, sz, sp[3] * 2, spotCols[(i - 1) % #spotCols + 1], plastic, "EggSpot")
+			end
+		elseif kind == "Rare" then
+			-- Редкое: кремовая волна-зигзаг спереди и сзади, пузырьки и пояс.
+			e.cyl(xp, y0 + 0.72, z0, 2.06, 0.2, darken(white, 0.12), metalMat, "EggBand", { shadow = true })
+			for _, side in { -1, 1 } do
+				for i = 0, 6 do
+					local x = xp - 0.6 + i * 0.2
+					local y = y0 + 1.42 + (if i % 2 == 0 then 0.14 else -0.14)
+					local z = frontZ(x, y)
+					e.box(x, y, z0 + side * (z - z0) - side * 0.02, 0.24, 0.34, 0.14, white, plastic, "EggWave",
+						{ rot = CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 32 else -32)) })
+				end
+			end
+			local bubbles = { { 26, 0, 0.16 }, { -24, 26, 0.13 }, { 34, -52, 0.12 }, { -18, -26, 0.11 }, { 10, 62, 0.12 } }
+			for _, b in ipairs(bubbles) do
+				local bx, by, bz = onEgg(b[1], b[2], 0.95)
+				e.ball(bx, by, bz, b[3] * 2, lighten(base, 0.6), plastic, "EggBubble")
+			end
+			e.ball(xp, y0 + 2.7, z0 - 0.42, 0.3, white, metalMat, "EggTipGem")
+		elseif kind == "Premium" then
+			-- Премиум: два золотых пояса, неоновые ромбы-кристаллы и искры.
+			e.cyl(xp, y0 + 0.7, z0, 2.07, 0.22, gold, metalMat, "EggBand", { shadow = true })
+			e.cyl(xp, y0 + 1.84, z0, 1.68, 0.18, gold, metalMat, "EggBand", { shadow = true })
+			gem(-16, 0, 0.62, Color3.fromHex("#FF7AE0"), neonMat, "EggGem")
+			gem(16, 44, 0.36, Color3.fromHex("#7AF0FF"), neonMat, "EggGem")
+			gem(16, -44, 0.36, Color3.fromHex("#7AF0FF"), neonMat, "EggGem")
+			gem(-30, 62, 0.3, Color3.fromHex("#FFE066"), neonMat, "EggGem")
+			gem(-30, -62, 0.3, Color3.fromHex("#FFE066"), neonMat, "EggGem")
+			gem(18, 150, 0.42, Color3.fromHex("#FF7AE0"), neonMat, "EggGem")
+			e.ball(xp, y0 + 2.86, z0, 0.34, gold, neonMat, "EggSpark")
+			for _, s in ipairs({ { -30, 36 }, { 30, -30 }, { 4, 112 }, { -36, -108 }, { 52, 60 } }) do
+				local px, py, pz = onEgg(s[1], s[2], 1.1)
+				local sp = e.ball(px, py, pz, 0.2, Color3.fromHex("#FFF3A8"), neonMat, "EggSpark")
+				MapBuilder.tag(sp, "Pulse")
+				sp:SetAttribute("PulseAmount", 0.18)
+			end
+		elseif kind == "Vip" then
+			-- VIP: золотое яйцо, корона, крылья, рубины, гало и ромбы.
+			e.cyl(xp, y0 + 0.7, z0, 2.07, 0.22, Color3.fromHex("#FFF0B0"), neonMat, "EggBand")
+			e.cyl(xp, y0 + 1.84, z0, 1.68, 0.18, Color3.fromHex("#FFF0B0"), neonMat, "EggBand")
+			gem(-16, 0, 0.7, Color3.fromHex("#FF3B6B"), neonMat, "EggRuby")
+			gem(16, 46, 0.4, white, neonMat, "EggGem")
+			gem(16, -46, 0.4, white, neonMat, "EggGem")
+			gem(-28, 64, 0.34, Color3.fromHex("#FF3B6B"), neonMat, "EggRuby")
+			gem(-28, -64, 0.34, Color3.fromHex("#FF3B6B"), neonMat, "EggRuby")
+			gem(20, 150, 0.5, Color3.fromHex("#7AF0FF"), neonMat, "EggGem")
+			-- крылья (неон, как Wing у Mythical-питомцев)
+			for _, sx in { -1, 1 } do
+				e.box(xp + sx * 1.32, y0 + 1.55, z0 + 0.12, 1.1, 0.5, 0.7, Color3.fromHex("#FF7AD9"), neonMat, "EggWing",
+					{ rot = CFrame.Angles(0, 0, math.rad(sx * 26)), transparency = 0.12 })
+				e.box(xp + sx * 1.55, y0 + 1.0, z0 + 0.16, 0.8, 0.4, 0.56, white, neonMat, "EggWing",
+					{ rot = CFrame.Angles(0, 0, math.rad(sx * 38)), transparency = 0.2 })
+			end
+			-- гало над макушкой и корона
+			e.cyl(xp, y0 + 2.92, z0, 1.46, 0.1, Color3.fromHex("#FFF3A8"), neonMat, "EggHalo", { transparency = 0.2 })
+			local crownY = y0 + 3.2
+			e.cyl(xp, crownY, z0, 0.92, 0.2, gold, metalMat, "EggCrown", { shadow = true })
+			for _, a in ipairs({ 0, 72, 144, 216, 288 }) do
+				local ra = math.rad(a)
+				e.ball(xp + math.sin(ra) * 0.34, crownY + 0.24, z0 - math.cos(ra) * 0.34, 0.24, gold, neonMat, "EggCrownSpike")
+			end
+			e.ball(xp, crownY + 0.36, z0, 0.34, gold, neonMat, "EggCrownSpike")
+			e.ball(xp, crownY + 0.02, z0 - 0.44, 0.2, Color3.fromHex("#FF3B6B"), neonMat, "EggCrownGem")
+			for _, s in ipairs({ { -32, 34 }, { 32, -30 }, { 6, 112 }, { -34, -110 }, { 50, 62 }, { -52, 70 } }) do
+				local px, py, pz = onEgg(s[1], s[2], 1.12)
+				local sp = e.ball(px, py, pz, 0.22, white, neonMat, "EggSpark")
+				MapBuilder.tag(sp, "Pulse")
+				sp:SetAttribute("PulseAmount", 0.2)
+			end
+		end
+		return e, body
+	end
+
+	-- ═══════════════════════════════════════════════════════════
 	--  ПАЛАТКА 1 — «ПОКУПКА ЯИЦ»: 4 яйца с ценами из Thresholds.Eggs,
 	--  гнёзда и корзины на прилавке, касса, гирлянда флажков
 	-- ═══════════════════════════════════════════════════════════
@@ -667,14 +804,16 @@ do
 		end
 		k.box(0, FY + 0.14, 2.53, 20.7, 0.2, 0.1, accent, plastic, "EggRiserKick")
 
-		-- 4 яйца-витрины: цвета, названия и цены — из MapConfig.Thresholds.Eggs
+		-- 4 яйца-витрины: цвета, названия и цены — из MapConfig.Thresholds.Eggs;
+		-- v8.26: полноценные модели яиц (buildPetEgg) + промпт покупки на EggBuy_XX.
 		local Eggs = MapConfig.Thresholds.Eggs
 		for i, egg in Eggs do
 			local xp = -7.35 + (i - 1) * 4.9
 			k.cyl(xp, 2.47, 3.5, 2.6, 0.4, deep, plastic, "EggPedestalBase", { shadow = true })
 			k.cyl(xp, 2.895, 3.5, 2.2, 0.45, lighten(egg.color, 0.05), plastic, "EggPedestalCup", { shadow = true })
-			k.ball(xp, 4.27, 3.5, Vector3.new(2.05, 2.7, 2.05), egg.color, plastic, "TentEgg", { shadow = true })
-			local labelPart = k.box(xp, 4.75, 3.5, 0.4, 0.4, 0.4, eggCream, plastic, "EggLabel", { transparency = 1 })
+			buildPetEgg(k, xp, egg, i)
+			-- Подпись над яйцом: невидимая деталь + BillboardGui (смещение 1.6 вверх).
+			local labelPart = k.box(xp, if egg.id == "Vip" then 5.6 else 5.05, 3.5, 0.4, 0.4, 0.4, eggCream, plastic, "EggLabel", { transparency = 1 })
 			MapBuilder.billboard(labelPart, string.format("%s\n%s $", string.upper(egg.name), fmtPrice(egg.price)), egg.color, 70)
 		end
 
@@ -848,6 +987,13 @@ do
 			for i = 0, 2 do
 				k.cyl(-3.0 + (i % 2) * 0.05, CT + 0.12 + i * 0.21, -4.7, 0.9, 0.22, Color3.fromHex("#F6C452"), metalMat, "Coin")
 			end
+			-- v8.26: касса скупки питомцев — точка промпта «Продать питомца».
+			-- Невидимая деталь на передней грани сундука; KioskService вешает
+			-- на неё ProximityPrompt и открывает клиенту витрину продажи.
+			k.box(cx, CT + 0.95, -5.42, 0.5, 0.5, 0.2, accent, plastic, "PetSellPoint", { transparency = 1 })
+			local sellLbl = k.box(cx, 5.35, -5.3, 0.4, 0.4, 0.4, fur, plastic, "PetSellLabel", { transparency = 1 })
+			local sellBb = MapBuilder.billboard(sellLbl, "СКУПКА ПИТОМЦЕВ\nПродать · +монеты", Color3.fromHex("#FFD36E"), 70)
+			sellBb.StudsOffset = Vector3.new(0, 0, 0)
 		end
 		-- весы
 		do
@@ -1087,6 +1233,12 @@ PetService.start(Map)
 --  8e. МЕСТА ПИТОМЦЕВ: покупка, оплата, сохранение и синхронизация
 -- ═══════════════════════════════════════════════════════════════
 SlotService.start(Map)
+
+-- ═══════════════════════════════════════════════════════════════
+--  8f. КИОСК v8.26: покупка яиц питомцев (палатка «ПОКУПКА ЯИЦ») и
+--  скупка питомцев (палатка «ПРОДАЖА ПИТОМЦЕВ»); промпты + KioskEvent.
+-- ═══════════════════════════════════════════════════════════════
+KioskService.start(Map)
 
 -- ═══════════════════════════════════════════════════════════════
 --  9. ОТЧЁТ

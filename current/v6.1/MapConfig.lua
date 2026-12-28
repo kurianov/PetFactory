@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.25-patron-pets-concept"
+MapConfig.Version = "8.26-egg-kiosk-and-pet-market"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -841,7 +841,7 @@ MapConfig.Slots = {
 --    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.25-patron-pets-concept",
+	Version = "v8.26-egg-kiosk-and-pet-market",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -855,6 +855,12 @@ MapConfig.Pets = {
 	VipMult = 1.5,               -- v8.25: бонус доната ×1.5 (пример концепции; сервером пока не начисляется)
 	MaxEffectBonus = 3.0,        -- кеп множителя дохода/скорости от питомцев
 	MaxDiscount = 0.5,           -- кеп скидки от Upgrade-питомцев
+	-- v8.26: скупка питомцев в палатке «ПРОДАЖА ПИТОМЦЕВ» (KioskService).
+	-- Цена продажи = CoinsPerPct × производительность питомца БЕЗ бонуса
+	-- исследований (%, ступень и уровень уже внутри), не ниже MinPrice.
+	-- 6 монет за 1%: Котёнок Common 1 ур. = 60 $ (яйцо стоит 100 $) —
+	-- перепродажа яиц не выгоднее покупки, скупка лишь возвращает часть монет.
+	Sale = { CoinsPerPct = 6, MinPrice = 10 },
 	NameMaxLen = 16,
 	PartsPerPet = 18,            -- v8.25: тело + глаза + детали вида (уши/клюв/хвост/плавники) + аура/корона/крылья ступени
 	PetPartsBudgetPerPlot = 560, -- лимит деталей питомцев на участок при серверном рендере
@@ -936,11 +942,20 @@ MapConfig.Thresholds = {
 		{ key = "SILVER", amount = 100000,    color = Color3.fromHex("#C8D0DA"), height = 2 },
 		{ key = "GOLD",   amount = 10000000,  color = Color3.fromHex("#FFC93C"), height = 3 },
 	},
+	-- v8.26: яйца питомцев киоска «ПОКУПКА ЯИЦ» — цена в монетах и шансы
+	-- ступеней (odds: { [редкость] = вес }, сумма весов = 100). Шансы — по
+	-- концепции: Обычное — только Common; Редкое — Common/Rare; Премиум —
+	-- Rare/Epic; VIP — все ступени, включая Mythical. Вид питомца — любой из
+	-- восьми покровителей с равным шансом (1/8), уровень новорождённого — 1.
 	Eggs = {
-		{ name = "Обычное", price = 100,     color = Color3.fromHex("#EDE7D9") },
-		{ name = "Редкое",  price = 1000,    color = Color3.fromHex("#3FA9F5") },
-		{ name = "Премиум", price = 10000,   color = Color3.fromHex("#B15CFF") },
-		{ name = "VIP",     price = 200000,  color = Color3.fromHex("#FFC93C") },
+		{ id = "Common",  name = "Обычное", price = 100,    color = Color3.fromHex("#EDE7D9"),
+		  desc = "Только Common", odds = { Common = 100 } },
+		{ id = "Rare",    name = "Редкое",  price = 1000,   color = Color3.fromHex("#3FA9F5"),
+		  desc = "Common 40% · Rare 60%", odds = { Common = 40, Rare = 60 } },
+		{ id = "Premium", name = "Премиум", price = 10000,  color = Color3.fromHex("#B15CFF"),
+		  desc = "Rare 45% · Epic 55%", odds = { Rare = 45, Epic = 55 } },
+		{ id = "Vip",     name = "VIP",     price = 200000, color = Color3.fromHex("#FFC93C"),
+		  desc = "все ступени · Mythical 20%", odds = { Common = 5, Rare = 15, Epic = 30, Legendary = 30, Mythical = 20 } },
 	},
 }
 
@@ -2294,6 +2309,52 @@ function MapConfig.validate(): boolean
 		if PET.RenderMode == "server" then
 			warn(("[MapConfig] Pets: серверный рендер добавит до %d BasePart сверх карты — сверить с лимитом %d")
 				:format((PET.PartsPerPet or 0) * 30 * MapConfig.Plots.Count, MapConfig.Budgets.HardLimit))
+		end
+
+		-- ── 8c. рынок v8.26: скупка питомцев и яйца киоска (KioskService)
+		petCheck(type(PET.Sale) == "table" and type(PET.Sale.CoinsPerPct) == "number"
+			and PET.Sale.CoinsPerPct > 0 and type(PET.Sale.MinPrice) == "number" and PET.Sale.MinPrice >= 0,
+			"Pets.Sale: нужны CoinsPerPct > 0 и MinPrice ≥ 0")
+		local eggs = type(MapConfig.Thresholds) == "table" and MapConfig.Thresholds.Eggs or nil
+		petCheck(type(eggs) == "table" and #eggs == 4,
+			"Thresholds.Eggs: должно быть 4 яйца (Обычное / Редкое / Премиум / VIP)")
+		if type(eggs) == "table" and type(PET.Rarities) == "table" then
+			local eggIds, mythicEgg, prevPrice = {}, false, 0
+			for i, egg in ipairs(eggs) do
+				local eid = tostring(type(egg) == "table" and egg.id or "?")
+				petCheck(type(egg) == "table" and type(egg.id) == "string" and egg.id ~= "" and not eggIds[egg.id],
+					"Thresholds.Eggs[" .. i .. "]: нет id или дубликат")
+				if type(egg) == "table" then
+					eggIds[egg.id] = true
+					petCheck(type(egg.name) == "string" and egg.name ~= "", "Thresholds.Eggs." .. eid .. ": нет названия")
+					petCheck(typeof(egg.color) == "Color3", "Thresholds.Eggs." .. eid .. ": color не Color3")
+					petCheck(type(egg.price) == "number" and egg.price > prevPrice,
+						"Thresholds.Eggs." .. eid .. ": цена должна расти от яйца к яйцу")
+					prevPrice = if type(egg.price) == "number" then egg.price else prevPrice
+					petCheck(type(egg.desc) == "string" and egg.desc ~= "", "Thresholds.Eggs." .. eid .. ": нет описания шансов")
+					local odds = egg.odds
+					local sum, badKey, hasMythic = 0, false, false
+					if type(odds) == "table" then
+						for rid, w in odds do
+							if PET.Rarities[rid] == nil then badKey = true end
+							if type(w) ~= "number" or w <= 0 then badKey = true else sum += w end
+							if rid == "Mythical" and type(w) == "number" and w > 0 then hasMythic = true end
+						end
+					end
+					petCheck(type(odds) == "table" and not badKey and math.abs(sum - 100) < 0.001,
+						"Thresholds.Eggs." .. eid .. ": odds — веса известных редкостей, сумма 100")
+					if i == 1 then
+						local onlyCommon = type(odds) == "table" and (odds.Common or 0) == 100
+							and not (odds.Mythical or odds.Legendary or odds.Epic or odds.Rare)
+						petCheck(onlyCommon, "Thresholds.Eggs[1]: Обычное яйцо — только Common (концепция)")
+					end
+					if i == #eggs then
+						petCheck(hasMythic, "Thresholds.Eggs[#]: последнее (VIP) яйцо должно давать Mythical")
+					end
+					if hasMythic then mythicEgg = true end
+				end
+			end
+			petCheck(mythicEgg, "Thresholds.Eggs: ни одно яйцо не даёт Mythical")
 		end
 	end
 
