@@ -622,4 +622,275 @@ function MapBuilder.report(target: number?, hardLimit: number?, perPlotLimit: nu
 	return parts, maxPlotParts
 end
 
+-- ═══════════════════════════════════════════════════════════════
+--  v8.29: ПРОРАБОТАННЫЕ МОДЕЛИ ЯИЦ — общий рецепт для сервера (витрина
+--  киоска), клиентского яйца в руках и 3D-раскола скорлупы при открытии.
+--  Координаты локальные: (0, 0, 0) — центр основания яйца, высота ~3.05.
+--  add(shape, name, pos, size, color, material, opts):
+--    shape  — "ball" | "cyl" (ось Y) | "block";
+--    pos    — Vector3 (локально); size — Vector3 (для "cyl": X = высота,
+--             Y/Z = диаметр; для "ball" — диаметры по осям);
+--    opts   — { rot = CFrame, transparency = 0..1, crack = 1..4, shadow = bool }.
+--  half = "full" — целое яйцо; "top" / "bottom" — половинки для раскола
+--  (линия раскола y = 1.5, с зубчатыми кромками). Детали с opts.crack —
+--  трещины: добавляются только при withCracks = true (клиентская анимация).
+-- ═══════════════════════════════════════════════════════════════
+function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, Vector3, Vector3, Color3, any, any?) -> (), withCracks: boolean?)
+	-- kind: id яйца (Common/Rare/Premium/Legendary/Vip) или ступень (…/Epic/…/Mythical) — приводим к стилю
+	local KIND_ALIAS = { Epic = "Premium", Mythical = "Vip" }
+	kind = KIND_ALIAS[kind] or kind
+	local plastic = Enum.Material.SmoothPlastic
+	local neon = Enum.Material.Neon
+	local metal = Enum.Material.Metal
+	local glass = Enum.Material.Glass
+	local SPLIT = 1.5
+	-- цвета совпадают с MapConfig.Thresholds.Eggs (Common/Rare/Epic/Legendary/Mythical)
+	local BASE_COLORS = {
+		Common = Color3.fromHex("#EDE7D9"), Rare = Color3.fromHex("#3FA9F5"), Premium = Color3.fromHex("#B15CFF"),
+		Legendary = Color3.fromHex("#FF8C42"), Vip = Color3.fromHex("#FFC93C"),
+	}
+	local base = BASE_COLORS[kind] or BASE_COLORS.Common
+	local white = Color3.fromRGB(255, 248, 236)
+	local gold = Color3.fromHex("#FFD24A")
+	local darkCrack = Color3.fromRGB(38, 26, 16)
+	local function light(k: number): Color3 return base:Lerp(Color3.new(1, 1, 1), k) end
+	local function inHalf(y: number): boolean
+		if half == "top" then return y >= SPLIT end
+		if half == "bottom" then return y < SPLIT end
+		return true
+	end
+	-- единая точка вывода детали: фильтр половинок и трещин
+	local function P(shape: string, name: string, pos: Vector3, size: Vector3, color: Color3, material: any, opts: any?)
+		opts = opts or {}
+		if opts.crack and not withCracks then return end
+		if not inHalf(pos.Y) then return end
+		add(shape, name, pos, size, color, material, opts)
+	end
+	-- поверхность нижнего эллипсоида: lat — широта (°), lon — долгота от «лица»
+	-- яйца (0° — к покупателю, −Z), scale — доля радиуса
+	local function surf(latDeg: number, lonDeg: number, scale: number?): Vector3
+		local lat, lon = math.rad(latDeg), math.rad(lonDeg)
+		local sc = scale or 1
+		return Vector3.new(0.98 * sc * math.cos(lat) * math.sin(lon), 1.06 + 1.06 * sc * math.sin(lat), -0.98 * sc * math.cos(lat) * math.cos(lon))
+	end
+	local function frontZ(x: number, y: number): number
+		local nx, ny = x / 0.98, (y - 1.06) / 1.06
+		local d = 1 - nx * nx - ny * ny
+		return -0.98 * math.sqrt(math.max(0.05, d))
+	end
+	local function gem(latDeg: number, lonDeg: number, size: number, color: Color3, material: any, name: string, scale: number?)
+		P("block", name, surf(latDeg, lonDeg, scale or 1.07), Vector3.new(size, size, 0.16), color, material,
+			{ rot = CFrame.Angles(0, math.rad(-lonDeg), 0) * CFrame.Angles(0, 0, math.rad(45)) })
+	end
+	local function ring(name: string, y: number, radius: number, count: number, dia: number, color: Color3, material: any, opts: any?, phase: number?)
+		for i = 0, count - 1 do
+			local a = math.rad((phase or 0) + i * 360 / count)
+			P("ball", name, Vector3.new(math.cos(a) * radius, y, math.sin(a) * radius), Vector3.new(dia, dia, dia), color, material, opts)
+		end
+	end
+	-- трещина: сегменты-зигзаги на передней (side = −1) или задней (+1) грани
+	local function crack(group: number, pts: { any }, side: number?)
+		local s = side or -1
+		for _, pt in ipairs(pts) do
+			local x, y = pt[1], pt[2]
+			local z = frontZ(x, y)
+			local pz = if s < 0 then z - 0.035 else -z + 0.035
+			P("block", "EggCrack", Vector3.new(x, y, pz), Vector3.new(pt[3] or 0.07, pt[4] or 0.26, 0.07), darkCrack, plastic,
+				{ crack = group, rot = CFrame.Angles(0, 0, math.rad(pt[5] or 0)) })
+		end
+	end
+	local function spark(latDeg: number, lonDeg: number, d: number, color: Color3)
+		P("ball", "EggSpark", surf(latDeg, lonDeg, 1.12), Vector3.new(d, d, d), color, neon, {})
+	end
+	local function gloss(x: number, y: number, z: number, sx: number, sy: number, a: number)
+		P("ball", "EggGloss", Vector3.new(x, y, z), Vector3.new(sx, sy, 0.2), white, glass, { transparency = a })
+	end
+
+	-- 1) СКОРЛУПА: цельное яйцо — три эллипсоида + воротник; половинки —
+	--    срезы своей половины + зубчатая кромка раскола.
+	local profile = {
+		{ 0.12, 0.62, 0.34 }, { 0.42, 0.88, 0.46 }, { 0.82, 0.98, 0.52 }, { 1.22, 0.96, 0.52 },
+		{ 1.64, 0.87, 0.50 }, { 1.97, 0.78, 0.46 }, { 2.27, 0.67, 0.42 }, { 2.55, 0.55, 0.38 },
+		{ 2.78, 0.40, 0.34 }, { 2.95, 0.22, 0.26 },
+	}
+	if half == "full" then
+		P("ball", "EggBody", Vector3.new(0, 1.06, 0), Vector3.new(1.96, 2.12, 1.96), base, plastic, { shadow = true })
+		P("ball", "EggMid", Vector3.new(0, 1.94, 0), Vector3.new(1.56, 1.72, 1.56), light(0.06), plastic, { shadow = true })
+		P("ball", "EggTip", Vector3.new(0, 2.56, 0), Vector3.new(0.98, 1.08, 0.98), light(0.16), plastic, { shadow = true })
+		P("ball", "EggRib", Vector3.new(0, 0.4, 0), Vector3.new(1.82, 0.52, 1.82), light(0.03), plastic, {})
+	else
+		for i, s in ipairs(profile) do
+			local y, r, h = s[1], s[2], s[3]
+			if (half == "top" and y >= SPLIT) or (half == "bottom" and y < SPLIT) then
+				P("ball", "EggSlice" .. i, Vector3.new(0, y, 0), Vector3.new(2 * r, 2 * h, 2 * r), light(0.02 + 0.018 * i), plastic, { shadow = true })
+			end
+		end
+		local ty = if half == "top" then SPLIT + 0.04 else SPLIT - 0.08
+		for i = 0, 6 do
+			local a = math.rad(i * 360 / 7 + (if half == "top" then 0 else 24))
+			P("ball", "EggTooth", Vector3.new(math.cos(a) * 0.8, ty, math.sin(a) * 0.8), Vector3.new(0.34, 0.32, 0.34), light(0.12), plastic, {})
+		end
+		P("ball", "EggTooth", Vector3.new(0, ty, 0), Vector3.new(0.5, 0.34, 0.5), light(0.1), plastic, {})
+	end
+
+	-- 2) УЗОР И УКРАШЕНИЯ СВОЕГО ТИПА
+	if kind == "Common" then
+		-- Обычное: 16 пастельных крапинок, кремовые бусины-пояски, блики, искры
+		local cols = { Color3.fromHex("#FF9EC4"), Color3.fromHex("#9FE3C2"), Color3.fromHex("#9AD0FF"), Color3.fromHex("#FFE08A") }
+		local spots = {
+			{ -28, 0, 0.21 }, { -10, 30, 0.15 }, { -24, -32, 0.17 }, { 8, 6, 0.12 }, { 22, 36, 0.16 }, { 14, -42, 0.15 },
+			{ 34, -8, 0.11 }, { 38, 66, 0.10 }, { -6, 88, 0.14 }, { 12, -86, 0.13 }, { -34, 132, 0.15 }, { 10, 176, 0.16 },
+			{ 34, 110, 0.12 }, { -8, -136, 0.13 }, { 52, 28, 0.08 }, { 54, -30, 0.08 },
+		}
+		for i, s in ipairs(spots) do
+			P("ball", "EggSpot", surf(s[1], s[2], 0.965), Vector3.new(s[3] * 2, s[3] * 1.9, s[3] * 1.5), cols[(i - 1) % 4 + 1], plastic, {})
+		end
+		ring("EggBead", 0.56, 0.9, 14, 0.17, white, plastic, nil, 8)
+		ring("EggBead", 2.6, 0.36, 8, 0.11, white, plastic, {}, 20)
+		ring("EggScallop", 2.86, 0.2, 6, 0.1, light(0.5), plastic, {}, 10)
+		gloss(-0.38, 2.08, -0.52, 0.34, 0.62, 0.45)
+		gloss(-0.52, 1.64, -0.6, 0.16, 0.28, 0.5)
+		for _, s in ipairs({ { -26, 30 }, { 28, -28 }, { 4, 112 }, { -30, -104 }, { 44, 70 } }) do spark(s[1], s[2], 0.13, white) end
+	elseif kind == "Rare" then
+		-- Редкое: серебристые пояса с жемчугом, волны-зигзаги (2 ряда спереди и
+		-- сзади), пузырьки, самоцвет на макушке
+		local wave = Color3.fromHex("#FFF3DC")
+		local silver = Color3.fromHex("#D5DDEA")
+		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.06, 2.06), silver, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 1.98, 0), Vector3.new(0.16, 1.62, 1.62), silver, metal, { shadow = true })
+		ring("EggBead", 0.7, 1.03, 16, 0.12, white, plastic, nil, 0)
+		ring("EggBead", 2.05, 0.8, 12, 0.1, white, plastic, nil, 15)
+		for _, side in ipairs({ -1, 1 }) do
+			for row = 0, 1 do
+				for i = 0, 8 do
+					local x = -0.68 + i * 0.17
+					local y = 1.16 + row * 0.32 + (if i % 2 == 0 then 0.09 else -0.09)
+					local z = frontZ(x, y)
+					P("block", "EggWave", Vector3.new(x, y, (if side < 0 then z - 0.03 else -z + 0.03)), Vector3.new(0.2, 0.3, 0.12), wave, plastic,
+						{ rot = CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 32 else -32)) })
+				end
+			end
+		end
+		for _, b in ipairs({ { 28, 0, 0.16 }, { -22, 26, 0.13 }, { 34, -50, 0.12 }, { -18, -28, 0.11 }, { 10, 62, 0.12 }, { -10, -66, 0.1 }, { 44, 20, 0.09 }, { 50, -16, 0.08 } }) do
+			P("ball", "EggBubble", surf(b[1], b[2], 0.97), Vector3.new(b[3] * 2, b[3] * 2, b[3] * 1.4), light(0.6), glass, { transparency = 0.15 })
+		end
+		P("ball", "EggTipGem", Vector3.new(0, 2.9, 0), Vector3.new(0.34, 0.3, 0.34), white, metal, {})
+		gem(8, 180, 0.34, light(0.4), neon, "EggGem", 1.02)
+		gloss(-0.38, 2.12, -0.5, 0.32, 0.6, 0.45)
+		gloss(-0.52, 1.68, -0.58, 0.15, 0.26, 0.5)
+		for _, s in ipairs({ { -30, 34 }, { 30, -30 }, { 6, 112 }, { -34, -106 } }) do spark(s[1], s[2], 0.13, light(0.55)) end
+	elseif kind == "Premium" then
+		-- Премиум: золотые пояса с жемчугом, филигрань из бусин, неоновые
+		-- ромбы-кристаллы, бусины-корона на макушке
+		local pink = Color3.fromHex("#FF7AE0")
+		local cyan = Color3.fromHex("#7AF0FF")
+		local lemon = Color3.fromHex("#FFF3A8")
+		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.08, 2.08), gold, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 1.98, 0), Vector3.new(0.18, 1.62, 1.62), gold, metal, { shadow = true })
+		ring("EggBead", 0.7, 1.04, 18, 0.11, white, plastic, nil, 0)
+		ring("EggBead", 1.98, 0.82, 12, 0.1, lemon, neon, nil, 15)
+		for _, side in ipairs({ -1, 1 }) do
+			for i = 0, 5 do
+				local lat = -16 + i * 11
+				local lon = side * (40 + math.sin(i * 1.1) * 14)
+				P("ball", "EggFiligree", surf(lat, lon, 0.99), Vector3.new(0.11, 0.11, 0.11), gold, metal, {})
+			end
+		end
+		gem(-16, 0, 0.62, pink, neon, "EggGem")
+		gem(16, 44, 0.36, cyan, neon, "EggGem")
+		gem(16, -44, 0.36, cyan, neon, "EggGem")
+		gem(-30, 62, 0.3, lemon, neon, "EggGem")
+		gem(-30, -62, 0.3, lemon, neon, "EggGem")
+		gem(18, 150, 0.42, pink, neon, "EggGem")
+		gem(-24, 180, 0.34, cyan, neon, "EggGem")
+		gem(44, 30, 0.22, pink, neon, "EggGem")
+		gem(44, -30, 0.22, cyan, neon, "EggGem")
+		P("ball", "EggTipGem", Vector3.new(0, 2.9, 0), Vector3.new(0.36, 0.34, 0.36), gold, neon, {})
+		ring("EggTipBead", 2.78, 0.26, 6, 0.12, pink, neon, nil, 30)
+		gloss(-0.38, 2.14, -0.48, 0.3, 0.56, 0.5)
+		for _, s in ipairs({ { -30, 36 }, { 30, -30 }, { 4, 112 }, { -36, -108 }, { 52, 60 }, { -48, 116 } }) do spark(s[1], s[2], 0.15, lemon) end
+	elseif kind == "Legendary" then
+		-- Легендарное: багровый и золотой пояса с бусинами, неоновая молния,
+		-- рубины, пламенный гребень и плавники, искры
+		local fire = Color3.fromHex("#FF5A2A")
+		local lemon = Color3.fromHex("#FFE45C")
+		local ruby = Color3.fromHex("#E8264F")
+		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.07, 2.07), ruby, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 1.98, 0), Vector3.new(0.18, 1.62, 1.62), gold, metal, { shadow = true })
+		ring("EggBead", 0.7, 1.03, 16, 0.12, lemon, neon, nil, 0)
+		ring("EggBead", 1.98, 0.82, 12, 0.1, gold, metal, nil, 15)
+		for _, bt in ipairs({ { -0.03, 1.72, 24, 0.34, 0.6 }, { 0.05, 1.38, -32, 0.34, 0.64 }, { -0.02, 1.04, 24, 0.32, 0.56 }, { 0.03, 0.74, -20, 0.26, 0.4 } }) do
+			P("block", "EggBolt", Vector3.new(bt[1], bt[2], frontZ(bt[1], bt[2]) - 0.04), Vector3.new(bt[4], bt[5], 0.14), lemon, neon,
+				{ rot = CFrame.Angles(0, 0, math.rad(bt[3])) })
+		end
+		gem(-24, 52, 0.36, ruby, neon, "EggRuby")
+		gem(-24, -52, 0.36, ruby, neon, "EggRuby")
+		gem(24, 42, 0.3, lemon, neon, "EggGem")
+		gem(24, -42, 0.3, lemon, neon, "EggGem")
+		gem(10, 180, 0.5, lemon, neon, "EggGem")
+		gem(46, 0, 0.24, ruby, neon, "EggRuby")
+		for _, sx in ipairs({ -1, 1 }) do
+			P("block", "EggFin", Vector3.new(sx * 1.16, 1.5, 0.1), Vector3.new(0.66, 0.36, 0.5), fire, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 32)), transparency = 0.1 })
+			P("block", "EggFin", Vector3.new(sx * 1.34, 1.0, 0.14), Vector3.new(0.5, 0.28, 0.42), lemon, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 40)), transparency = 0.2 })
+		end
+		P("ball", "EggFlame", Vector3.new(0, 2.96, 0), Vector3.new(0.5, 0.92, 0.5), fire, neon, {})
+		P("ball", "EggFlame", Vector3.new(0.24, 2.84, 0), Vector3.new(0.3, 0.58, 0.3), lemon, neon, {})
+		P("ball", "EggFlame", Vector3.new(-0.24, 2.8, 0), Vector3.new(0.28, 0.52, 0.28), fire, neon, {})
+		gloss(-0.38, 2.14, -0.5, 0.3, 0.56, 0.5)
+		for _, s in ipairs({ { -34, 30 }, { 34, -28 }, { 6, 112 }, { -36, -110 }, { 52, 64 }, { -54, 72 }, { 2, 150 }, { 40, 120 } }) do spark(s[1], s[2], 0.18, lemon) end
+	elseif kind == "Vip" then
+		-- VIP (Mythical): золотое яйцо, неоновая аура, пояса с жемчугом, рубины и
+		-- ромбы, крылья, гало из бусин, корона с зубцами и рубином, каскад искр
+		local fire = Color3.fromHex("#FF7AD9")
+		local cyan = Color3.fromHex("#7AF0FF")
+		local ruby = Color3.fromHex("#FF3B6B")
+		local lemon = Color3.fromHex("#FFF0B0")
+		if half == "full" then
+			-- неоновая аура вокруг VIP-яйца (только целое яйцо; в анимации её заменяет вспышка)
+			P("ball", "EggAura", Vector3.new(0, 1.55, 0), Vector3.new(3.0, 3.55, 3.0), Color3.fromHex("#FFE066"), neon, { transparency = 0.84 })
+		end
+		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.08, 2.08), lemon, neon, {})
+		P("cyl", "EggBand", Vector3.new(0, 1.98, 0), Vector3.new(0.18, 1.62, 1.62), lemon, neon, {})
+		ring("EggBead", 0.7, 1.04, 18, 0.11, white, neon, nil, 0)
+		ring("EggBead", 1.98, 0.82, 12, 0.1, cyan, neon, nil, 15)
+		gem(-16, 0, 0.7, ruby, neon, "EggRuby")
+		gem(16, 46, 0.4, white, neon, "EggGem")
+		gem(16, -46, 0.4, white, neon, "EggGem")
+		gem(-28, 64, 0.34, ruby, neon, "EggRuby")
+		gem(-28, -64, 0.34, ruby, neon, "EggRuby")
+		gem(20, 150, 0.5, cyan, neon, "EggGem")
+		gem(-26, 180, 0.4, ruby, neon, "EggGem")
+		gem(42, 26, 0.24, white, neon, "EggGem")
+		gem(42, -26, 0.24, white, neon, "EggGem")
+		for _, sx in ipairs({ -1, 1 }) do
+			P("block", "EggWing", Vector3.new(sx * 1.32, 1.55, 0.12), Vector3.new(1.1, 0.5, 0.7), fire, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 26)), transparency = 0.12 })
+			P("block", "EggWing", Vector3.new(sx * 1.55, 1.0, 0.16), Vector3.new(0.8, 0.4, 0.56), white, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 38)), transparency = 0.2 })
+			P("block", "EggWing", Vector3.new(sx * 1.12, 2.02, 0.14), Vector3.new(0.66, 0.34, 0.5), cyan, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 12)), transparency = 0.25 })
+		end
+		-- гало из бусин вокруг макушки
+		ring("EggHaloBead", 2.92, 0.74, 12, 0.13, lemon, neon, nil, 0)
+		-- корона
+		P("cyl", "EggCrown", Vector3.new(0, 3.2, 0), Vector3.new(0.2, 0.92, 0.92), gold, metal, { shadow = true })
+		for _, a in ipairs({ 0, 72, 144, 216, 288 }) do
+			local ra = math.rad(a)
+			P("ball", "EggCrownSpike", Vector3.new(math.sin(ra) * 0.36, 3.44, -math.cos(ra) * 0.36), Vector3.new(0.24, 0.24, 0.24), gold, neon, {})
+		end
+		P("ball", "EggCrownSpike", Vector3.new(0, 3.58, 0), Vector3.new(0.36, 0.36, 0.36), gold, neon, {})
+		P("ball", "EggCrownGem", Vector3.new(0, 3.22, -0.46), Vector3.new(0.22, 0.22, 0.22), ruby, neon, {})
+		gloss(-0.4, 2.16, -0.5, 0.3, 0.56, 0.5)
+		for _, s in ipairs({ { -32, 34 }, { 32, -30 }, { 6, 112 }, { -34, -110 }, { 50, 62 }, { -52, 70 }, { -4, 150 }, { 48, 124 }, { -46, 96 }, { 20, 78 } }) do
+			spark(s[1], s[2], 0.2, white)
+		end
+	end
+
+	-- 3) ТРЕЩИНЫ (4 группы, по очереди в анимации открытия): крест-накрест
+	--    по передней и задней граням
+	crack(1, { { -0.36, 1.86, 0.07, 0.24, 26 }, { -0.24, 1.68, 0.07, 0.22, -28 }, { -0.36, 1.5, 0.07, 0.2, 22 } })
+	crack(2, { { 0.38, 2.2, 0.06, 0.2, 30 }, { 0.28, 2.02, 0.06, 0.2, -28 }, { 0.4, 1.84, 0.06, 0.18, 24 } })
+	crack(3, { { 0.02, 1.34, 0.08, 0.24, 12 }, { -0.08, 1.12, 0.08, 0.24, -24 }, { 0.04, 0.9, 0.08, 0.2, 16 } })
+	crack(4, { { -0.06, 2.52, 0.06, 0.18, -14 }, { 0.1, 2.36, 0.06, 0.18, 28 }, { 0.02, 2.74, 0.05, 0.16, -8 } })
+	crack(2, { { 0.3, 1.8, 0.07, 0.22, -22 }, { 0.16, 1.98, 0.07, 0.2, 26 }, { 0.28, 2.16, 0.06, 0.18, -20 } }, 1)
+	crack(3, { { -0.06, 1.2, 0.08, 0.24, -14 }, { 0.08, 1.02, 0.08, 0.22, 24 }, { -0.04, 0.84, 0.08, 0.18, -12 } }, 1)
+end
+
 return MapBuilder

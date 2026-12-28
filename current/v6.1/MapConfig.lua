@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.28-inventory-and-hand-placement"
+MapConfig.Version = "8.29-hotbar-and-3d-egg-cracking"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -841,7 +841,7 @@ MapConfig.Slots = {
 --    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.28-inventory-and-hand-placement",
+	Version = "v8.29-hotbar-and-3d-egg-cracking",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -944,6 +944,13 @@ MapConfig.Pets.Species = {
 -- 500 $ = два Обычных яйца (или одно Редкое — на выбор игрока).
 MapConfig.Economy = {
 	StartCoins = 500,
+}
+
+-- v8.29: быстрое меню (hotbar) — 10 слотов на клавишах 1…9, 0: яйца и
+-- питомцы из инвентаря. Нажатие клавиши/клик берёт предмет в руки
+-- («Взять»), повторное — убирает обратно; ёмкость слотов = Hotbar.Slots.
+MapConfig.Hotbar = {
+	Slots = 10,
 }
 
 MapConfig.Thresholds = {
@@ -2344,6 +2351,8 @@ function MapConfig.validate(): boolean
 			"Research: пассивных знаний быть не должно (BaseRate/RatePerSlot удалены в v8.27)")
 		petCheck(type(PET.DnaPerPctPerSec) == "number" and PET.DnaPerPctPerSec > 0,
 			"Pets.DnaPerPctPerSec: ДНК башни = % питомцев × число (> 0)")
+		petCheck(type(MapConfig.Hotbar) == "table" and MapConfig.Hotbar.Slots == 10,
+			"Hotbar.Slots: быстрое меню — ровно 10 слотов (клавиши 1…9, 0)")
 		local eggs = type(MapConfig.Thresholds) == "table" and MapConfig.Thresholds.Eggs or nil
 		local eggCount = type(PET.RarityOrder) == "table" and #PET.RarityOrder or 5
 		petCheck(type(eggs) == "table" and #eggs == eggCount,

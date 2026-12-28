@@ -935,9 +935,10 @@ end)
 if PETCFG then syncRosters() end
 
 -- ═══════════════════════════════════════════════════════════════
---  7b. КИОСК v8.28: меню яиц у прилавка, инвентарь, предмет в руках,
---      открытие яйца по ЛКМ (тряска + трескание скорлупы), установка
---      питомца по E на свободное место, витрина скупки.
+--  7b. КИОСК v8.29: меню яиц у прилавка, инвентарь, БЫСТРОЕ МЕНЮ (1…9, 0),
+--      проработанное 3D-яйцо в руках, открытие по ЛКМ с 3D-расколом
+--      скорлупы (модели яиц из общего рецепта MapConfig.EggRecipe),
+--      установка питомца по E на свободное место, витрина скупки.
 --  Сервер (KioskService) шлёт KioskEvent: "toast" | "openSell" | "hatched".
 --  Клиент шлёт: buyEgg(index), takeEgg(index), takePet(id), putBack,
 --  openEgg (яйцо в руках), sell(factory, slot) — всё проверяет сервер.
@@ -959,6 +960,14 @@ local function kioskBuildUI()
 	end
 	local UserInputService = game:GetService("UserInputService")
 	local RunService = game:GetService("RunService")
+	-- v8.29: общий рецепт проработанных моделей яиц (MapBuilder.EggRecipe)
+	local EggKit = nil
+	pcall(function() EggKit = require(PetReplicatedStorage.Shared.MapBuilder) end)
+
+	-- своё быстрое меню на цифрах 1…9, 0: штатный рюкзак Roblox не нужен
+	pcall(function()
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	end)
 
 	local DARK = Color3.fromHex("#141826")
 	local PANEL = Color3.fromHex("#1B2236")
@@ -970,8 +979,6 @@ local function kioskBuildUI()
 	local GREEN = Color3.fromHex("#6FE0A8")
 	local GREY = Color3.fromHex("#55607A")
 	local ORANGE = Color3.fromHex("#FF9F6E")
-	local SHELL_LIGHT = Color3.fromHex("#FFF8EC")
-	local CRACK_DARK = Color3.fromHex("#2A1E14")
 	local EGGS = (PETMAP.Thresholds and PETMAP.Thresholds.Eggs) or {}
 	local RAR = PETCFG.Rarities or {}
 	local ORDER = PETCFG.RarityOrder or { "Common" }
@@ -1109,6 +1116,74 @@ local function kioskBuildUI()
 		return stripe
 	end
 
+	local function clearChildren(parent: Instance)
+		for _, ch in ipairs(parent:GetChildren()) do
+			if ch:IsA("GuiObject") then ch:Destroy() end
+		end
+	end
+
+	local function listHeader(parent: Instance, order: number, text: string)
+		local h = Instance.new("Frame")
+		h.Name = "Header"
+		h.Size = UDim2.new(1, -8, 0, 24)
+		h.BackgroundTransparency = 1
+		h.LayoutOrder = order
+		h.Parent = parent
+		local t = newLabel(h, "Caption", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
+			Enum.Font.GothamBold, MUTED)
+		t.Text = text
+		return h
+	end
+
+	-- ═══════════════════════════════════════════════════════════
+	--  МОДЕЛИ ЯИЦ (v8.29): общий рецепт MapConfig.EggRecipe → детали.
+	--  Витрина киоска строится сервером из того же рецепта; здесь —
+	--  проработанное яйцо в руках и 3D-раскол скорлупы при открытии.
+	-- ═══════════════════════════════════════════════════════════
+	local function buildEggModel(kind: string, half: string, withCracks: boolean, parent: Instance, hideCracks: boolean?): Model
+		local model = Instance.new("Model")
+		model.Name = "EggModel_" .. tostring(kind)
+		local function add(shape, name, pos, size, color, material, opts)
+			opts = opts or {}
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Color = color
+			p.Material = material or Enum.Material.SmoothPlastic
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			local rot = opts.rot or CFrame.new()
+			if shape == "ball" then
+				p.Shape = Enum.PartType.Ball
+				p.Size = size
+				p.CFrame = CFrame.new(pos) * rot
+			elseif shape == "cyl" then
+				p.Shape = Enum.PartType.Cylinder
+				p.Size = Vector3.new(size.X, size.Y, size.Z) -- X = высота (ось цилиндра)
+				p.CFrame = CFrame.new(pos) * rot * CFrame.Angles(0, 0, math.rad(90))
+			else
+				p.Shape = Enum.PartType.Block
+				p.Size = size
+				p.CFrame = CFrame.new(pos) * rot
+			end
+			p.Transparency = opts.transparency or 0
+			if opts.crack then
+				p:SetAttribute("CrackGroup", opts.crack)
+				if hideCracks then p.Transparency = 1 end
+			end
+			p.Parent = model
+			return p
+		end
+		if EggKit then EggKit.EggRecipe(kind, half, add, withCracks) end
+		model.WorldPivot = CFrame.new(0, 1.5, 0)
+		model.Parent = parent
+		return model
+	end
+
 	-- ── уведомления (toast) сверху экрана
 	local toastGui = Instance.new("ScreenGui")
 	toastGui.Name = "KioskToastGui"
@@ -1204,30 +1279,10 @@ local function kioskBuildUI()
 
 	local eggMenu = { suppressed = false, lastSig = "" }
 
-	local function clearChildren(parent: Instance)
-		for _, ch in ipairs(parent:GetChildren()) do
-			if ch:IsA("GuiObject") then ch:Destroy() end
-		end
-	end
-
-	local function listHeader(parent: Instance, order: number, text: string)
-		local h = Instance.new("Frame")
-		h.Name = "Header"
-		h.Size = UDim2.new(1, -8, 0, 24)
-		h.BackgroundTransparency = 1
-		h.LayoutOrder = order
-		h.Parent = parent
-		local t = newLabel(h, "Caption", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
-			Enum.Font.GothamBold, MUTED)
-		t.Text = text
-		local h2 = h
-		return h2
-	end
-
 	local function buildEggMenuRows(rosterTbl: any, coins: number)
 		clearChildren(eggScroll)
 		-- 1) яйца в продаже
-		listHeader(eggScroll, 0, "ЯЙЦА В ПРОДАЖЕ — КУПИТЕ, ПОТОМ ВОЗЬМИТЕ В ИНВЕНТАРЕ")
+		listHeader(eggScroll, 0, "ЯЙЦА В ПРОДАЖЕ — КУПИТЕ, ПОТОМ ВОЗЬМИТЕ В ИНВЕНТАРЕ (1…0)")
 		for i, egg in ipairs(EGGS) do
 			local rar = RAR[egg.rarity] or RAR.Common
 			local price = math.floor(tonumber(egg.price) or 0)
@@ -1292,7 +1347,7 @@ local function kioskBuildUI()
 			local hint = newLabel(eggScroll, "OwnedHint", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 0, 34),
 				Enum.Font.Gotham, MUTED)
 			hint.LayoutOrder = 60
-			hint.Text = "Яиц в инвентаре нет — купите яйцо выше (оно появится в рюкзаке, клавиша I)."
+			hint.Text = "Яиц в инвентаре нет — купите яйцо выше (оно появится в рюкзаке и в быстром меню 1…0)."
 		end
 	end
 
@@ -1359,7 +1414,7 @@ local function kioskBuildUI()
 		Vector2.new(1, 0), GOLD, DARK, "X")
 	local bagHintTop = newLabel(bagPanel, "HintTop", UDim2.new(0, 22, 0, 50), UDim2.new(1, -44, 0, 24),
 		Enum.Font.Gotham, MUTED)
-	bagHintTop.Text = "Яйцо: «Взять» → ЛКМ откроет его в руках · Питомец: «Взять» → E у свободного места"
+	bagHintTop.Text = "Яйцо: «Взять» → ЛКМ откроет его в руках · Питомец: «Взять» → E у свободного места · клавиши 1…0"
 
 	local bagScroll = Instance.new("ScrollingFrame")
 	bagScroll.Name = "List"
@@ -1405,12 +1460,12 @@ local function kioskBuildUI()
 		hRow.BorderSizePixel = 0
 		hRow.Parent = bagScroll
 		addCorner(hRow, 10)
-		local heldName, heldSub, heldColor = "— ничего —", "Возьмите яйцо или питомца ниже", GREY
+		local heldName, heldSub, heldColor = "— ничего —", "Возьмите яйцо или питомца ниже (или клавишей 1…0)", GREY
 		if type(held) == "table" and held.kind == "egg" then
 			local eggInfo = findEggByRarity(held.rarity)
 			heldColor = (eggInfo and eggInfo.color) or GOLD
 			heldName = string.format("Яйцо «%s» (%s)", tostring(eggInfo and eggInfo.name or "?"), tostring(held.rarity))
-			heldSub = "ЛКМ — открыть яйцо (оно трясётся и скорлупа трескается)"
+			heldSub = "ЛКМ — открыть: яйцо трясётся, скорлупа трескается и лопается"
 		elseif type(held) == "table" and held.kind == "pet" and type(held.pet) == "table" then
 			local p = held.pet
 			local rar = RAR[p.r] or RAR.Common
@@ -1524,8 +1579,8 @@ local function kioskBuildUI()
 	local heldHint = Instance.new("TextLabel")
 	heldHint.Name = "HeldHint"
 	heldHint.AnchorPoint = Vector2.new(0.5, 1)
-	heldHint.Position = UDim2.new(0.5, 0, 1, -88)
-	heldHint.Size = UDim2.fromOffset(920, 44)
+	heldHint.Position = UDim2.new(0.5, 0, 1, -178)
+	heldHint.Size = UDim2.fromOffset(920, 42)
 	heldHint.BackgroundColor3 = DARK
 	heldHint.BackgroundTransparency = 0.12
 	heldHint.BorderSizePixel = 0
@@ -1540,7 +1595,176 @@ local function kioskBuildUI()
 	addStroke(heldHint, GOLD, 1.5, 0.35)
 
 	-- ═══════════════════════════════════════════════════════════
-	--  3) ОТКРЫТИЕ ЯЙЦА: тряска, пошаговые трещины, раскол скорлупы, питомец
+	--  2b) БЫСТРОЕ МЕНЮ (HOTBAR): яйца и питомцы на клавишах 1…9, 0.
+	--  Цифра (или клик) берёт предмет в руки; повторное нажатие — убирает.
+	-- ═══════════════════════════════════════════════════════════
+	local hotbarGui = Instance.new("ScreenGui")
+	hotbarGui.Name = "KioskHotbarGui"
+	hotbarGui.ResetOnSpawn = false
+	hotbarGui.IgnoreGuiInset = true
+	hotbarGui.DisplayOrder = 54
+	hotbarGui.Parent = pg
+
+	local HOTBAR_N = math.clamp(math.floor(tonumber(PETMAP.Hotbar and PETMAP.Hotbar.Slots) or 10), 1, 10)
+	local HOTBAR_W, HOTBAR_H, HOTBAR_GAP = 58, 64, 6
+	local hotbarFrame = Instance.new("Frame")
+	hotbarFrame.Name = "Bar"
+	hotbarFrame.AnchorPoint = Vector2.new(0.5, 1)
+	hotbarFrame.Position = UDim2.new(0.5, 0, 1, -96)
+	hotbarFrame.Size = UDim2.fromOffset(HOTBAR_N * HOTBAR_W + (HOTBAR_N - 1) * HOTBAR_GAP + 12, HOTBAR_H + 8)
+	hotbarFrame.BackgroundColor3 = DARK
+	hotbarFrame.BackgroundTransparency = 0.25
+	hotbarFrame.BorderSizePixel = 0
+	hotbarFrame.Parent = hotbarGui
+	addCorner(hotbarFrame, 14)
+
+	local activateHotbar: (number) -> ()
+	local hotbarSlots = {}
+	for i = 1, HOTBAR_N do
+		local btn = Instance.new("TextButton")
+		btn.Name = "Slot_" .. i
+		btn.Position = UDim2.fromOffset(6 + (i - 1) * (HOTBAR_W + HOTBAR_GAP), 4)
+		btn.Size = UDim2.fromOffset(HOTBAR_W, HOTBAR_H)
+		btn.BackgroundColor3 = ROW
+		btn.BackgroundTransparency = 0.35
+		btn.BorderSizePixel = 0
+		btn.Text = ""
+		btn.AutoButtonColor = true
+		btn.Parent = hotbarFrame
+		addCorner(btn, 10)
+		local stroke = addStroke(btn, GREY, 2, 0.6)
+		local keyLbl = newLabel(btn, "Key", UDim2.new(0, 5, 0, 2), UDim2.fromOffset(18, 16), Enum.Font.GothamBold, MUTED)
+		keyLbl.TextWrapped = false
+		keyLbl.Text = if i < 10 then tostring(i) else "0"
+		local countLbl = newLabel(btn, "Count", UDim2.new(1, -28, 0, 2), UDim2.fromOffset(24, 16), Enum.Font.GothamBold, CREAM, Enum.TextXAlignment.Right)
+		countLbl.TextWrapped = false
+		local icon = Instance.new("Frame")
+		icon.Name = "Icon"
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, 19)
+		icon.Size = UDim2.fromOffset(32, 26)
+		icon.BackgroundColor3 = GREY
+		icon.BackgroundTransparency = 0.45
+		icon.BorderSizePixel = 0
+		icon.Parent = btn
+		addCorner(icon, 9)
+		local iconTxt = newLabel(icon, "Letter", UDim2.new(0, 0, 0, 0), UDim2.fromScale(1, 1), Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
+		iconTxt.TextWrapped = false
+		local cap = newLabel(btn, "Caption", UDim2.new(0, 2, 1, -18), UDim2.new(1, -4, 0, 16), Enum.Font.Gotham, MUTED, Enum.TextXAlignment.Center)
+		cap.TextWrapped = false
+		local idx = i
+		btn.Activated:Connect(function()
+			if activateHotbar then activateHotbar(idx) end
+		end)
+		hotbarSlots[i] = { btn = btn, stroke = stroke, key = keyLbl, count = countLbl, icon = icon, iconTxt = iconTxt, cap = cap }
+	end
+
+	local hotbarList = {}
+	local hotbarLastSig = ""
+
+	local function buildHotbarList(rosterTbl: any): { any }
+		local list = {}
+		local held = rosterTbl.held
+		if type(held) == "table" and held.kind == "egg" then
+			local eggInfo = findEggByRarity(held.rarity)
+			table.insert(list, { kind = "egg", held = true, rarity = held.rarity, name = tostring(eggInfo and eggInfo.name or "?"), color = (eggInfo and eggInfo.color) or GOLD })
+		elseif type(held) == "table" and held.kind == "pet" and type(held.pet) == "table" then
+			local p = held.pet
+			local rar = RAR[p.r] or RAR.Common
+			table.insert(list, { kind = "pet", held = true, id = p.id, pet = p, color = rar.color })
+		end
+		local eggs = type(rosterTbl.eggs) == "table" and rosterTbl.eggs or {}
+		for i, egg in ipairs(EGGS) do
+			local count = math.floor(tonumber(eggs[egg.rarity]) or 0)
+			if count > 0 then
+				table.insert(list, { kind = "egg", eggIndex = i, rarity = egg.rarity, name = tostring(egg.name), color = egg.color, count = count })
+			end
+		end
+		local bag = type(rosterTbl.bag) == "table" and rosterTbl.bag or {}
+		for _, p in ipairs(bag) do
+			if type(p) == "table" then
+				local rar = RAR[p.r] or RAR.Common
+				table.insert(list, { kind = "pet", id = p.id, pet = p, color = rar.color })
+			end
+		end
+		return list
+	end
+
+	local function refreshHotbar(rosterTbl: any, json: string)
+		hotbarList = buildHotbarList(rosterTbl)
+		if json == hotbarLastSig then return end
+		hotbarLastSig = json
+		for i = 1, HOTBAR_N do
+			local slot = hotbarSlots[i]
+			local it = hotbarList[i]
+			if not it then
+				slot.btn.BackgroundColor3 = ROW
+				slot.btn.BackgroundTransparency = 0.35
+				slot.stroke.Color = GREY
+				slot.stroke.Transparency = 0.6
+				slot.stroke.Thickness = 2
+				slot.count.Text = ""
+				slot.icon.BackgroundColor3 = GREY
+				slot.icon.BackgroundTransparency = 0.45
+				slot.iconTxt.Text = ""
+				slot.cap.Text = ""
+			else
+				slot.btn.BackgroundColor3 = if it.held then Color3.fromHex("#3A3050") else ROW
+				slot.btn.BackgroundTransparency = if it.held then 0.02 else 0.1
+				slot.stroke.Color = if it.held then GOLD else it.color
+				slot.stroke.Transparency = if it.held then 0.05 else 0.3
+				slot.stroke.Thickness = if it.held then 3 else 2
+				slot.icon.BackgroundColor3 = it.color
+				slot.icon.BackgroundTransparency = 0
+				local caption, letter, countTxt
+				if it.kind == "egg" then
+					letter = "Я"
+					caption = if it.held then "в руках" else it.name
+					countTxt = if (it.count or 0) > 1 then "×" .. tostring(it.count) else ""
+				else
+					letter = string.sub(tostring(it.pet.name or "П"), 1, 1)
+					caption = if it.held then "в руках" else string.sub(tostring(it.pet.name or "?"), 1, 7)
+					countTxt = ""
+				end
+				slot.iconTxt.Text = letter
+				slot.iconTxt.TextColor3 = if it.kind == "egg" then DARK else CREAM
+				slot.count.Text = countTxt
+				slot.cap.Text = caption
+				slot.cap.TextColor3 = if it.held then GOLD else MUTED
+			end
+		end
+	end
+
+	activateHotbar = function(idx: number)
+		local it = hotbarList[idx]
+		if not it then return end
+		if it.held then
+			kioskEvent:FireServer("putBack")
+		elseif it.kind == "egg" then
+			kioskEvent:FireServer("takeEgg", it.eggIndex)
+		elseif it.kind == "pet" then
+			kioskEvent:FireServer("takePet", it.id)
+		end
+	end
+
+	-- клавиши 1…9, 0 → слоты быстрого меню
+	local HOTBAR_KEYS = {
+		[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
+		[Enum.KeyCode.Five] = 5, [Enum.KeyCode.Six] = 6, [Enum.KeyCode.Seven] = 7, [Enum.KeyCode.Eight] = 8,
+		[Enum.KeyCode.Nine] = 9, [Enum.KeyCode.Zero] = 10,
+	}
+	UserInputService.InputBegan:Connect(function(input, gp)
+		if gp then return end
+		local idx = HOTBAR_KEYS[input.KeyCode]
+		if idx and idx <= HOTBAR_N then
+			activateHotbar(idx)
+		end
+	end)
+
+	-- ═══════════════════════════════════════════════════════════
+	--  3) ОТКРЫТИЕ ЯЙЦА: 3D-яйцо из рецепта (половинки Top/Bottom) трясётся
+	--  перед камерой, трещины проявляются по очереди, скорлупа лопается:
+	--  половинки разлетаются, осколки и вспышка; затем карточка питомца.
 	-- ═══════════════════════════════════════════════════════════
 	local hatchGui = Instance.new("ScreenGui")
 	hatchGui.Name = "KioskHatchGui"
@@ -1554,195 +1778,67 @@ local function kioskBuildUI()
 	hatchShade.Name = "Shade"
 	hatchShade.Size = UDim2.fromScale(1, 1)
 	hatchShade.BackgroundColor3 = Color3.fromHex("#05070D")
-	hatchShade.BackgroundTransparency = 0.35
+	hatchShade.BackgroundTransparency = 0.5
 	hatchShade.BorderSizePixel = 0
 	hatchShade.Parent = hatchGui
 
+	local hatchHint = newLabel(hatchGui, "Hint", UDim2.new(0.5, 0, 0.74, 0), UDim2.fromOffset(760, 46),
+		Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
+	hatchHint.AnchorPoint = Vector2.new(0.5, 0.5)
+	hatchHint.Position = UDim2.new(0.5, 0, 0.74, 0)
+	hatchHint.BackgroundColor3 = DARK
+	hatchHint.BackgroundTransparency = 0.15
+	hatchHint.Text = "Яйцо трясётся…"
+	addCorner(hatchHint, 12)
+	local hatchHintStroke = addStroke(hatchHint, GOLD, 1.5, 0.3)
+
+	-- карточка результата (после раскола скорлупы)
 	local hatchCard = Instance.new("Frame")
 	hatchCard.Name = "Card"
 	hatchCard.AnchorPoint = Vector2.new(0.5, 0.5)
 	hatchCard.Position = UDim2.fromScale(0.5, 0.5)
-	hatchCard.Size = UDim2.fromOffset(580, 480)
+	hatchCard.Size = UDim2.fromOffset(580, 470)
 	hatchCard.BackgroundColor3 = PANEL
 	hatchCard.BorderSizePixel = 0
+	hatchCard.Visible = false
 	hatchCard.Parent = hatchGui
 	addCorner(hatchCard, 22)
 	local hatchStroke = addStroke(hatchCard, GOLD, 3, 0.05)
 
-	-- сцена с яйцом (верхняя часть карточки)
-	local stage = Instance.new("Frame")
-	stage.Name = "Stage"
-	stage.AnchorPoint = Vector2.new(0.5, 0.5)
-	stage.Position = UDim2.new(0.5, 0, 0.36, 0)
-	stage.Size = UDim2.fromOffset(320, 290)
-	stage.BackgroundTransparency = 1
-	stage.Parent = hatchCard
-
-	local function newSpot(parent: Instance, x: number, y: number, d: number, alpha: number)
-		local s = Instance.new("Frame")
-		s.Name = "Spot"
-		s.AnchorPoint = Vector2.new(0.5, 0.5)
-		s.Position = UDim2.fromScale(x, y)
-		s.Size = UDim2.fromOffset(d, d)
-		s.BackgroundColor3 = Color3.new(1, 1, 1)
-		s.BackgroundTransparency = alpha
-		s.BorderSizePixel = 0
-		s.Parent = parent
-		addCorner(s, d)
-		return s
-	end
-
-	-- целое яйцо до раскола
-	local eggWhole = Instance.new("Frame")
-	eggWhole.Name = "EggWhole"
-	eggWhole.AnchorPoint = Vector2.new(0.5, 0.5)
-	eggWhole.Position = UDim2.new(0.5, 0, 0.5, 0)
-	eggWhole.Size = UDim2.fromOffset(160, 200)
-	eggWhole.BackgroundColor3 = Color3.fromHex("#EDE7D9")
-	eggWhole.BorderSizePixel = 0
-	eggWhole.Parent = stage
-	addCorner(eggWhole, 80)
-	addStroke(eggWhole, SHELL_LIGHT, 3, 0.1)
-	newSpot(eggWhole, 0.31, 0.28, 28, 0.4)
-	newSpot(eggWhole, 0.64, 0.4, 20, 0.5)
-	newSpot(eggWhole, 0.36, 0.64, 24, 0.45)
-	newSpot(eggWhole, 0.66, 0.74, 16, 0.55)
-
-	-- трещины: группы тёмных сегментов, появляются по очереди
-	local function makeCrack(name: string, points: { any }): Frame
-		local c = Instance.new("Frame")
-		c.Name = name
-		c.AnchorPoint = Vector2.new(0.5, 0.5)
-		c.Position = UDim2.fromScale(0.5, 0.5)
-		c.Size = UDim2.fromScale(1, 1)
-		c.BackgroundTransparency = 1
-		c.Visible = false
-		c.Parent = eggWhole
-		for _, pt in ipairs(points) do
-			local seg = Instance.new("Frame")
-			seg.Name = "Seg"
-			seg.AnchorPoint = Vector2.new(0.5, 0.5)
-			seg.Position = UDim2.fromOffset(pt[1], pt[2])
-			seg.Size = UDim2.fromOffset(pt[3] or 5, pt[4] or 24)
-			seg.BackgroundColor3 = CRACK_DARK
-			seg.BorderSizePixel = 0
-			seg.Rotation = pt[5] or 0
-			seg.Parent = c
-			addCorner(seg, 2)
-		end
-		return c
-	end
-	local crack1 = makeCrack("Crack1", { { -34, -24, 5, 22, 28 }, { -24, -2, 5, 24, -30 }, { -36, 22, 5, 22, 24 }, { -24, 44, 5, 16, -18 } })
-	local crack2 = makeCrack("Crack2", { { 38, -50, 5, 20, 30 }, { 28, -28, 5, 22, -28 }, { 40, -6, 5, 22, 26 }, { 30, 14, 5, 16, -20 } })
-	local crack3 = makeCrack("Crack3", { { 2, 18, 6, 24, 12 }, { -6, 42, 6, 24, -22 }, { 6, 66, 6, 20, 16 }, { -2, -4, 5, 18, -10 } })
-	local crack4 = makeCrack("Crack4", { { -6, -70, 5, 18, -14 }, { 10, -56, 5, 20, 28 }, { -4, 84, 5, 14, -8 } })
-
-	-- половинки скорлупы (после раскола)
-	local function makeHalf(name: string, anchor: Vector2, pos: UDim2, size: Vector2, corners: { number })
-		local h = Instance.new("Frame")
-		h.Name = name
-		h.AnchorPoint = anchor
-		h.Position = pos
-		h.Size = UDim2.fromOffset(size.X, size.Y)
-		h.BackgroundColor3 = Color3.fromHex("#EDE7D9")
-		h.BorderSizePixel = 0
-		h.Visible = false
-		h.Parent = stage
-		addCorner(h, corners)
-		addStroke(h, SHELL_LIGHT, 3, 0.1)
-		return h
-	end
-	local eggTop = makeHalf("ShellTop", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 0.5, 2), Vector2.new(150, 92), { 75, 75, 8, 8 })
-	local eggBottom = makeHalf("ShellBottom", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.5, 2), Vector2.new(150, 102), { 8, 8, 75, 75 })
-	-- зубчатые кромки скорлупы
-	for i = 0, 4 do
-		local t = Instance.new("Frame")
-		t.Name = "Tooth"
-		t.AnchorPoint = Vector2.new(0.5, 0.5)
-		t.Position = UDim2.new(0.14 + i * 0.18, 0, 1, 0)
-		t.Size = UDim2.fromOffset(20, 20)
-		t.BackgroundColor3 = Color3.fromHex("#EDE7D9")
-		t.BorderSizePixel = 0
-		t.Rotation = 45
-		t.Parent = eggTop
-		local b = Instance.new("Frame")
-		b.Name = "Tooth"
-		b.AnchorPoint = Vector2.new(0.5, 0.5)
-		b.Position = UDim2.new(0.14 + i * 0.18, 0, 0, 0)
-		b.Size = UDim2.fromOffset(20, 20)
-		b.BackgroundColor3 = Color3.fromHex("#EDE7D9")
-		b.BorderSizePixel = 0
-		b.Rotation = 45
-		b.Parent = eggBottom
-	end
-	newSpot(eggTop, 0.34, 0.45, 18, 0.45)
-	newSpot(eggTop, 0.64, 0.62, 14, 0.55)
-	newSpot(eggBottom, 0.36, 0.55, 16, 0.45)
-	newSpot(eggBottom, 0.66, 0.4, 14, 0.55)
-
-	-- вспышка и осколки в момент раскола
-	local burst = Instance.new("Frame")
-	burst.Name = "Burst"
-	burst.AnchorPoint = Vector2.new(0.5, 0.5)
-	burst.Position = UDim2.new(0.5, 0, 0.5, 0)
-	burst.Size = UDim2.fromOffset(30, 30)
-	burst.BackgroundColor3 = Color3.fromHex("#FFF3D6")
-	burst.BorderSizePixel = 0
-	burst.Visible = false
-	burst.Parent = stage
-	addCorner(burst, 150)
-
-	local shards = {}
-	for i = 1, 10 do
-		local sh = Instance.new("Frame")
-		sh.Name = "Shard" .. i
-		sh.AnchorPoint = Vector2.new(0.5, 0.5)
-		sh.Position = UDim2.new(0.5, 0, 0.5, 0)
-		sh.Size = UDim2.fromOffset(12 + (i % 3) * 5, 9 + (i % 2) * 7)
-		sh.BackgroundColor3 = SHELL_LIGHT
-		sh.BorderSizePixel = 0
-		sh.Visible = false
-		sh.Parent = stage
-		addCorner(sh, 3)
-		table.insert(shards, sh)
-	end
-
-	local hatchHint = newLabel(hatchCard, "Hint", UDim2.new(0.5, 0, 0.7, 0), UDim2.new(1, -40, 0, 40),
-		Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
-	hatchHint.AnchorPoint = Vector2.new(0.5, 0.5)
-	hatchHint.Position = UDim2.new(0.5, 0, 0.7, 0)
-	hatchHint.Text = "Яйцо трясётся…"
-
-	-- карточка результата (после раскола)
-	local hatchReveal = Instance.new("Frame")
-	hatchReveal.Name = "Reveal"
-	hatchReveal.Size = UDim2.fromScale(1, 1)
-	hatchReveal.BackgroundTransparency = 1
-	hatchReveal.Visible = false
-	hatchReveal.Parent = hatchCard
-
-	local hTitle = newLabel(hatchReveal, "Title", UDim2.new(0, 20, 0, 24), UDim2.new(1, -40, 0, 32),
+	local hTitle = newLabel(hatchCard, "Title", UDim2.new(0, 20, 0, 24), UDim2.new(1, -40, 0, 32),
 		Enum.Font.FredokaOne, GOLD, Enum.TextXAlignment.Center)
 	hTitle.Text = "ВЫЛУПИЛСЯ ПИТОМЕЦ!"
-	local hName = newLabel(hatchReveal, "Name", UDim2.new(0, 20, 0, 64), UDim2.new(1, -40, 0, 54),
+	local hName = newLabel(hatchCard, "Name", UDim2.new(0, 20, 0, 64), UDim2.new(1, -40, 0, 54),
 		Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
-	local hSub = newLabel(hatchReveal, "Sub", UDim2.new(0, 20, 0, 122), UDim2.new(1, -40, 0, 34),
+	local hSub = newLabel(hatchCard, "Sub", UDim2.new(0, 20, 0, 122), UDim2.new(1, -40, 0, 34),
 		Enum.Font.GothamBold, CREAM, Enum.TextXAlignment.Center)
-	local hInfo = newLabel(hatchReveal, "Info", UDim2.new(0, 20, 0, 158), UDim2.new(1, -40, 0, 28),
+	local hInfo = newLabel(hatchCard, "Info", UDim2.new(0, 20, 0, 158), UDim2.new(1, -40, 0, 28),
 		Enum.Font.Gotham, MUTED, Enum.TextXAlignment.Center)
-	local hPlace = newLabel(hatchReveal, "Place", UDim2.new(0, 20, 0, 196), UDim2.new(1, -40, 0, 28),
+	local hPlace = newLabel(hatchCard, "Place", UDim2.new(0, 20, 0, 196), UDim2.new(1, -40, 0, 28),
 		Enum.Font.GothamBold, Color3.fromHex("#FFE2A0"), Enum.TextXAlignment.Center)
 	hPlace.Text = "Питомец добавлен в инвентарь"
-	local hIncome = newLabel(hatchReveal, "Income", UDim2.new(0, 20, 0, 230), UDim2.new(1, -40, 0, 26),
+	local hIncome = newLabel(hatchCard, "Income", UDim2.new(0, 20, 0, 230), UDim2.new(1, -40, 0, 26),
 		Enum.Font.Gotham, GREEN, Enum.TextXAlignment.Center)
-	hIncome.Text = "Возьмите его (клавиша I) и поставьте на свободное место (E)"
-	local hTake = newButton(hatchReveal, "Take", UDim2.new(0.5, 0, 1, -70), UDim2.fromOffset(240, 50),
+	hIncome.Text = "Возьмите его (клавиша I или быстрый слот 1…0) и поставьте на свободное место (E)"
+	local hTake = newButton(hatchCard, "Take", UDim2.new(0.5, 0, 1, -70), UDim2.fromOffset(240, 50),
 		Vector2.new(0.5, 0), GOLD, DARK, "В инвентарь!")
+
+	-- состояние 3D-анимации (модели-половинки в камере)
+	local hatchToken = 0
+	local hatchAnim = nil -- { container, cracks = {[g] = {parts}}, top, bottom }
+
+	local function clearHatchAnim()
+		if hatchAnim and hatchAnim.container then
+			hatchAnim.container:Destroy()
+		end
+		hatchAnim = nil
+	end
+
 	hTake.Activated:Connect(function()
 		hatchGui.Enabled = false
+		clearHatchAnim()
 	end)
 
-	local hatchToken = 0
 	local function showHatch(payload: any)
 		if type(payload) ~= "table" then return end
 		local pet = type(payload.pet) == "table" and payload.pet or {}
@@ -1752,123 +1848,179 @@ local function kioskBuildUI()
 		local eggColor = (eggInfo and eggInfo.color) or rar.color
 		hatchToken += 1
 		local token = hatchToken
+		clearHatchAnim()
 
-		-- цвета скорлупы
 		hatchStroke.Color = rar.color
-		eggWhole.BackgroundColor3 = eggColor
-		eggTop.BackgroundColor3 = eggColor
-		eggBottom.BackgroundColor3 = eggColor
-		for _, tooth in ipairs(eggTop:GetChildren()) do
-			if tooth:IsA("Frame") and tooth.Name == "Tooth" then tooth.BackgroundColor3 = eggColor end
-		end
-		for _, tooth in ipairs(eggBottom:GetChildren()) do
-			if tooth:IsA("Frame") and tooth.Name == "Tooth" then tooth.BackgroundColor3 = eggColor end
-		end
-		for i, sh in ipairs(shards) do
-			sh.BackgroundColor3 = if i % 2 == 0 then eggColor else SHELL_LIGHT
-		end
-
-		-- сброс состояния анимации
-		eggWhole.Visible = true
-		eggWhole.Rotation = 0
-		eggWhole.Position = UDim2.new(0.5, 0, 0.5, 0)
-		eggWhole.Size = UDim2.fromOffset(160, 200)
-		crack1.Visible = false
-		crack2.Visible = false
-		crack3.Visible = false
-		crack4.Visible = false
-		eggTop.Visible = false
-		eggBottom.Visible = false
-		eggTop.Position = UDim2.new(0.5, 0, 0.5, 2)
-		eggTop.Rotation = 0
-		eggBottom.Position = UDim2.new(0.5, 0, 0.5, 2)
-		eggBottom.Rotation = 0
-		burst.Visible = false
-		for _, sh in ipairs(shards) do sh.Visible = false end
+		hatchHintStroke.Color = rar.color
+		hatchCard.Visible = false
+		hatchShade.Visible = true
+		hatchShade.BackgroundTransparency = 0.42
 		hatchHint.Visible = true
+		hatchHint.TextColor3 = eggColor:Lerp(Color3.new(1, 1, 1), 0.35)
 		hatchHint.Text = string.format("Яйцо «%s» трясётся…", tostring(payload.eggName or "Яйцо"))
-		hatchReveal.Visible = false
-
 		hName.TextColor3 = rar.color
 		hName.Text = string.format("%s · Ур.%d", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1)
 		hSub.Text = string.format("«%s»", tostring(pet.title or ""))
 		hInfo.Text = string.format("%s · %d%% производительности", rarity, math.floor((tonumber(pet.pct) or 0) + 0.5))
 		hatchGui.Enabled = true
 
+		-- 3D-яйцо: две половинки модели (Top/Bottom) + скрытые трещины 4 групп
+		local cam = workspace.CurrentCamera
+		local container = Instance.new("Model")
+		container.Name = "HatchEggAnim"
+		container.Parent = cam
+		local topHalf = buildEggModel(rarity, "top", true, container, true)
+		local bottomHalf = buildEggModel(rarity, "bottom", true, container, true)
+		local cracks = { {}, {}, {}, {} }
+		for _, p in ipairs(container:GetDescendants()) do
+			if p:IsA("BasePart") then
+				local g = p:GetAttribute("CrackGroup")
+				if type(g) == "number" and cracks[g] then table.insert(cracks[g], p) end
+			end
+		end
+		-- мягкая подсветка яйца (только у этого клиента)
+		local lightPart = Instance.new("Part")
+		lightPart.Name = "HatchLight"
+		lightPart.Anchored = true
+		lightPart.CanCollide = false
+		lightPart.CanQuery = false
+		lightPart.CanTouch = false
+		lightPart.CastShadow = false
+		lightPart.Transparency = 1
+		lightPart.Size = Vector3.new(0.2, 0.2, 0.2)
+		lightPart.Parent = container
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.new(1, 0.96, 0.88)
+		pl.Brightness = 2.4
+		pl.Range = 14
+		pl.Shadows = false
+		pl.Parent = lightPart
+		container.WorldPivot = CFrame.new(0, 1.5, 0) -- центр яйца (для PivotTo)
+		hatchAnim = { container = container, cracks = cracks, top = topHalf, bottom = bottomHalf }
+		local lightRef = lightPart
+
+		-- позиция ЦЕНТРА яйца перед камерой: чуть выше центра экрана, 5 студов от камеры
+		local function animBaseCF(): CFrame
+			return cam.CFrame * CFrame.new(0, 0.42, -5.0) * CFrame.Angles(0, math.pi, 0)
+		end
+		local shown = { false, false, false, false }
+		local function revealCrack(g: number)
+			if shown[g] then return end
+			shown[g] = true
+			for _, p in ipairs(cracks[g]) do p.Transparency = 0 end
+		end
+
 		task.spawn(function()
-			-- фаза 1: тряска усиливается, трещины появляются по очереди
+			-- фаза 1: тряска усиливается, трещины на 3D-скорлупе появляются по очереди
 			local t0 = os.clock()
 			local D1 = 2.3
 			while hatchToken == token and hatchGui.Enabled and os.clock() - t0 < D1 do
 				local t = os.clock() - t0
 				local u = t / D1
-				local amp = 3 + 13 * u
-				eggWhole.Rotation = math.sin(t * 36) * amp
-				eggWhole.Position = UDim2.new(0.5, math.floor(math.sin(t * 43) * amp * 0.7), 0.5, 0)
-				local sq = 1 + math.sin(t * 27) * 0.035
-				eggWhole.Size = UDim2.fromOffset(math.floor(160 * sq), math.floor(200 * (2 - sq)))
-				if t >= 0.45 and not crack1.Visible then
-					crack1.Visible = true
+				local amp = 3 + 14 * u
+				local base = animBaseCF()
+				local shake = CFrame.new(math.sin(t * 43) * amp * 0.012, 0, 0) * CFrame.Angles(0, 0, math.rad(math.sin(t * 36) * amp))
+				container:PivotTo(base * shake)
+				lightRef.CFrame = cam.CFrame * CFrame.new(0, 1.1, -2.5)
+				if t >= 0.45 and not shown[1] then
+					revealCrack(1)
 					hatchHint.Text = "Появилась первая трещина…"
 				end
-				if t >= 0.95 and not crack2.Visible then
-					crack2.Visible = true
+				if t >= 0.95 and not shown[2] then
+					revealCrack(2)
 					hatchHint.Text = "Скорлупа трескается…"
 				end
-				if t >= 1.45 and not crack3.Visible then
-					crack3.Visible = true
+				if t >= 1.45 and not shown[3] then
+					revealCrack(3)
 					hatchHint.Text = "Ещё чуть-чуть!"
 				end
-				if t >= 1.9 and not crack4.Visible then
-					crack4.Visible = true
+				if t >= 1.9 and not shown[4] then
+					revealCrack(4)
 					hatchHint.Text = "Сейчас лопнет!"
 				end
 				task.wait(0.03)
 			end
 			if hatchToken ~= token then return end
+			for g = 1, 4 do revealCrack(g) end
 
-			-- фаза 2: раскол — половинки разлетаются, вспышка, осколки
-			eggWhole.Visible = false
-			eggTop.Visible = true
-			eggBottom.Visible = true
-			hatchHint.Visible = false
-			burst.Visible = true
-			burst.Size = UDim2.fromOffset(30, 30)
-			burst.BackgroundTransparency = 0.1
-			for i, sh in ipairs(shards) do
-				sh.Visible = true
-				sh.Position = UDim2.new(0.5, 0, 0.5, 0)
-				sh.Rotation = i * 36
-				sh.BackgroundTransparency = 0.05
+			-- фаза 2: скорлупа лопается — половинки 3D-модели разлетаются,
+			-- осколки и вспышка; яйцо растворяется
+			local baseNow = animBaseCF()
+			container:PivotTo(baseNow)
+			-- центр яйца после container:PivotTo(baseNow) оказался в baseNow — это и есть
+			-- мировой пивот каждой половинки (их части лежат в локальных координатах)
+			topHalf.WorldPivot = baseNow
+			bottomHalf.WorldPivot = baseNow
+			lightRef.CFrame = baseNow
+			hatchHint.Text = "Скорлупа лопается!"
+			local shards = {}
+			for i = 1, 16 do
+				local p = Instance.new("Part")
+				p.Name = "HatchShard"
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.Material = Enum.Material.SmoothPlastic
+				p.Color = if i % 3 == 0 then eggColor:Lerp(Color3.new(1, 1, 1), 0.55) else eggColor:Lerp(Color3.new(0, 0, 0), 0.06)
+				p.Size = Vector3.new(0.2 + (i % 3) * 0.09, 0.15 + (i % 2) * 0.08, 0.1)
+				p.CFrame = baseNow * CFrame.new(0, 1.5, 0)
+				p.Parent = container
+				table.insert(shards, {
+					part = p,
+					dir = Vector3.new(math.sin(i * 2.4) * 0.9 + math.sin(i * 1.3) * 0.4, math.abs(math.cos(i * 1.7)) * 0.8 + 0.25, math.cos(i * 2.4) * 0.9),
+					spin = (i % 5 - 2) * 70,
+				})
 			end
+			local flash = Instance.new("Part")
+			flash.Name = "HatchFlash"
+			flash.Shape = Enum.PartType.Ball
+			flash.Anchored = true
+			flash.CanCollide = false
+			flash.CanQuery = false
+			flash.CanTouch = false
+			flash.CastShadow = false
+			flash.Material = Enum.Material.Neon
+			flash.Color = Color3.fromHex("#FFF3D6")
+			flash.Transparency = 0.1
+			flash.Size = Vector3.new(0.5, 0.5, 0.5)
+			flash.CFrame = baseNow * CFrame.new(0, 1.5, 0)
+			flash.Parent = container
+
 			local t1 = os.clock()
-			local D2 = 0.7
+			local D2 = 0.75
 			while hatchToken == token and hatchGui.Enabled and os.clock() - t1 < D2 do
 				local u = math.clamp((os.clock() - t1) / D2, 0, 1)
 				local e = 1 - (1 - u) * (1 - u)
-				eggTop.Position = UDim2.new(0.5, math.floor(-84 * e), 0.5, 2 - math.floor(110 * e))
-				eggTop.Rotation = -40 * e
-				eggBottom.Position = UDim2.new(0.5, math.floor(64 * e), 0.5, 2 + math.floor(96 * e))
-				eggBottom.Rotation = 34 * e
-				local d = 30 + 300 * e
-				burst.Size = UDim2.fromOffset(math.floor(d), math.floor(d))
-				burst.BackgroundTransparency = 0.1 + 0.9 * e
-				for i, sh in ipairs(shards) do
-					local a = (i * 47) * math.pi / 180
-					local r = 28 + 160 * e + (i % 3) * 18
-					sh.Position = UDim2.new(0.5, math.floor(math.cos(a) * r), 0.5, math.floor(math.sin(a) * r * 1.05 - 30 * e * e))
-					sh.Rotation = i * 36 + 280 * e
-					sh.BackgroundTransparency = 0.05 + 0.7 * e
+				local b2 = animBaseCF()
+				topHalf:PivotTo(b2 * CFrame.new(-0.95 * e, 1.75 * e, 0.55 * e) * CFrame.Angles(math.rad(-18 * e), math.rad(24 * e), math.rad(-52 * e)))
+				bottomHalf:PivotTo(b2 * CFrame.new(0.75 * e, -1.35 * e, 0.4 * e) * CFrame.Angles(math.rad(18 * e), math.rad(-20 * e), math.rad(34 * e)))
+				local fade = math.clamp((u - 0.35) / 0.65, 0, 1)
+				for _, m in ipairs({ topHalf, bottomHalf }) do
+					for _, p in ipairs(m:GetChildren()) do
+						if p:IsA("BasePart") and not p:GetAttribute("CrackGroup") then
+							p.Transparency = fade * 0.95
+						elseif p:IsA("BasePart") then
+							p.Transparency = fade
+						end
+					end
 				end
+				for _, sh in ipairs(shards) do
+					local sp = 3.4 * e
+					sh.part.CFrame = b2 * CFrame.new(sh.dir.X * sp, 1.5 + sh.dir.Y * sp * 1.15 - 2.6 * e * e, sh.dir.Z * sp) * CFrame.Angles(math.rad(sh.spin * e), math.rad(sh.spin * e * 2), math.rad(sh.spin * e))
+					sh.part.Transparency = math.clamp(u * 1.05, 0, 1)
+				end
+				local fs = 0.5 + 4.6 * e
+				flash.Size = Vector3.new(fs, fs, fs)
+				flash.Transparency = 0.1 + 0.9 * e
 				task.wait(0.03)
 			end
 			if hatchToken ~= token then return end
-
-			eggTop.Visible = false
-			eggBottom.Visible = false
-			burst.Visible = false
-			for _, sh in ipairs(shards) do sh.Visible = false end
-			hatchReveal.Visible = true
+			clearHatchAnim()
+			hatchHint.Visible = false
+			hatchShade.BackgroundTransparency = 0.4
+			hatchCard.Visible = true
 		end)
 	end
 
@@ -2013,41 +2165,43 @@ local function kioskBuildUI()
 		if type(held) ~= "table" then return nil end
 		local model = Instance.new("Model")
 		model.Name = "HeldItem"
-		local function part(name: string, shape: Enum.PartType, size: Vector3, color: Color3, rel: CFrame,
-			material: Enum.Material?)
-			local p = Instance.new("Part")
-			p.Name = name
-			p.Shape = shape
-			p.Size = size
-			p.Color = color
-			p.Material = material or Enum.Material.SmoothPlastic
-			p.Anchored = true
-			p.CanCollide = false
-			p.CanQuery = false
-			p.CanTouch = false
-			p.CastShadow = false
-			p.CFrame = rel
-			p.Parent = model
-			return p
-		end
 		if held.kind == "egg" then
-			local eggInfo = findEggByRarity(held.rarity)
-			local col = (eggInfo and eggInfo.color) or Color3.fromHex("#EDE7D9")
-			local light = col:Lerp(Color3.new(1, 1, 1), 0.25)
-			local body = part("Egg", Enum.PartType.Ball, Vector3.new(0.66, 0.86, 0.66), col, CFrame.new())
-			part("EggTip", Enum.PartType.Ball, Vector3.new(0.4, 0.46, 0.4), light, CFrame.new(0, 0.3, 0))
-			part("EggSpot", Enum.PartType.Ball, Vector3.new(0.16, 0.14, 0.1), Color3.fromHex("#FFFFFF"), CFrame.new(0.12, 0.12, -0.3))
-			part("EggSpot", Enum.PartType.Ball, Vector3.new(0.13, 0.12, 0.1), light, CFrame.new(-0.17, -0.08, -0.27))
-			part("EggSpot", Enum.PartType.Ball, Vector3.new(0.12, 0.11, 0.1), Color3.fromHex("#FFFFFF"), CFrame.new(0.05, -0.24, -0.27))
-			model.PrimaryPart = body
+			-- v8.29: в руках — та же проработанная модель яйца (рецепт), масштаб 0.34
+			buildEggModel(held.rarity, "full", false, model)
+			model.WorldPivot = CFrame.new(0, 1.5, 0)
+			model:ScaleTo(0.34)
 			heldVisualIsEgg = true
 		elseif held.kind == "pet" and type(held.pet) == "table" then
 			local pet = held.pet
 			local patron = findPatron(pet.sp)
 			if not patron then model:Destroy(); return nil end
-			local body = part("Body", Enum.PartType.Ball, Vector3.new(2.2, 2.2, 2.2), patron.body, CFrame.new())
-			part("EyeL", Enum.PartType.Ball, Vector3.new(0.34, 0.34, 0.34), Color3.new(0, 0, 0), CFrame.new(-0.55, 0.25, -1.0))
-			part("EyeR", Enum.PartType.Ball, Vector3.new(0.34, 0.34, 0.34), Color3.new(0, 0, 0), CFrame.new(0.55, 0.25, -1.0))
+			local body = Instance.new("Part")
+			body.Name = "Body"
+			body.Shape = Enum.PartType.Ball
+			body.Size = Vector3.new(2.2, 2.2, 2.2)
+			body.Color = patron.body
+			body.Material = Enum.Material.SmoothPlastic
+			body.Anchored = true
+			body.CanCollide = false
+			body.CanQuery = false
+			body.CanTouch = false
+			body.CastShadow = false
+			body.CFrame = CFrame.new()
+			body.Parent = model
+			for _, sx in ipairs({ -0.55, 0.55 }) do
+				local eye = Instance.new("Part")
+				eye.Name = if sx < 0 then "EyeL" else "EyeR"
+				eye.Shape = Enum.PartType.Ball
+				eye.Size = Vector3.new(0.34, 0.34, 0.34)
+				eye.Color = Color3.new(0, 0, 0)
+				eye.Anchored = true
+				eye.CanCollide = false
+				eye.CanQuery = false
+				eye.CanTouch = false
+				eye.CastShadow = false
+				eye.CFrame = body.CFrame * CFrame.new(sx, 0.25, -1.0)
+				eye.Parent = model
+			end
 			addPatronFeatures(model, body, patron)
 			model.PrimaryPart = body
 			model:ScaleTo(0.5)
@@ -2093,6 +2247,8 @@ local function kioskBuildUI()
 	-- PlacePrompt-ы: клиент включает их локально, только когда в руках питомец,
 	-- а место принадлежит игроку, открыто и пусто.
 	local placePrompts = {}
+	local lastPlaceCollect = 0
+	local PLACE_PROMPTS_EXPECTED = ((PETMAP.Plots and PETMAP.Plots.Count) or 8) * 3 * ((PETMAP.Slots and PETMAP.Slots.Count) or 10)
 	local function collectPlacePrompts()
 		placePrompts = {}
 		local map = workspace:FindFirstChild("Map")
@@ -2121,7 +2277,11 @@ local function kioskBuildUI()
 	end
 
 	local function refreshPlacePrompts(rosterTbl: any)
-		if #placePrompts == 0 then collectPlacePrompts() end
+		-- пока не собраны все PlacePrompt-ы (репликация идёт по кадрам) — пересобираем
+		if #placePrompts < PLACE_PROMPTS_EXPECTED and os.clock() - lastPlaceCollect > 1.5 then
+			lastPlaceCollect = os.clock()
+			collectPlacePrompts()
+		end
 		local uid = player.UserId
 		local holdingPet = type(rosterTbl.held) == "table" and rosterTbl.held.kind == "pet"
 		for _, it in ipairs(placePrompts) do
@@ -2198,14 +2358,15 @@ local function kioskBuildUI()
 		end
 	end)
 
-	-- общий цикл: ростер → 3D-предмет в руках, подсказка, PlacePrompt-ы, списки
+	-- общий цикл: ростер → 3D-предмет в руках, подсказка, PlacePrompt-ы, hotbar, списки
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
-			local rosterTbl = getRoster()
+			local rosterTbl, json = getRoster()
 			updateHeldVisual(rosterTbl.held)
 			refreshHeldUi(rosterTbl)
 			refreshPlacePrompts(rosterTbl)
+			refreshHotbar(rosterTbl, json)
 			if bagPanel.Visible then refreshBag(rosterTbl) end
 			if eggGui.Enabled then refreshEggMenu(false) end
 			if sellGui.Enabled then refresh() end
