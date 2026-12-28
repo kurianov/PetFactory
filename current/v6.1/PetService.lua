@@ -124,13 +124,19 @@ local function rollRarity(): string
 	return "Common"
 end
 
--- Уникальное имя в пределах РОСТЕРА игрока (все три цеха).
+-- Уникальное имя в пределах РОСТЕРА игрока (все три цеха + инвентарь v8.28).
 local function uniqueName(pets: any): string
 	local used = {}
 	for _, f in ipairs(FACTORIES) do
 		for _, p in pairs(pets[f] or {}) do
 			if type(p.name) == "string" then used[p.name] = true end
 		end
+	end
+	for _, p in ipairs(pets.bag or {}) do
+		if type(p) == "table" and type(p.name) == "string" then used[p.name] = true end
+	end
+	if type(pets.held) == "table" and type(pets.held.pet) == "table" and type(pets.held.pet.name) == "string" then
+		used[pets.held.pet.name] = true
 	end
 	for _ = 1, 50 do
 		local n = CFG.Names[rng:NextInteger(1, #CFG.Names)]
@@ -454,6 +460,84 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 			end
 		end
 	end
+
+	-- v8.28: инвентарь — bag (список вылупленных, но не поставленных питомцев)
+	-- и held (предмет в руках: { kind = "egg", rarity } | { kind = "pet", pet }).
+	local function checkBagPet(p: any): boolean
+		if type(p) ~= "table" then return false end
+		if type(p.r) == "string" and CFG.Rarities[p.r] == nil then
+			local legacy = LEGACY_RARITY[p.r]
+			if legacy and CFG.Rarities[legacy] then p.r = legacy; fixed += 1 end
+		end
+		if not (isSpecies("Money", p.sp) and type(p.r) == "string" and CFG.Rarities[p.r] ~= nil) then return false end
+		if type(p.lvl) ~= "number" or p.lvl < 1 or p.lvl > CFG.MaxLevel or p.lvl % 1 ~= 0 then
+			p.lvl = 1
+			fixed += 1
+		end
+		local chars = if type(p.name) == "string" and utf8 then utf8.len(p.name) else nil
+		if chars == nil or chars < 1 or chars > CFG.NameMaxLen then
+			p.name = uniqueName(pets)
+			fixed += 1
+		end
+		if type(p.born) ~= "number" then
+			p.born = os.time()
+			fixed += 1
+		end
+		return true
+	end
+	if type(pets.bag) ~= "table" then
+		pets.bag = {} -- новый игрок: сумка пуста — это норма, не «починка»
+	end
+	local bagOk, nextId, usedIds = {}, 1, {}
+	for _, p in ipairs(pets.bag) do
+		if checkBagPet(p) then
+			if type(p.id) == "number" and p.id % 1 == 0 and p.id >= 1 and not usedIds[p.id] then
+				usedIds[p.id] = true
+			else
+				p.id = nil
+			end
+			table.insert(bagOk, p)
+		else
+			dropped += 1
+		end
+	end
+	for _, p in ipairs(bagOk) do
+		if p.id == nil then
+			while usedIds[nextId] do nextId += 1 end
+			p.id = nextId
+			usedIds[nextId] = true
+			fixed += 1
+		end
+	end
+	pets.bag = bagOk
+
+	local held = pets.held
+	if type(held) == "table" then
+		if held.kind == "egg" then
+			if type(held.rarity) ~= "string" or CFG.Rarities[held.rarity] == nil then
+				pets.held = nil
+				fixed += 1
+			end
+		elseif held.kind == "pet" then
+			if checkBagPet(held.pet) then
+				if type(held.pet.id) ~= "number" or usedIds[held.pet.id] then
+					while usedIds[nextId] do nextId += 1 end
+					held.pet.id = nextId
+					usedIds[nextId] = true
+					fixed += 1
+				end
+			else
+				pets.held = nil
+				fixed += 1
+			end
+		else
+			pets.held = nil
+			fixed += 1
+		end
+	elseif held ~= nil then
+		pets.held = nil
+		fixed += 1
+	end
 	return fixed, dropped
 end
 
@@ -612,11 +696,14 @@ function PetService.Publish(player: Player)
 		sv.Parent = remotesFolder
 	end
 	-- v8.25: в JSON кроме цехов — ДНК и бонус исследований (для подписи % на клиенте).
-	-- v8.27: ещё и купленные неоткрытые яйца (eggs[rarity] = количество) — для меню киоска.
+	-- v8.27: ещё и купленные неоткрытые яйца (eggs[rarity] = количество).
+	-- v8.28: инвентарь — bag (вылупленные питомцы) и held (предмет в руках).
 	local payload = {
 		Money = st.pets.Money, Research = st.pets.Research, Upgrade = st.pets.Upgrade,
 		dna = PetService.GetDna(player), bonus = st.researchBonus or 0,
 		eggs = st.pets.eggs or {},
+		bag = st.pets.bag or {},
+		held = st.pets.held,
 	}
 	sv.Value = HttpService:JSONEncode(payload)
 end
@@ -671,7 +758,8 @@ function PetService.AddEgg(player: Player?, rarity: string, count: number?): num
 	return st.pets.eggs[rarity]
 end
 
--- Взять одно яйцо ступени из запаса (KioskService.OpenEgg). false — яйца нет.
+-- Взять одно яйцо ступени из запаса (v8.28: используется при возврате яйца
+-- из рук в инвентарь). false — яйца нет.
 function PetService.TakeEgg(player: Player?, rarity: string): boolean
 	local st = player and roster[player.UserId]
 	if not st or CFG.Rarities[rarity] == nil then return false end
@@ -681,6 +769,156 @@ function PetService.TakeEgg(player: Player?, rarity: string): boolean
 	savePets(player.UserId)
 	PetService.Publish(player)
 	return true
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ИНВЕНТАРЬ И РУКИ (v8.28): «купил яйцо → взял → ЛКМ открыл →
+--  питомец в инвентаре → взял питомца → подошёл к свободному месту →
+--  E → питомец на месте и приносит валюту».
+--  В сейве питомцев: bag (массив питомцев) и held (предмет в руках).
+-- ═══════════════════════════════════════════════════════════════
+
+-- Копия сумки (вылупленные питомцы, ещё не поставленные на место).
+function PetService.GetBag(player: Player?): { any }
+	local out = {}
+	local st = player and roster[player.UserId]
+	local bag = st and st.pets and st.pets.bag
+	if type(bag) == "table" then
+		for _, p in ipairs(bag) do
+			if type(p) == "table" then table.insert(out, p) end
+		end
+	end
+	return out
+end
+
+-- Предмет в руках: { kind = "egg", rarity } | { kind = "pet", pet } | nil.
+function PetService.GetHeld(player: Player?): any
+	local st = player and roster[player.UserId]
+	return st and st.pets and st.pets.held or nil
+end
+
+-- Вернуть предмет из рук в инвентарь (яйцо → запас, питомец → сумка).
+local function releaseHeld(st)
+	local held = st.pets.held
+	if type(held) ~= "table" then return false end
+	if held.kind == "egg" and type(held.rarity) == "string" and CFG.Rarities[held.rarity] ~= nil then
+		st.pets.eggs[held.rarity] = (tonumber(st.pets.eggs[held.rarity]) or 0) + 1
+	elseif held.kind == "pet" and type(held.pet) == "table" then
+		table.insert(st.pets.bag, held.pet)
+	end
+	st.pets.held = nil
+	return true
+end
+
+-- Взять яйцо ступени из запаса в руки (если в руках было что-то другое — оно
+-- возвращается в инвентарь). Возвращает (ok, reason).
+function PetService.TakeEggToHand(player: Player?, rarity: string): (boolean, string)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session" end
+	if CFG.Rarities[rarity] == nil then return false, "bad_rarity" end
+	local have = tonumber(st.pets.eggs[rarity]) or 0
+	if have <= 0 then return false, "no_egg" end
+	releaseHeld(st)
+	st.pets.eggs[rarity] = have - 1
+	st.pets.held = { kind = "egg", rarity = rarity }
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
+end
+
+-- Взять питомца из сумки в руки по его id. Возвращает (ok, reason).
+function PetService.TakePetToHand(player: Player?, petId: any): (boolean, string)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session" end
+	local bag = st.pets.bag
+	local idx = nil
+	for i, p in ipairs(bag) do
+		if type(p) == "table" and p.id == petId then idx = i break end
+	end
+	if not idx then return false, "no_pet" end
+	releaseHeld(st)
+	local pet = table.remove(bag, idx)
+	st.pets.held = { kind = "pet", pet = pet }
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
+end
+
+-- Убрать предмет из рук обратно в инвентарь.
+function PetService.PutBackHeld(player: Player?): (boolean, string)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session" end
+	if not releaseHeld(st) then return false, "empty_hands" end
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
+end
+
+-- Создать нового питомца в сумке (spId, ступень rarity, уровень) — так яйцо
+-- превращается в питомца инвентаря. Возвращает pet или nil.
+local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: number?): any?
+	local patron = findPatron(spId)
+	if not patron or CFG.Rarities[rarity] == nil then return nil end
+	local bag = st.pets.bag
+	local maxId = 0
+	for _, p in ipairs(bag) do
+		if type(p) == "table" and type(p.id) == "number" and p.id > maxId then maxId = p.id end
+	end
+	if type(st.pets.held) == "table" and st.pets.held.kind == "pet" and type(st.pets.held.pet) == "table" then
+		local hid = tonumber(st.pets.held.pet.id)
+		if hid and hid > maxId then maxId = hid end
+	end
+	local pet = {
+		id = maxId + 1,
+		sp = patron.id,
+		r = rarity,
+		lvl = math.clamp(math.floor(tonumber(lvl) or 1), 1, CFG.MaxLevel),
+		name = uniqueName(st.pets),
+		born = os.time(),
+	}
+	table.insert(bag, pet)
+	return pet
+end
+
+-- Открыть яйцо, которое сейчас в руках: яйцо исчезает, в сумке появляется
+-- питомец РОВНО его ступени (spId — случайный вид от KioskService).
+-- Возвращает (pet, eggRarity) или (nil, reason); сохраняет и публикует ростер.
+function PetService.HatchHeldEgg(player: Player?, spId: string): (any?, any)
+	local st = player and roster[player.UserId]
+	if not st then return nil, "no_session" end
+	local held = st.pets.held
+	if type(held) ~= "table" or held.kind ~= "egg" then return nil, "no_egg" end
+	local rarity = held.rarity
+	if type(rarity) ~= "string" or CFG.Rarities[rarity] == nil then
+		st.pets.held = nil
+		return nil, "bad_rarity"
+	end
+	local pet = addBagPet(st, player, spId, rarity, 1)
+	if not pet then return nil, "bad_pet" end
+	st.pets.held = nil
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return pet, rarity
+end
+
+-- Поставить питомца из рук на открытое свободное место factory/slot.
+-- Возвращает (pet, "ok") или (nil, reason): hold_pet — в руках не питомец,
+-- slot_locked — место не открыто, occupied — место занято.
+function PetService.PlaceHeld(player: Player, factory: any, slot: any): (any?, string)
+	local st = player and roster[player.UserId]
+	if not st then return nil, "no_session" end
+	local held = st.pets.held
+	if type(held) ~= "table" or held.kind ~= "pet" or type(held.pet) ~= "table" then
+		return nil, "hold_pet"
+	end
+	local ok, why = PetService.CanPlacePet(player, factory, slot)
+	if not ok then return nil, why end
+	local pet = held.pet
+	st.pets[factory][slot] = pet
+	st.pets.held = nil
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return pet, "ok"
 end
 
 -- ═══════════════════════════════════════════════════════════════

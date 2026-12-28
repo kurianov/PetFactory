@@ -691,6 +691,8 @@ do
 				{ rot = CFrame.Angles(0, math.rad(-lonDeg), 0) * CFrame.Angles(0, 0, math.rad(45)) })
 		end
 
+		-- v8.28: неоновая окантовка-колыбель у основания яйца (на чаше подставки)
+		e.cyl(xp, y0 + 0.02, z0, 2.18, 0.1, lighten(base, 0.3), neonMat, "EggCradle")
 		-- 1) Силуэт яйца (снизу вверх): тело, середина, макушка.
 		if kind == "Vip" then
 			-- неоновая аура вокруг VIP-яйца (как Aura у Epic+ питомцев)

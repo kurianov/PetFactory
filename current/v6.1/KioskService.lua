@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	KioskService v8.27 «Киоск: меню яиц, вылупление и скупка питомцев» (11-й скрипт)
+	KioskService v8.28 «Киоск, инвентарь, руки и вылупление» (11-й скрипт)
 	Путь: ServerScriptService/KioskService  (ModuleScript)
 	Запуск из ServerMain (Script) ПОСЛЕ PetService.start и SlotService.start:
 		local KioskService = require(ServerScriptService.KioskService)
@@ -8,34 +8,37 @@
 
 	Что делает
 	---------
-	1) Палатка «ПОКУПКА ЯИЦ» (запад, Tent_Eggs): когда игрок подходит к
-	   прилавку, клиент (MapClientFX) сам открывает меню киоска (точка
-	   EggMenuPoint). В меню — пять яиц по ступеням (Обычное → Common,
-	   Редкое → Rare, Премиум → Epic, Легендарное → Legendary, VIP → Mythical)
-	   с ценами из MapConfig.Thresholds.Eggs. Кнопка «Купить» шлёт
-	   KioskEvent:FireServer("buyEgg", index): сервер проверяет игрока и
-	   монеты, списывает цену (VaultService.spendCoins) и кладёт яйцо в запас
-	   игрока (PetService.AddEgg → pets.eggs[rarity], сохраняется и
-	   публикуется в JSON-ростере). Меню показывает купленные яйца —
-	   кнопка «Открыть» шлёт "openEgg", index.
-	2) Открытие яйца (KioskService.OpenEgg): яйцо ступени egg.rarity даёт
-	   питомца РОВНО этой ступени, вид — случайный из 8 покровителей (1/8),
-	   уровень 1 (PetService.PlacePet c r = egg.rarity). Нужны яйцо в запасе
-	   и свободное открытое место (FindFreeSlot: цех, где меньше питомцев);
-	   если места нет — яйцо остаётся в запасе, клиенту уходит toast. При
-	   успехе клиенту шлётся KioskEvent("hatched", payload) — меню показывает
-	   анимацию «яйцо трескается → вылупился питомец», а сам питомец
-	   появляется на паде слота (клиентский рендер PetService.Publish).
-	3) Палатка «ПРОДАЖА ПИТОМЦЕВ» (восток, Tent_Pets): на кассе скупки
-	   (PetSellPoint) — ProximityPrompt «Продать питомца» → сервер шлёт
-	   KioskEvent("openSell") → клиент открывает витрину; кнопка «Продать»
-	   шлёт KioskEvent:FireServer("sell", factory, slot). Сервер проверяет
-	   ростера, снимает питомца (PetService.RemovePet) и начисляет монеты
-	   (VaultService.addCoins). Цена = Pets.Sale.CoinsPerPct × Pct (%) без
-	   бонуса исследований, не ниже MinPrice.
-	4) Безопасность: все проверки, списания и начисления — только на сервере;
-	   клиент присылает лишь индекс яйца или factory/slot; частота действий
-	   ограничена (buy 0.35 с, open 0.5 с, sell 0.25 с).
+	1) Палатка «ПОКУПКА ЯИЦ» (запад, Tent_Eggs). Клиент (MapClientFX) сам
+	   открывает меню у прилавка (EggMenuPoint). «Купить» → KioskEvent
+	   ("buyEgg", index): списание монет (VaultService.spendCoins), яйцо
+	   ступени egg.rarity кладётся в инвентарь (PetService.AddEgg → pets.eggs).
+	2) Инвентарь и руки (v8.28):
+	     "takeEgg"  → KioskService.TakeEgg: яйцо из инвентаря в руки
+	                  (PetService.TakeEggToHand → pets.held = {kind="egg"}).
+	     "openEgg"  → KioskService.OpenEgg: ЛКМ в руках с яйцом — яйцо
+	                  открывается: питомец РОВНО ступени яйца (вид 1/8, ур. 1)
+	                  появляется в инвентаре (PetService.HatchHeldEgg → pets.bag),
+	                  клиенту шлётся "hatched" (анимация трескания скорлупы).
+	     "takePet"  → KioskService.TakePet: питомец из инвентаря в руки
+	                  (PetService.TakePetToHand). В руках — один предмет:
+	                  прежний возвращается в инвентарь.
+	     "putBack"  → KioskService.PutBack: убрать предмет из рук.
+	   Автоматической установки питомцев нет.
+	3) Установка питомца из рук: на паде каждого места (SlotPad) в
+	   KioskService.start создаётся ProximityPrompt «PlacePrompt» (по умолчанию
+	   Enabled = false; клиент включает его локально, только когда в руках
+	   питомец и место открыто и пусто). E → KioskService.PlaceHeld →
+	   PetService.PlaceHeld: питомец переезжает из рук в слот и сразу начинает
+	   приносить валюту своего цеха (Money — монеты, Research — знания,
+	   Upgrade — ДНК). Без питомца в руках — подсказка-тост.
+	4) Палатка «ПРОДАЖА ПИТОМЦЕВ» (восток, Tent_Pets): на кассе скупки
+	   (PetSellPoint) — ProximityPrompt «Продать питомца» → "openSell" →
+	   витрина KioskSellGui; «Продать» → "sell": PetService.RemovePet +
+	   VaultService.addCoins; цена = Pets.Sale.CoinsPerPct × Pct (%) без бонуса
+	   исследований, не ниже MinPrice.
+	5) Безопасность: все проверки, списания, начисления и перемещения — только
+	   на сервере; клиент присылает лишь индекс яйца, id питомца или factory/slot;
+	   частота действий ограничена (buy 0.35 с, take 0.25 с, open 0.5 с, sell 0.25 с).
 
 	Зависимости: PetService, VaultService, ReplicatedStorage/Shared/MapConfig.
 ]]
@@ -59,11 +62,13 @@ local kioskEvent: RemoteEvent? = nil
 local started = false
 
 local lastBuy: { [number]: number } = {}
+local lastTake: { [number]: number } = {}
 local lastOpen: { [number]: number } = {}
 local lastSell: { [number]: number } = {}
-local stats = { eggsBought = 0, eggsOpened = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0 }
+local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0 }
 
 local BUY_COOLDOWN = 0.35   -- сек между покупками яиц одним игроком
+local TAKE_COOLDOWN = 0.25  -- сек между «Взять»/«Убрать»
 local OPEN_COOLDOWN = 0.5   -- сек между открытиями яиц одним игроком
 local SELL_COOLDOWN = 0.25  -- сек между продажами одним игроком
 local LAB_RU = { Money = "Банк", Research = "Лаборатория", Upgrade = "Башня ДНК" }
@@ -83,7 +88,7 @@ local function fmt(n: number): string
 	return out
 end
 
--- Уведомление клиенту (toast): { ok, kind = "egg"|"open"|"sell", text, rarity = "Epic"|nil }
+-- Уведомление клиенту (toast): { ok, kind = "egg"|"open"|"place"|"sell", text, rarity = "Epic"|nil }
 local function notify(player: Player, ok: boolean, kind: string, text: string, rarity: string?)
 	if kioskEvent and player and player.Parent then
 		kioskEvent:FireClient(player, "toast", { ok = ok, kind = kind, text = text, rarity = rarity })
@@ -95,6 +100,30 @@ local function getEgg(index: any): any?
 	local egg = EGGS[index]
 	if type(egg) ~= "table" then return nil end
 	return egg
+end
+
+local function findEggByRarity(rarity: any): any?
+	for _, egg in ipairs(EGGS) do
+		if egg.rarity == rarity then return egg end
+	end
+	return nil
+end
+
+local function tooFast(tbl: { [number]: number }, player: Player, cd: number): boolean
+	local now = os.clock()
+	if tbl[player.UserId] and now - tbl[player.UserId] < cd then return true end
+	tbl[player.UserId] = now
+	return false
+end
+
+-- Прибавка к доходу в секунду от цеха (для тоста после установки питомца).
+local function incomeRateText(player: Player, factory: string): string
+	if factory == "Money" then
+		return string.format("+%.1f монет/с", PetService.GetCoinsPerSec(player))
+	elseif factory == "Research" then
+		return string.format("+%.2f знаний/с", PetService.GetResearchPerSec(player))
+	end
+	return string.format("+%.2f ДНК/с", PetService.GetDnaPerSec(player))
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -111,12 +140,12 @@ function KioskService.GetSellPrice(pet: any): number
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  ПОКУПКА ЯЙЦА (в запас, без вылупления)
+--  ПОКУПКА ЯЙЦА (в инвентарь)
 -- ═══════════════════════════════════════════════════════════════
 
 -- Купить яйцо index (1..5) в меню киоска «ПОКУПКА ЯИЦ».
--- Монеты списываются, яйцо ступени egg.rarity кладётся в запас игрока
--- (открывается отдельно — KioskService.OpenEgg). Возвращает (egg, nil) или (nil, reason).
+-- Монеты списываются, яйцо ступени egg.rarity кладётся в инвентарь.
+-- Возвращает (egg, nil) или (nil, reason).
 function KioskService.BuyEgg(player: Player, index: number): (any?, string?)
 	if not player or not player.Parent then return nil, "no_player" end
 	local egg = getEgg(index)
@@ -125,11 +154,7 @@ function KioskService.BuyEgg(player: Player, index: number): (any?, string?)
 		notify(player, false, "egg", "Данные ещё загружаются — попробуйте через секунду.")
 		return nil, "not_ready"
 	end
-	local now = os.clock()
-	if lastBuy[player.UserId] and now - lastBuy[player.UserId] < BUY_COOLDOWN then
-		return nil, "too_fast"
-	end
-	lastBuy[player.UserId] = now
+	if tooFast(lastBuy, player, BUY_COOLDOWN) then return nil, "too_fast" end
 
 	local price = math.floor(tonumber(egg.price) or 0)
 	local coins = VaultService.getCoins(player)
@@ -150,72 +175,154 @@ function KioskService.BuyEgg(player: Player, index: number): (any?, string?)
 
 	stats.eggsBought += 1
 	stats.coinsSpent += price
-	notify(player, true, "egg", string.format("Куплено яйцо «%s» (%s)!\nОткройте его в разделе «Ваши яйца» — там вылупится питомец.", egg.name, egg.rarity), egg.rarity)
-	print(string.format("[KioskService] %s купил яйцо «%s» [%s] за %s $ (в запасе: %d)",
+	notify(player, true, "egg", string.format("Куплено яйцо «%s» (%s)!\nОно в инвентаре: возьмите его и нажмите ЛКМ, чтобы открыть.", egg.name, egg.rarity), egg.rarity)
+	print(string.format("[KioskService] %s купил яйцо «%s» [%s] за %s $ (в инвентаре: %d)",
 		player.Name, egg.name, egg.rarity, fmt(price), have))
 	return egg, nil
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  ОТКРЫТИЕ ЯЙЦА (вылупление питомца той же редкости)
+--  ИНВЕНТАРЬ И РУКИ
 -- ═══════════════════════════════════════════════════════════════
 
--- Открыть купленное яйцо index (1..5): яйцо ступени egg.rarity даёт питомца
--- РОВНО этой ступени (вид — случайный из 8 покровителей, 1/8, уровень 1).
--- Возвращает (pet, nil) или (nil, reason). Клиенту шлётся "hatched".
-function KioskService.OpenEgg(player: Player, index: number): (any?, string?)
-	if not player or not player.Parent then return nil, "no_player" end
+-- Взять яйцо index (1..5) из инвентаря в руки. Возвращает (ok, reason).
+function KioskService.TakeEgg(player: Player, index: number): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
 	local egg = getEgg(index)
-	if not egg then return nil, "bad_egg" end
+	if not egg then return false, "bad_egg" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "egg", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastTake, player, TAKE_COOLDOWN) then return false, "too_fast" end
+	local ok, why = PetService.TakeEggToHand(player, egg.rarity)
+	if not ok then
+		if why == "no_egg" then
+			notify(player, false, "egg", string.format("Яйца «%s» нет в инвентаре — сначала купите его.", egg.name))
+		else
+			notify(player, false, "egg", "Не удалось взять яйцо.")
+		end
+		return false, why or "no_egg"
+	end
+	notify(player, true, "egg", string.format("Яйцо «%s» в руках!\nНажмите ЛКМ, чтобы открыть его.", egg.name), egg.rarity)
+	return true, "ok"
+end
+
+-- Взять питомца из инвентаря в руки (petId — id из bag). Возвращает (ok, reason).
+function KioskService.TakePet(player: Player, petId: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "place", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastTake, player, TAKE_COOLDOWN) then return false, "too_fast" end
+	local ok, why = PetService.TakePetToHand(player, petId)
+	if not ok then
+		notify(player, false, "place", "Этого питомца уже нет в инвентаре.")
+		return false, why or "no_pet"
+	end
+	local held = PetService.GetHeld(player)
+	local pet = type(held) == "table" and held.pet or nil
+	if pet then
+		notify(player, true, "place", string.format("В руках: %s «%s» [%s].\nПодойдите к свободному месту и нажмите E.", tostring(pet.name), PetService.GetPetTitle(pet), tostring(pet.r)), pet.r)
+	end
+	return true, "ok"
+end
+
+-- Убрать предмет из рук обратно в инвентарь.
+function KioskService.PutBack(player: Player): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then return false, "not_ready" end
+	if tooFast(lastTake, player, TAKE_COOLDOWN) then return false, "too_fast" end
+	local ok, why = PetService.PutBackHeld(player)
+	if not ok then return false, why or "empty_hands" end
+	notify(player, true, "egg", "Предмет возвращён в инвентарь.")
+	return true, "ok"
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  ОТКРЫТИЕ ЯЙЦА (ЛКМ в руках): питомец той же ступени → в инвентарь
+-- ═══════════════════════════════════════════════════════════════
+
+-- Открыть яйцо, которое сейчас в руках. Яйцо расходуется, в инвентарь
+-- (bag) попадает питомец РОВНО ступени яйца, вид — случайный из 8 (1/8),
+-- уровень 1. Клиенту шлётся "hatched" (анимация трескания скорлупы).
+-- Возвращает (pet, nil) или (nil, reason).
+function KioskService.OpenEgg(player: Player): (any?, string?)
+	if not player or not player.Parent then return nil, "no_player" end
 	if not PetService.isInitialized(player) then
 		notify(player, false, "open", "Данные ещё загружаются — попробуйте через секунду.")
 		return nil, "not_ready"
 	end
-	local now = os.clock()
-	if lastOpen[player.UserId] and now - lastOpen[player.UserId] < OPEN_COOLDOWN then
-		return nil, "too_fast"
-	end
-	lastOpen[player.UserId] = now
+	if tooFast(lastOpen, player, OPEN_COOLDOWN) then return nil, "too_fast" end
 
-	if PetService.GetEggCount(player, egg.rarity) <= 0 then
-		notify(player, false, "open", string.format("Яйца «%s» нет в запасе — сначала купите его.", egg.name))
+	local held = PetService.GetHeld(player)
+	if type(held) ~= "table" or held.kind ~= "egg" then
+		notify(player, false, "open", "В руках нет яйца: возьмите его в инвентаре (клавиша I → «Взять»).")
 		return nil, "no_egg"
 	end
-	-- Сначала свободное место: без него яйцо не тратим.
-	local factory, slot = PetService.FindFreeSlot(player)
-	if not factory or not slot then
-		notify(player, false, "open", "Нет свободного места! Откройте место в цехе (кристалл у слота), яйцо осталось в запасе.")
-		return nil, "no_free_slot"
-	end
-	if not PetService.TakeEgg(player, egg.rarity) then
-		notify(player, false, "open", "Яйцо не найдено в запасе.")
-		return nil, "no_egg"
+	local egg = findEggByRarity(held.rarity)
+	if not egg then
+		PetService.PutBackHeld(player)
+		return nil, "bad_egg"
 	end
 
-	local rarity = egg.rarity
 	local pool = CFG.Patrons or {}
 	local patron = pool[rng:NextInteger(1, #pool)]
-	local pet, why = PetService.PlacePet(player, factory, slot, { sp = patron.id, r = rarity, lvl = 1 })
+	local pet, rarityOrWhy = PetService.HatchHeldEgg(player, patron.id)
 	if not pet then
-		PetService.AddEgg(player, rarity, 1) -- возврат яйца: питомец не создан
-		notify(player, false, "open", "Не удалось открыть яйцо — оно возвращено в запас.")
-		return nil, why or "place_failed"
+		notify(player, false, "open", "Не удалось открыть яйцо — попробуйте ещё раз.")
+		return nil, tostring(rarityOrWhy)
 	end
-
+	-- HatchHeldEgg уже сменил held → nil, положил питомца в bag, сохранил и опубликовал ростер.
 	stats.eggsOpened += 1
 	local title = PetService.GetPetTitle(pet)
 	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player))
 	local wholePct = math.floor(pct + 0.5)
 	if kioskEvent and player.Parent then
 		kioskEvent:FireClient(player, "hatched", {
-			rarity = rarity, eggName = egg.name, eggId = egg.id,
-			pet = { name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct },
-			factory = factory, slot = slot, factoryRu = LAB_RU[factory] or factory,
+			rarity = pet.r, eggName = egg.name, eggId = egg.id,
+			pet = { id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct },
+			bagCount = #PetService.GetBag(player),
 		})
 	end
-	print(string.format("[KioskService] %s открыл яйцо «%s» → %s «%s» [%s] %d%% (%s, место %d)",
-		player.Name, egg.name, pet.name, title, rarity, wholePct, factory, slot))
+	print(string.format("[KioskService] %s открыл яйцо «%s» → %s «%s» [%s] %d%% (в инвентарь, id %s)",
+		player.Name, egg.name, pet.name, title, pet.r, wholePct, tostring(pet.id)))
 	return pet, nil
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  УСТАНОВКА ПИТОМЦА ИЗ РУК НА МЕСТО (E)
+-- ═══════════════════════════════════════════════════════════════
+
+-- Поставить питомца из рук на открытое свободное место factory/slot.
+-- Возвращает (pet, "ok") или (nil, reason).
+function KioskService.PlaceHeld(player: Player, factory: any, slot: any): (any?, string)
+	if not player or not player.Parent then return nil, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "place", "Данные ещё загружаются — попробуйте через секунду.")
+		return nil, "not_ready"
+	end
+	local pet, why = PetService.PlaceHeld(player, factory, slot)
+	if not pet then
+		local msg = ({
+			hold_pet = "Возьмите питомца в инвентаре (клавиша I → «Взять»), затем нажмите E у свободного места.",
+			slot_locked = "Это место ещё не открыто — сначала купите его.",
+			occupied = "Это место уже занято другим питомцем.",
+			bad_slot = "Неверное место.",
+			bad_factory = "Неверный цех.",
+		})[why] or "Не удалось поставить питомца."
+		notify(player, false, "place", msg)
+		return nil, why or "failed"
+	end
+	stats.petsPlaced += 1
+	local title = PetService.GetPetTitle(pet)
+	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player))
+	notify(player, true, "place", string.format("%s «%s» [%s] %d%% занял место: %s, %d.\nДоход цеха: %s!",
+		tostring(pet.name), title, tostring(pet.r), math.floor(pct + 0.5), LAB_RU[factory] or factory, slot, incomeRateText(player, factory)), pet.r)
+	print(string.format("[KioskService] %s поставил из рук: %s «%s» [%s] → %s, место %d (%s)",
+		player.Name, tostring(pet.name), title, tostring(pet.r), factory, slot, incomeRateText(player, factory)))
+	return pet, "ok"
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -231,11 +338,7 @@ function KioskService.SellPet(player: Player, factory: any, slot: any): (boolean
 	end
 	if factory ~= "Money" and factory ~= "Research" and factory ~= "Upgrade" then return false, "bad_factory", 0 end
 	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > S.Count then return false, "bad_slot", 0 end
-	local now = os.clock()
-	if lastSell[player.UserId] and now - lastSell[player.UserId] < SELL_COOLDOWN then
-		return false, "too_fast", 0
-	end
-	lastSell[player.UserId] = now
+	if tooFast(lastSell, player, SELL_COOLDOWN) then return false, "too_fast", 0 end
 
 	local pet = PetService.GetPet(player, factory, slot)
 	if not pet then
@@ -273,11 +376,11 @@ function KioskService.GetSellList(player: Player): { any }
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  ПРОМПТ СКУПКИ И СОБЫТИЯ КЛИЕНТА
+--  ПРОМПТЫ: УСТАНОВКА ПИТОМЦА (PlacePrompt) И СКУПКА (SellPrompt)
 -- ═══════════════════════════════════════════════════════════════
 
 local function addPrompt(part: BasePart, name: string, actionText: string, objectText: string,
-	hold: number, onTriggered: (Player) -> ())
+	hold: number, distance: number, enabled: boolean, onTriggered: (Player) -> ())
 	local old = part:FindFirstChild(name)
 	if old then old:Destroy() end
 	local pr = Instance.new("ProximityPrompt")
@@ -286,8 +389,9 @@ local function addPrompt(part: BasePart, name: string, actionText: string, objec
 	pr.ObjectText = objectText
 	pr.KeyboardKeyCode = Enum.KeyCode.E
 	pr.HoldDuration = hold
-	pr.MaxActivationDistance = 9
+	pr.MaxActivationDistance = distance
 	pr.RequiresLineOfSight = false
+	pr.Enabled = enabled
 	pr.Parent = part
 	pr.Triggered:Connect(onTriggered)
 	return pr
@@ -300,13 +404,53 @@ local function findTent(hub: Instance?, name: string): Instance?
 	return hub:FindFirstChild(name, true)
 end
 
--- События клиента: buyEgg (индекс яйца), openEgg (индекс яйца), sell (factory, slot).
--- Всё остальное проверяет сервер; покупка яйца идёт только отсюда (меню у прилавка).
+-- Создать «PlacePrompt» на паде каждого места питомцев (PetSlot_XX/SlotPad).
+-- Enabled = false: клиент включает промпт локально, когда в руках питомец,
+-- а место открыто и пусто. Возвращает число созданных промптов.
+local function createPlacePrompts(mapFolder: Instance?): number
+	local plots = mapFolder and mapFolder:FindFirstChild("Plots")
+	if not plots then return 0 end
+	local count = 0
+	for _, plot in ipairs(plots:GetChildren()) do
+		if plot:IsA("Model") then
+			for _, lab in ipairs(plot:GetChildren()) do
+				if lab:IsA("Model") and lab:GetAttribute("LabKey") then
+					local labKey = lab:GetAttribute("LabKey")
+					local slots = lab:FindFirstChild("Slots")
+					if slots and (labKey == "Money" or labKey == "Research" or labKey == "Upgrade") then
+						for i = 1, S.Count do
+							local slotModel = slots:FindFirstChild(string.format("PetSlot_%02d", i))
+							local pad = slotModel and slotModel:FindFirstChild("SlotPad")
+							if pad and pad:IsA("BasePart") then
+								addPrompt(pad, "PlacePrompt", "Поставить питомца",
+									string.format("%s · место %d", LAB_RU[labKey] or labKey, i), 0.15, 8, false,
+									function(player: Player)
+										KioskService.PlaceHeld(player, labKey, i)
+									end)
+								count += 1
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return count
+end
+
+-- События клиента: buyEgg (индекс), takeEgg (индекс), openEgg (яйцо в руках),
+-- takePet (id), putBack, sell (factory, slot). Всё остальное проверяет сервер.
 local function onKioskEvent(player: Player, action: any, a: any, b: any)
 	if action == "buyEgg" then
 		KioskService.BuyEgg(player, a)
+	elseif action == "takeEgg" then
+		KioskService.TakeEgg(player, a)
 	elseif action == "openEgg" then
-		KioskService.OpenEgg(player, a)
+		KioskService.OpenEgg(player)
+	elseif action == "takePet" then
+		KioskService.TakePet(player, a)
+	elseif action == "putBack" then
+		KioskService.PutBack(player)
 	elseif action == "sell" then
 		KioskService.SellPet(player, a, b)
 	end
@@ -332,6 +476,7 @@ function KioskService.start(mapFolder: Instance?)
 	kioskEvent.OnServerEvent:Connect(onKioskEvent)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastBuy[player.UserId] = nil
+		lastTake[player.UserId] = nil
 		lastOpen[player.UserId] = nil
 		lastSell[player.UserId] = nil
 	end)
@@ -340,8 +485,8 @@ function KioskService.start(mapFolder: Instance?)
 	local eggTent = findTent(hub, "Tent_Eggs")
 	local petTent = findTent(hub, "Tent_Pets")
 
-	-- 1) Яйца: помечаем витрины EggBuy_01…NN (EggIndex/EggId) — меню у прилавка
-	-- клиент открывает сам по близости к EggMenuPoint, промпты на яйцах не нужны.
+	-- 1) Яйца: помечаем витрины EggBuy_01…NN (EggIndex/EggId/EggRarity) — меню у
+	-- прилавка клиент открывает сам по близости к EggMenuPoint.
 	local eggParts = 0
 	if eggTent then
 		for i, egg in ipairs(EGGS) do
@@ -356,12 +501,15 @@ function KioskService.start(mapFolder: Instance?)
 	end
 	local menuPoint = eggTent and eggTent:FindFirstChild("EggMenuPoint", true) or nil
 
-	-- 2) Скупка: промпт на кассе PetSellPoint → клиенту владельца openSell.
+	-- 2) Установка питомца из рук: PlacePrompt на паде каждого места.
+	local placePrompts = createPlacePrompts(mapFolder)
+
+	-- 3) Скупка: промпт на кассе PetSellPoint → клиенту владельца openSell.
 	local sellPromptOk = false
 	if petTent then
 		local point = petTent:FindFirstChild("PetSellPoint", true)
 		if point and point:IsA("BasePart") then
-			addPrompt(point, "SellPrompt", "Продать питомца", "Скупка питомцев", 0.2,
+			addPrompt(point, "SellPrompt", "Продать питомца", "Скупка питомцев", 0.2, 9, true,
 				function(player: Player)
 					if kioskEvent and player and player.Parent then
 						kioskEvent:FireClient(player, "openSell", {})
@@ -371,11 +519,14 @@ function KioskService.start(mapFolder: Instance?)
 		end
 	end
 
-	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
+	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
 		CFG.Version, #EGGS, eggParts, menuPoint and "подключено" or "НЕТ",
-		sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
+		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	if eggParts < #EGGS then
 		warn(string.format("[KioskService] витрин яиц %d из %d — проверьте EggBuy_XX в Tent_Eggs", eggParts, #EGGS))
+	end
+	if placePrompts == 0 then
+		warn("[KioskService] не найдено ни одного PlacePrompt — проверьте PetSlot_XX/SlotPad в Map.Plots")
 	end
 end
 
@@ -384,8 +535,8 @@ function KioskService.isStarted(): boolean
 end
 
 function KioskService.GetStats(): any
-	return { eggsBought = stats.eggsBought, eggsOpened = stats.eggsOpened, petsSold = stats.petsSold,
-		coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid }
+	return { eggsBought = stats.eggsBought, eggsOpened = stats.eggsOpened, petsPlaced = stats.petsPlaced,
+		petsSold = stats.petsSold, coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid }
 end
 
 function KioskService.GetEgg(index: number): any?
