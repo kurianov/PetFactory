@@ -81,6 +81,7 @@ local roster: { [number]: any } = {}
 local remotesFolder: Folder? = nil
 local lastAction: { [number]: number } = {}
 local savePets -- forward declaration: определяется ниже, после loadPets
+local rollQuests -- v8.35: смена дневных заданий (определена ниже), нужна в Publish
 
 -- v8.34: сезонное яйцо («Season1») — особый ключ в pets.eggs; его питомец
 -- получает ступень Season.Rarity с шансом MythicalChance стать Mythical.
@@ -923,6 +924,12 @@ function PetService.Publish(player: Player)
 	-- v8.28: инвентарь — bag (вылупленные питомцы) и held (предмет в руках).
 	-- v8.33: сроки бустов магазина (boosts = unix), коллекция музея (collection)
 	-- и рейтинг фабрики (power = суммарная производительность, %).
+	-- v8.35: если наступил новый день (00:00 UTC) — задания сбрасываются сразу в ростере,
+	-- не дожидаясь первого действия игрока
+	if type(rollQuests) == "function" then
+		local _, rolled = rollQuests(st)
+		if rolled then st.questsDirty = true end
+	end
 	local totalPct = PetService.GetTotalPct(player)
 	local payload = {
 		Money = st.pets.Money, Research = st.pets.Research, Upgrade = st.pets.Upgrade,
@@ -1059,7 +1066,7 @@ end
 
 -- Смена дня (00:00 UTC): сброс прогресса; стрик растёт, если вчера игрок
 -- тоже был активен (day == вчера), иначе начинается с 1.
-local function rollQuests(st): (any, boolean)
+function rollQuests(st): (any, boolean)
 	local pets = st.pets
 	local q = pets.quests
 	if type(q) ~= "table" then
@@ -1162,7 +1169,8 @@ function PetService.GetGlobalTop(limit: number?, force: boolean?): { any }?
 	if not ok2 or type(entries) ~= "table" then return globalCache.list end
 	local list = {}
 	for _, e in ipairs(entries) do
-		local name = string.match(tostring(e.key or ""), "^%-?%d+|(.+)$")
+		-- ключ "<userId>|<name>": в Lua-паттернах нет альтернации, экранируем '|'
+		local name = string.match(tostring(e.key or ""), "^%-?%d+%|(.+)$")
 		if name then
 			table.insert(list, { name = name, pct = math.floor(tonumber(e.value) or 0) })
 		end
@@ -1642,7 +1650,7 @@ function PetService.start(_mapFolder: Instance?)
 	print(("[PetService] %s: питомцев-покровителей %d · ступеней %d · имён %d · рендер %s — OK")
 		:format(CFG.Version, speciesCount, rarityCount, #CFG.Names, CFG.RenderMode))
 	local seasonNo = tonumber(SEASON.Number) or 0
-	print(string.format("[PetService] v8.34: сезон %d «%s» (до %s) · заданий %d · спутник %d $ + %d ДНК / %d с · скинов %d · мировой рейтинг %s — OK",
+	print(string.format("[PetService] фичи: сезон %d «%s» (до %s) · заданий %d · спутник %d $ + %d ДНК / %d с · скинов %d · мировой рейтинг %s — OK",
 		seasonNo, tostring(SEASON.Name or "—"), os.date("!%d.%m.%Y", (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400),
 		#((MapConfig.Quests and MapConfig.Quests.List) or {}), (MapConfig.Companion and MapConfig.Companion.Coins) or 0,
 		(MapConfig.Companion and MapConfig.Companion.Dna) or 0, (MapConfig.Companion and MapConfig.Companion.Period) or 0,

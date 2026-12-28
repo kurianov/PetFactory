@@ -1021,13 +1021,16 @@ local function kioskBuildUI()
 		if now < startT or now >= ends then return false, 0 end
 		return true, math.max(0, math.ceil((ends - now) / 86400))
 	end
+	-- v8.35: сезонное яйцо всегда есть в списке (индекс #EGGS + 1), даже после
+	-- окончания сезона — чтобы купленные яйца в инвентаре/быстром меню были видны;
+	-- active = сезон идёт (только тогда показываем строку «Купить»).
 	local function seasonEgg(): any?
+		if (tonumber(SEASON.Number) or 0) <= 0 then return nil end
 		local active, leftDays = seasonWindow()
-		if not active then return nil end
 		local ends = (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400
 		return { id = "Season1", name = SEASON.EggName or "Сезонное яйцо", rarity = "Season1", price = tonumber(SEASON.Price) or 75000,
 			color = SEASON.Color or Color3.fromHex("#FFD24A"), desc = SEASON.EggDesc or "лимитированный питомец сезона",
-			season = true, seasonNumber = math.floor(tonumber(SEASON.Number) or 1), leftDays = leftDays, endsAt = ends }
+			season = true, active = active, seasonNumber = math.floor(tonumber(SEASON.Number) or 1), leftDays = leftDays, endsAt = ends }
 	end
 	local EGGS = {}
 	for _, e in ipairs((PETMAP.Thresholds and PETMAP.Thresholds.Eggs) or {}) do table.insert(EGGS, e) end
@@ -1096,10 +1099,6 @@ local function kioskBuildUI()
 	local function findEggByRarity(rarity: any): any?
 		for _, e in ipairs(EGGS) do
 			if e.rarity == rarity then return e end
-		end
-		-- сезонное яйцо в руках/в инвентаре, даже если сезон уже завершился
-		if rarity == "Season1" then
-			return seasonEgg() or { id = "Season1", name = SEASON.EggName or "Сезонное яйцо", rarity = "Season1", color = SEASON.Color or GOLD, desc = "сезон завершён", season = true, seasonNumber = math.floor(tonumber(SEASON.Number) or 1) }
 		end
 		return nil
 	end
@@ -1488,6 +1487,8 @@ local function kioskBuildUI()
 		-- 1) яйца в продаже
 		listHeader(eggScroll, 0, "ЯЙЦА В ПРОДАЖЕ — КУПИТЕ, ПОТОМ ВОЗЬМИТЕ В ИНВЕНТАРЕ (1…0)")
 		for i, egg in ipairs(EGGS) do
+			-- v8.35: завершённый сезон не продаётся (в инвентаре яйцо остаётся видно ниже)
+			if not (egg.season and not egg.active) then
 			local rar = RAR[egg.rarity] or RAR.Common
 			local price = math.floor(tonumber(egg.price) or 0)
 			local can = coins >= price
@@ -1516,6 +1517,7 @@ local function kioskBuildUI()
 			buyBtn.Activated:Connect(function()
 				kioskEvent:FireServer("buyEgg", idx)
 			end)
+			end
 		end
 		-- 2) купленные яйца в инвентаре — «Взять» в руки (открывается ЛКМ)
 		listHeader(eggScroll, 50, "ЯЙЦА В ИНВЕНТАРЕ — «ВЗЯТЬ» В РУКИ, ПОТОМ ЛКМ ОТКРОЕТ ЯЙЦО")
@@ -1541,7 +1543,7 @@ local function kioskBuildUI()
 				nameLbl.Text = string.format("Яйцо «%s» ×%d", tostring(egg.name), count)
 				local subLbl = newLabel(row, "Sub", UDim2.new(0, 20, 0, 29), UDim2.new(1, -170, 0, 20),
 					Enum.Font.Gotham, MUTED)
-				subLbl.Text = if egg.season then string.format("сезон %d: питомец ступени %s (шанс Mythical %d%%)", egg.seasonNumber or 1, tostring(SEASON.Rarity or "Legendary"), math.floor((tonumber(SEASON.MythicalChance) or 0) * 100 + 0.5))
+				subLbl.Text = if egg.season then string.format("сезон %d%s: питомец ступени %s (шанс Mythical %d%%)", egg.seasonNumber or 1, if egg.active then "" else " (завершён)", tostring(SEASON.Rarity or "Legendary"), math.floor((tonumber(SEASON.MythicalChance) or 0) * 100 + 0.5))
 					else string.format("вылупится питомец ступени %s", tostring(rar and egg.rarity or "?"))
 				local takeBtn = newButton(row, "Take", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(132, 38),
 					Vector2.new(1, 0.5), GREEN, DARK, "Взять")
@@ -1621,7 +1623,7 @@ local function kioskBuildUI()
 		Vector2.new(1, 0), GOLD, DARK, "X")
 	local bagHintTop = newLabel(bagPanel, "HintTop", UDim2.new(0, 22, 0, 50), UDim2.new(1, -44, 0, 24),
 		Enum.Font.Gotham, MUTED)
-	bagHintTop.Text = "Яйцо: «Взять» → ЛКМ откроет его в руках · Питомец: «Взять» → E у свободного места · клавиши 1…0"
+	bagHintTop.Text = "Яйцо: «Взять» → ЛКМ откроет в руках · Питомец: «Взять» → E у свободного места · «Спутник» — летает рядом · клавиши 1…0"
 
 	local bagScroll = Instance.new("ScrollingFrame")
 	bagScroll.Name = "List"
@@ -2132,13 +2134,14 @@ local function kioskBuildUI()
 		hatchHint.TextColor3 = eggLight
 		hatchHint.Text = string.format("Яйцо «%s» появляется…", tostring(payload.eggName or "Яйцо"))
 		hName.TextColor3 = rar.color
-		hName.Text = string.format("%s · Ур.%d", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1)
+		hName.Text = string.format("%s · Ур.%d%s", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1, if pet.season then " ★" else "")
 		hSub.Text = string.format("«%s»", tostring(pet.title or ""))
 		hInfo.Text = string.format("%s · %d%% производительности", rarity, math.floor((tonumber(pet.pct) or 0) + 0.5))
 		-- v8.32: внешний вид вылупившегося животного в окне карточки
 		local oldLook = hatchCard:FindFirstChild("HatchLook")
 		if oldLook then oldLook:Destroy() end
-		local lookVp = makePreview("pet", { sp = pet.sp, r = rarity }, 168, hatchCard, UDim2.new(0.5, -84, 0, 12))
+		-- v8.35: в превью карточки — сезонный (звёздный) вид, если питомец лимитированный
+		local lookVp = makePreview("pet", { sp = pet.sp, r = rarity, season = pet.season }, 168, hatchCard, UDim2.new(0.5, -84, 0, 12))
 		lookVp.Name = "HatchLook"
 		hatchGui.Enabled = true
 
@@ -3205,8 +3208,11 @@ local function kioskBuildUI()
 	local function renderTrade(p: any)
 		if type(p) ~= "table" then return end
 		local state = tostring(p.state or "closed")
-		if state == "closed" and not tradeGui.Enabled then return end
-		if state == "invite" then tradeGui.Enabled = true end
+		-- v8.35: приглашение, сессию и итог показываем всегда (даже если окно приглашающего
+		-- успели закрыть — обмен на сервере уже идёт); список/ожидание — только в открытом окне
+		if state == "invite" or state == "session" or state == "done" then
+			tradeGui.Enabled = true
+		end
 		if not tradeGui.Enabled then return end
 		tradeGui.Enabled = true
 		clearChildren(tradeScroll)
@@ -3344,7 +3350,11 @@ local function kioskBuildUI()
 	local stealPrompts = {}
 	local lastStealCollect = 0
 	local function refreshStealPrompts()
-		if #stealPrompts < 8 and os.clock() - lastStealCollect > 2 then
+		local alive = 0
+		for _, it in ipairs(stealPrompts) do
+			if it.prompt.Parent and it.vault.Parent then alive += 1 end
+		end
+		if alive < 8 and os.clock() - lastStealCollect > 2 then
 			lastStealCollect = os.clock()
 			stealPrompts = {}
 			local map = workspace:FindFirstChild("Map")
@@ -3949,14 +3959,16 @@ local function kioskBuildUI()
 			local eggInfo = findEggByRarity(held.rarity)
 			local col = (eggInfo and eggInfo.color) or GOLD
 			heldHint.TextColor3 = col
-			heldHint.Text = string.format("В руках: яйцо «%s» (%s) · ЛКМ — открыть", tostring(eggInfo and eggInfo.name or "?"), tostring(held.rarity))
+			-- v8.35: у сезонного яйца — «(сезон N)» вместо технического ключа Season1
+			local eggTag = if eggInfo and eggInfo.season then string.format("сезон %d", eggInfo.seasonNumber or 1) else tostring(held.rarity)
+			heldHint.Text = string.format("В руках: яйцо «%s» (%s) · ЛКМ — открыть", tostring(eggInfo and eggInfo.name or "?"), eggTag)
 			heldHint.Visible = true
 		elseif type(held) == "table" and held.kind == "pet" and type(held.pet) == "table" then
 			local p = held.pet
 			local rar = RAR[p.r] or RAR.Common
 			heldHint.TextColor3 = rar.color
-			heldHint.Text = string.format("В руках: %s «%s» [%s] %d%% · подойдите к свободному месту и нажмите E",
-				tostring(p.name), petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
+			heldHint.Text = string.format("В руках: %s%s «%s» [%s] %d%% · подойдите к свободному месту и нажмите E",
+				tostring(p.name), if p.season then " ★" else "", petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 			heldHint.Visible = true
 		else
 			heldHint.Visible = false

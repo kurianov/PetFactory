@@ -131,17 +131,18 @@ local function seasonWindow(): (boolean, number)
 	return true, math.max(0, math.ceil((ends - now) / 86400))
 end
 
--- Сезонное яйцо для продажи (nil, если сезон не активен).
+-- Сезонное яйцо (индекс #EGGS + 1). v8.35: таблица есть всегда, пока в конфиге
+-- задан сезон; active = сезон идёт (только тогда яйцо продаётся). Купленные яйца
+-- (pets.eggs["Season1"]) можно взять и открыть и после окончания сезона.
 local function seasonEgg(): any?
 	local active, leftDays = seasonWindow()
-	if not active then return nil end
 	local ends = (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400
 	return {
 		id = SEASON_KEY, name = SEASON.EggName or "Сезонное яйцо", rarity = SEASON_KEY,
 		price = tonumber(SEASON.Price) or 75000, color = SEASON.Color,
 		desc = SEASON.EggDesc or "лимитированный питомец сезона",
-		season = true, seasonNumber = math.floor(tonumber(SEASON.Number) or 1), leftDays = leftDays,
-		monthDay = os.date("!%d.%m", ends),
+		season = true, active = active, seasonNumber = math.floor(tonumber(SEASON.Number) or 1), leftDays = leftDays,
+		monthDay = ends > 0 and os.date("!%d.%m", ends) or "",
 	}
 end
 
@@ -152,17 +153,13 @@ local function getEgg(index: any): any?
 		if type(egg) ~= "table" then return nil end
 		return egg
 	end
-	if index == #EGGS + 1 then return seasonEgg() end
+	if index == #EGGS + 1 and (tonumber(SEASON.Number) or 0) > 0 then return seasonEgg() end
 	return nil
 end
 
 local function findEggByRarity(rarity: any): any?
 	if rarity == SEASON_KEY then
-		return seasonEgg() or {
-			id = SEASON_KEY, name = SEASON.EggName or "Сезонное яйцо", rarity = SEASON_KEY,
-			price = tonumber(SEASON.Price) or 0, color = SEASON.Color, desc = "сезон завершён",
-			season = true, seasonNumber = math.floor(tonumber(SEASON.Number) or 1),
-		}
+		return seasonEgg()
 	end
 	for _, egg in ipairs(EGGS) do
 		if egg.rarity == rarity then return egg end
@@ -210,6 +207,10 @@ end
 function KioskService.BuyEgg(player: Player, index: number): (any?, string?)
 	if not player or not player.Parent then return nil, "no_player" end
 	local egg = getEgg(index)
+	if egg and egg.season and not egg.active then
+		notify(player, false, "egg", string.format("Сезон %d уже завершён — сезонное яйцо больше не продаётся. Оставшиеся яйца можно открыть в инвентаре.", egg.seasonNumber or 1))
+		return nil, "season_over"
+	end
 	if not egg then return nil, "bad_egg" end
 	if not PetService.isInitialized(player) then
 		notify(player, false, "egg", "Данные ещё загружаются — попробуйте через секунду.")
@@ -343,7 +344,8 @@ function KioskService.OpenEgg(player: Player): (any?, string?)
 	-- HatchHeldEgg уже сменил held → nil, положил питомца в bag, сохранил и опубликовал ростер.
 	stats.eggsOpened += 1
 	local title = PetService.GetPetTitle(pet)
-	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player))
+	-- v8.35: % в карточке вылупления — как в инвентаре (с бонусом исследований и бустами)
+	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player), PetService.GetBoostMult(player))
 	local wholePct = math.floor(pct + 0.5)
 	if kioskEvent and player.Parent then
 		kioskEvent:FireClient(player, "hatched", {
@@ -740,7 +742,7 @@ end
 local function petBrief(pet: any): any
 	if type(pet) ~= "table" then return nil end
 	return {
-		id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, bonus = pet.bonus,
+		id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, bonus = pet.bonus, season = pet.season,
 		title = PetService.GetPetTitle(pet),
 		pct = math.floor(PetService.GetPetProductivity(pet, 0, 1) + 0.5),
 	}
@@ -1375,9 +1377,9 @@ function KioskService.start(mapFolder: Instance?)
 		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	local sActive, sLeft = seasonWindow()
-	print(string.format("[KioskService] v8.33 концепция: журнал исследований %d · лаборатория эволюции %d · точки хаба (магазин/музей/рейтинг/обмен/задания) %d из 5 · ограбление хранилища — VaultService · OK",
+	print(string.format("[KioskService] концепция: журнал исследований %d · лаборатория эволюции %d · точки хаба (магазин/музей/рейтинг/обмен/задания) %d из 5 · ограбление хранилища — VaultService · OK",
 		researchPrompts, bioPrompts, hubPrompts))
-	print(string.format("[KioskService] v8.34: сезон %d «%s» — %s · точка заданий %s · спутник %d $ + %d ДНК / %d с · скины цехов %d · VIP-ракета %s — OK",
+	print(string.format("[KioskService] фичи: сезон %d «%s» — %s · точка заданий %s · спутник %d $ + %d ДНК / %d с · скины цехов %d · VIP-ракета %s — OK",
 		math.floor(tonumber(SEASON.Number) or 0), tostring(SEASON.Name or "—"),
 		if sActive then string.format("активен, ещё %d дн., сезонное яйцо «%s» за %s $", sLeft, tostring(SEASON.EggName), fmt(tonumber(SEASON.Price) or 0)) else "не активен",
 		tostring(hub:FindFirstChild("HubPoint_Quests") ~= nil),
@@ -1407,7 +1409,8 @@ end
 
 function KioskService.GetStats(): any
 	return { eggsBought = stats.eggsBought, eggsOpened = stats.eggsOpened, petsPlaced = stats.petsPlaced,
-		petsUnplaced = stats.petsUnplaced, petsSold = stats.petsSold, coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid }
+		petsUnplaced = stats.petsUnplaced, petsSold = stats.petsSold, coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid,
+		questsClaimed = stats.questsClaimed, pixies = stats.pixies, companions = stats.companions }
 end
 
 function KioskService.GetEgg(index: number): any?
