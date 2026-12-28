@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.29-hotbar-and-3d-egg-cracking"
+MapConfig.Version = "8.30-unplace-pets"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -841,7 +841,7 @@ MapConfig.Slots = {
 --    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.29-hotbar-and-3d-egg-cracking",
+	Version = "v8.30-unplace-pets",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 

@@ -856,20 +856,33 @@ end
 
 -- Создать нового питомца в сумке (spId, ступень rarity, уровень) — так яйцо
 -- превращается в питомца инвентаря. Возвращает pet или nil.
+-- v8.30: наибольший id питомца у игрока (слоты всех цехов + сумка + руки) —
+-- новые id не конфликтуют со снятыми с мест питомцами.
+local function maxPetId(st): number
+	local maxId = 0
+	for _, f in ipairs(FACTORIES) do
+		for _, p in pairs(st.pets[f] or {}) do
+			local id = type(p) == "table" and tonumber(p.id)
+			if id and id > maxId then maxId = id end
+		end
+	end
+	for _, p in ipairs(st.pets.bag or {}) do
+		local id = type(p) == "table" and tonumber(p.id)
+		if id and id > maxId then maxId = id end
+	end
+	if type(st.pets.held) == "table" and type(st.pets.held.pet) == "table" then
+		local id = tonumber(st.pets.held.pet.id)
+		if id and id > maxId then maxId = id end
+	end
+	return maxId
+end
+
 local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: number?): any?
 	local patron = findPatron(spId)
 	if not patron or CFG.Rarities[rarity] == nil then return nil end
 	local bag = st.pets.bag
-	local maxId = 0
-	for _, p in ipairs(bag) do
-		if type(p) == "table" and type(p.id) == "number" and p.id > maxId then maxId = p.id end
-	end
-	if type(st.pets.held) == "table" and st.pets.held.kind == "pet" and type(st.pets.held.pet) == "table" then
-		local hid = tonumber(st.pets.held.pet.id)
-		if hid and hid > maxId then maxId = hid end
-	end
 	local pet = {
-		id = maxId + 1,
+		id = maxPetId(st) + 1,
 		sp = patron.id,
 		r = rarity,
 		lvl = math.clamp(math.floor(tonumber(lvl) or 1), 1, CFG.MaxLevel),
@@ -916,6 +929,37 @@ function PetService.PlaceHeld(player: Player, factory: any, slot: any): (any?, s
 	local pet = held.pet
 	st.pets[factory][slot] = pet
 	st.pets.held = nil
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return pet, "ok"
+end
+
+-- v8.30: снять питомца с места обратно в инвентарь (сумку). Питомец
+-- возвращается с тем же именем/ступенью/уровнем, место освобождается;
+-- если в руках был другой питомец — он остаётся в руках.
+-- Возвращает (pet, "ok") или (nil, reason): empty — на месте никого нет.
+function PetService.UnplacePet(player: Player, factory: any, slot: any): (any?, string)
+	local st = player and roster[player.UserId]
+	if not st then return nil, "no_session" end
+	if factory ~= "Money" and factory ~= "Research" and factory ~= "Upgrade" then return nil, "bad_factory" end
+	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > S.Count then return nil, "bad_slot" end
+	local pets = st.pets[factory]
+	local pet = pets and pets[slot]
+	if type(pet) ~= "table" then return nil, "empty" end
+	pets[slot] = nil
+	-- id должен быть уникален среди сумки и рук: у питомцев, поставленных
+	-- через PlacePet/старые сейвы, id мог не быть или совпасть — выдаём новый
+	local used = {}
+	for _, p in ipairs(st.pets.bag or {}) do
+		if type(p) == "table" and p.id ~= nil then used[p.id] = true end
+	end
+	if type(st.pets.held) == "table" and type(st.pets.held.pet) == "table" and st.pets.held.pet.id ~= nil then
+		used[st.pets.held.pet.id] = true
+	end
+	if pet.id == nil or used[pet.id] then
+		pet.id = maxPetId(st) + 1
+	end
+	table.insert(st.pets.bag, pet)
 	savePets(player.UserId)
 	PetService.Publish(player)
 	return pet, "ok"

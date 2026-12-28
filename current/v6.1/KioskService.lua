@@ -65,12 +65,14 @@ local lastBuy: { [number]: number } = {}
 local lastTake: { [number]: number } = {}
 local lastOpen: { [number]: number } = {}
 local lastSell: { [number]: number } = {}
-local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0 }
+local lastUnplace: { [number]: number } = {}
+local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsUnplaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0 }
 
 local BUY_COOLDOWN = 0.35   -- сек между покупками яиц одним игроком
 local TAKE_COOLDOWN = 0.25  -- сек между «Взять»/«Убрать»
 local OPEN_COOLDOWN = 0.5   -- сек между открытиями яиц одним игроком
 local SELL_COOLDOWN = 0.25  -- сек между продажами одним игроком
+local UNPLACE_COOLDOWN = 0.25 -- сек между снятием питомцев с мест
 local LAB_RU = { Money = "Банк", Research = "Лаборатория", Upgrade = "Башня ДНК" }
 local FACTORIES = { "Money", "Research", "Upgrade" }
 
@@ -326,6 +328,44 @@ function KioskService.PlaceHeld(player: Player, factory: any, slot: any): (any?,
 end
 
 -- ═══════════════════════════════════════════════════════════════
+--  СНЯТИЕ ПИТОМЦА С МЕСТА (v8.30): E на промпте «Снять питомца» → в инвентарь
+-- ═══════════════════════════════════════════════════════════════
+
+-- Снять питомца с места factory/slot обратно в инвентарь (сумку). Место
+-- освобождается; питомец остаётся со своим именем, ступенью и уровнем и
+-- сразу появляется в инвентаре и в быстром меню (1…0). Возвращает (pet, "ok").
+function KioskService.UnplacePet(player: Player, factory: any, slot: any): (any?, string)
+	if not player or not player.Parent then return nil, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "place", "Данные ещё загружаются — попробуйте через секунду.")
+		return nil, "not_ready"
+	end
+	if tooFast(lastUnplace, player, UNPLACE_COOLDOWN) then return nil, "too_fast" end
+	local pet, why = PetService.UnplacePet(player, factory, slot)
+	if not pet then
+		local msg = ({
+			empty = "На этом месте нет питомца.",
+			bad_slot = "Неверное место.",
+			bad_factory = "Неверный цех.",
+		})[why] or "Не удалось снять питомца."
+		notify(player, false, "place", msg)
+		return nil, why or "failed"
+	end
+	stats.petsUnplaced += 1
+	local title = PetService.GetPetTitle(pet)
+	local held = PetService.GetHeld(player)
+	local tail = "возвращён в инвентарь (клавиша I или быстрый слот 1…0)."
+	if type(held) == "table" and held.kind == "pet" then
+		tail = "возвращён в инвентарь; в руках остался прежний питомец."
+	end
+	notify(player, true, "place", string.format("%s «%s» [%s] снят с места (%s, %d) и %s",
+		tostring(pet.name), title, tostring(pet.r), LAB_RU[factory] or factory, slot, tail), pet.r)
+	print(string.format("[KioskService] %s снял с места: %s «%s» [%s] ← %s, место %d (в инвентарь, id %s)",
+		player.Name, tostring(pet.name), title, tostring(pet.r), factory, slot, tostring(pet.id)))
+	return pet, "ok"
+end
+
+-- ═══════════════════════════════════════════════════════════════
 --  ПРОДАЖА ПИТОМЦА
 -- ═══════════════════════════════════════════════════════════════
 
@@ -427,6 +467,12 @@ local function createPlacePrompts(mapFolder: Instance?): number
 									function(player: Player)
 										KioskService.PlaceHeld(player, labKey, i)
 									end)
+								-- v8.30: обратное действие — снять питомца с места в инвентарь
+								addPrompt(pad, "TakePrompt", "Снять питомца",
+									string.format("%s · место %d", LAB_RU[labKey] or labKey, i), 0.15, 8, false,
+									function(player: Player)
+										KioskService.UnplacePet(player, labKey, i)
+									end)
 								count += 1
 							end
 						end
@@ -479,6 +525,7 @@ function KioskService.start(mapFolder: Instance?)
 		lastTake[player.UserId] = nil
 		lastOpen[player.UserId] = nil
 		lastSell[player.UserId] = nil
+		lastUnplace[player.UserId] = nil
 	end)
 
 	local hub = mapFolder and mapFolder:FindFirstChild("Hub") or nil
@@ -519,7 +566,7 @@ function KioskService.start(mapFolder: Instance?)
 		end
 	end
 
-	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
+	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d (и столько же «Снять питомца») · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
 		CFG.Version, #EGGS, eggParts, menuPoint and "подключено" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	if eggParts < #EGGS then
@@ -536,7 +583,7 @@ end
 
 function KioskService.GetStats(): any
 	return { eggsBought = stats.eggsBought, eggsOpened = stats.eggsOpened, petsPlaced = stats.petsPlaced,
-		petsSold = stats.petsSold, coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid }
+		petsUnplaced = stats.petsUnplaced, petsSold = stats.petsSold, coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid }
 end
 
 function KioskService.GetEgg(index: number): any?

@@ -2264,9 +2264,13 @@ local function kioskBuildUI()
 							for slot = 1, PETMAP.Slots.Count do
 								local sm = slots:FindFirstChild(string.format("PetSlot_%02d", slot))
 								local pad = sm and sm:FindFirstChild("SlotPad")
-								local pr = pad and pad:FindFirstChild("PlacePrompt")
-								if pr and pr:IsA("ProximityPrompt") then
-									table.insert(placePrompts, { prompt = pr, slotModel = sm, factory = factory, slot = slot, plot = plot })
+								local placePr = pad and pad:FindFirstChild("PlacePrompt")
+								local takePr = pad and pad:FindFirstChild("TakePrompt")
+								if (placePr and placePr:IsA("ProximityPrompt")) or (takePr and takePr:IsA("ProximityPrompt")) then
+									table.insert(placePrompts, {
+										place = placePr, take = takePr,
+										slotModel = sm, factory = factory, slot = slot, plot = plot,
+									})
 								end
 							end
 						end
@@ -2285,20 +2289,20 @@ local function kioskBuildUI()
 		local uid = player.UserId
 		local holdingPet = type(rosterTbl.held) == "table" and rosterTbl.held.kind == "pet"
 		for _, it in ipairs(placePrompts) do
-			local want = false
-			if holdingPet and it.prompt and it.prompt.Parent then
-				local owner = it.plot:GetAttribute("OwnerUserId")
-				if owner == uid then
-					local open = it.slotModel and it.slotModel:GetAttribute("SlotOpen") == true
-					if open then
-						local bySlot = rosterTbl[it.factory]
-						local occupied = type(bySlot) == "table" and (bySlot[it.slot] ~= nil or bySlot[tostring(it.slot)] ~= nil)
-						want = not occupied
-					end
-				end
+			local owner = it.plot:GetAttribute("OwnerUserId")
+			local mine = owner == uid
+			local open = it.slotModel and it.slotModel:GetAttribute("SlotOpen") == true
+			local bySlot = rosterTbl[it.factory]
+			local occupied = type(bySlot) == "table" and (bySlot[it.slot] ~= nil or bySlot[tostring(it.slot)] ~= nil)
+			-- «Поставить питомца» — в руках питомец, место моё, открыто и пусто
+			local wantPlace = holdingPet and mine and open and not occupied
+			-- «Снять питомца» (v8.30) — место моё, открыто и занято (руки могут быть пусты или с предметом)
+			local wantTake = mine and open and occupied
+			if it.place and it.place.Parent and it.place.Enabled ~= wantPlace then
+				it.place.Enabled = wantPlace
 			end
-			if it.prompt and it.prompt.Parent and it.prompt.Enabled ~= want then
-				it.prompt.Enabled = want
+			if it.take and it.take.Parent and it.take.Enabled ~= wantTake then
+				it.take.Enabled = wantTake
 			end
 		end
 	end
