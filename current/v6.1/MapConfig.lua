@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.31-menu-on-e-and-deluxe-hatch"
+MapConfig.Version = "8.32-round-egg-and-pet-previews"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -841,7 +841,7 @@ MapConfig.Slots = {
 --    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.31-menu-on-e-and-deluxe-hatch",
+	Version = "v8.32-round-egg-and-pet-previews",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 

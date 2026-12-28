@@ -1157,18 +1157,23 @@ local function kioskBuildUI()
 			p.TopSurface = Enum.SurfaceType.Smooth
 			p.BottomSurface = Enum.SurfaceType.Smooth
 			local rot = opts.rot or CFrame.new()
+			-- v8.32: яйцо менее вытянутое — высота сжата к центру (y=1.5) в 0.8 раза
+			-- (высота/ширина ≈ 1.24 вместо 1.56); центр и линия раскола не сдвигаются
+			local SQUASH = 0.8
+			local py = 1.5 + (pos.Y - 1.5) * SQUASH
 			if shape == "ball" then
 				p.Shape = Enum.PartType.Ball
-				p.Size = size
-				p.CFrame = CFrame.new(pos) * rot
+				p.Size = Vector3.new(size.X, size.Y * SQUASH, size.Z)
+				p.CFrame = CFrame.new(pos.X, py, pos.Z) * rot
 			elseif shape == "cyl" then
 				p.Shape = Enum.PartType.Cylinder
-				p.Size = Vector3.new(size.X, size.Y, size.Z) -- X = высота (ось цилиндра)
-				p.CFrame = CFrame.new(pos) * rot * CFrame.Angles(0, 0, math.rad(90))
+				-- X — высота (ось цилиндра), Y/Z — диаметр
+				p.Size = Vector3.new(size.X * SQUASH, size.Y, size.Z)
+				p.CFrame = CFrame.new(pos.X, py, pos.Z) * rot * CFrame.Angles(0, 0, math.rad(90))
 			else
 				p.Shape = Enum.PartType.Block
-				p.Size = size
-				p.CFrame = CFrame.new(pos) * rot
+				p.Size = Vector3.new(size.X, size.Y * SQUASH, size.Z)
+				p.CFrame = CFrame.new(pos.X, py, pos.Z) * rot
 			end
 			p.Transparency = opts.transparency or 0
 			if opts.crack then
@@ -1182,6 +1187,120 @@ local function kioskBuildUI()
 		model.WorldPivot = CFrame.new(0, 1.5, 0)
 		model.Parent = parent
 		return model
+	end
+
+	-- ═══════════════════════════════════════════════════════════
+	--  v8.32: ПРЕВЬЮ ВНЕШНЕГО ВИДА В ИНВЕНТАРЕ И ОКНЕ ВЫЛУПЛЕНИЯ.
+	--  ViewportFrame + WorldModel; модели те же, что в мире: питомец —
+	--  тело, глаза, детали вида (addPatronFeatures), аура/корона/крылья
+	--  ступени; яйцо — та же модель из рецепта EggRecipe.
+	-- ═══════════════════════════════════════════════════════════
+	local function buildPetLook(pet: any): Model?
+		local patron = type(pet) == "table" and findPatron(pet.sp) or nil
+		if not patron then return nil end
+		local rar = RAR[pet.r] or RAR.Common
+		local order = PETCFG.RarityOrder or { "Common" }
+		local stage = math.clamp(math.floor(tonumber(rar and rar.stage) or 0), 0, math.max(#order - 1, 0))
+		local model = Instance.new("Model")
+		model.Name = "PetLook"
+		local body = Instance.new("Part")
+		body.Name = "Body"
+		body.Shape = Enum.PartType.Ball
+		body.Size = Vector3.new(2.2, 2.2, 2.2)
+		body.Color = patron.body
+		body.Material = Enum.Material.SmoothPlastic
+		body.Anchored = true
+		body.CanCollide = false
+		body.CanQuery = false
+		body.CanTouch = false
+		body.CastShadow = false
+		body.CFrame = CFrame.new()
+		body.Parent = model
+		for _, sx in ipairs({ -0.55, 0.55 }) do
+			local eye = Instance.new("Part")
+			eye.Name = if sx < 0 then "EyeL" else "EyeR"
+			eye.Shape = Enum.PartType.Ball
+			eye.Size = Vector3.new(0.34, 0.34, 0.34)
+			eye.Color = Color3.new(0, 0, 0)
+			eye.Anchored = true
+			eye.CanCollide = false
+			eye.CanQuery = false
+			eye.CanTouch = false
+			eye.CastShadow = false
+			eye.CFrame = body.CFrame * CFrame.new(sx, 0.25, -1.0)
+			eye.Parent = model
+		end
+		addPatronFeatures(model, body, patron)
+		local function stagePart(name: string, partShape: Enum.PartType, size: Vector3, color: Color3,
+			material: Enum.Material, transparency: number, rel: CFrame)
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Shape = partShape
+			p.Size = size
+			p.Color = color
+			p.Material = material
+			p.Transparency = transparency
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.CFrame = body.CFrame * rel
+			p.Parent = model
+			return p
+		end
+		if stage >= 2 then
+			local auraD = 2.95 + 0.12 * stage
+			stagePart("Aura", Enum.PartType.Ball, Vector3.new(auraD, auraD, auraD), rar.color, Enum.Material.Neon, 0.86, CFrame.new(0, 0, 0))
+		end
+		if stage >= 3 then
+			local cy = (CROWN_Y[patron.shape] or 1.42)
+			local gold = Color3.fromHex("#FFD24A")
+			stagePart("Crown", Enum.PartType.Cylinder, Vector3.new(0.3, 0.95, 0.95), gold, Enum.Material.Metal, 0, CFrame.new(0, cy, 0) * CFrame.Angles(0, 0, math.rad(90)))
+			stagePart("CrownSpike", Enum.PartType.Ball, Vector3.new(0.24, 0.24, 0.24), gold, Enum.Material.Neon, 0, CFrame.new(0, cy + 0.28, 0))
+			stagePart("CrownGem", Enum.PartType.Ball, Vector3.new(0.22, 0.22, 0.22), rar.color, Enum.Material.Neon, 0, CFrame.new(0, cy + 0.02, -0.42))
+		end
+		if stage >= 4 then
+			for _, sx in ipairs({ -1, 1 }) do
+				stagePart("Wing", Enum.PartType.Block, Vector3.new(1.15, 0.55, 0.26), rar.color, Enum.Material.Neon, 0.2, CFrame.new(sx * 1.28, 0.52, 0.5) * CFrame.Angles(0, 0, math.rad(sx * 28)))
+			end
+		end
+		model.WorldPivot = CFrame.new(0, 0, 0)
+		return model
+	end
+
+	-- ViewportFrame с моделью: kind = "pet" (data — питомец) или "egg" (data — ступень/rarity)
+	local function makePreview(kind: string, data: any, sizePx: number, parent: Instance, pos: UDim2): ViewportFrame
+		local vp = Instance.new("ViewportFrame")
+		vp.Name = "Preview"
+		vp.Position = pos
+		vp.Size = UDim2.fromOffset(sizePx, sizePx)
+		vp.BackgroundColor3 = Color3.fromHex("#10141F")
+		vp.BackgroundTransparency = 0.25
+		vp.BorderSizePixel = 0
+		vp.Ambient = Color3.fromRGB(190, 190, 205)
+		vp.LightColor = Color3.fromRGB(255, 250, 240)
+		vp.LightDirection = Vector3.new(0.35, -0.9, -0.8)
+		vp.Parent = parent
+		addCorner(vp, 9)
+		local world = Instance.new("WorldModel")
+		world.Name = "World"
+		world.Parent = vp
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 38
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+		if kind == "pet" then
+			local look = buildPetLook(data)
+			if look then
+				look.Parent = world
+				cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.75, -7.8), Vector3.new(0, 0.55, 0))
+			end
+		else
+			buildEggModel(data, "full", false, world)
+			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.65, -5.4), Vector3.new(0, 1.55, 0))
+		end
+		return vp
 	end
 
 	-- ── уведомления (toast) сверху экрана
@@ -1474,9 +1593,17 @@ local function kioskBuildUI()
 				petTitle(p), tostring(p.r), math.floor(petPct(p, bonus) + 0.5))
 		end
 		newStripe(hRow, heldColor)
-		local hName = newLabel(hRow, "Name", UDim2.new(0, 20, 0, 5), UDim2.new(1, -150, 0, 26), Enum.Font.FredokaOne, heldColor)
+		-- v8.32: внешний вид предмета в руках (питомец или яйцо)
+		if type(held) == "table" then
+			if held.kind == "pet" and type(held.pet) == "table" then
+				makePreview("pet", held.pet, 50, hRow, UDim2.new(0, 15, 0, 5))
+			elseif held.kind == "egg" then
+				makePreview("egg", held.rarity, 50, hRow, UDim2.new(0, 15, 0, 5))
+			end
+		end
+		local hName = newLabel(hRow, "Name", UDim2.new(0, 74, 0, 5), UDim2.new(1, -204, 0, 26), Enum.Font.FredokaOne, heldColor)
 		hName.Text = heldName
-		local hSub = newLabel(hRow, "Sub", UDim2.new(0, 20, 0, 32), UDim2.new(1, -150, 0, 22), Enum.Font.Gotham, MUTED)
+		local hSub = newLabel(hRow, "Sub", UDim2.new(0, 74, 0, 32), UDim2.new(1, -204, 0, 22), Enum.Font.Gotham, MUTED)
 		hSub.Text = heldSub
 		if type(held) == "table" then
 			local putBtn = newButton(hRow, "Put", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(108, 38),
@@ -1505,9 +1632,10 @@ local function kioskBuildUI()
 				row.Parent = bagScroll
 				addCorner(row, 10)
 				newStripe(row, egg.color)
-				local nameLbl = newLabel(row, "Name", UDim2.new(0, 20, 0, 4), UDim2.new(1, -150, 0, 26), Enum.Font.FredokaOne, egg.color)
+				makePreview("egg", egg.rarity, 46, row, UDim2.new(0, 16, 0, 4))
+				local nameLbl = newLabel(row, "Name", UDim2.new(0, 68, 0, 4), UDim2.new(1, -198, 0, 26), Enum.Font.FredokaOne, egg.color)
 				nameLbl.Text = string.format("Яйцо «%s» ×%d", tostring(egg.name), count)
-				local subLbl = newLabel(row, "Sub", UDim2.new(0, 20, 0, 29), UDim2.new(1, -150, 0, 20), Enum.Font.Gotham, MUTED)
+				local subLbl = newLabel(row, "Sub", UDim2.new(0, 68, 0, 29), UDim2.new(1, -198, 0, 20), Enum.Font.Gotham, MUTED)
 				subLbl.Text = string.format("питомец ступени %s · «Взять» → ЛКМ", tostring(rar and egg.rarity or "?"))
 				local btn = newButton(row, "Take", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(112, 38),
 					Vector2.new(1, 0.5), GREEN, DARK, "Взять")
@@ -1539,9 +1667,11 @@ local function kioskBuildUI()
 				row.Parent = bagScroll
 				addCorner(row, 10)
 				newStripe(row, rar.color)
-				local nameLbl = newLabel(row, "Name", UDim2.new(0, 20, 0, 5), UDim2.new(1, -150, 0, 26), Enum.Font.FredokaOne, rar.color)
+				-- v8.32: внешний вид животного (модель питомца в ViewportFrame)
+				makePreview("pet", p, 50, row, UDim2.new(0, 15, 0, 4))
+				local nameLbl = newLabel(row, "Name", UDim2.new(0, 72, 0, 5), UDim2.new(1, -202, 0, 26), Enum.Font.FredokaOne, rar.color)
 				nameLbl.Text = string.format("%s · Ур.%d", tostring(p.name), math.floor(tonumber(p.lvl) or 1))
-				local subLbl = newLabel(row, "Sub", UDim2.new(0, 20, 0, 31), UDim2.new(1, -150, 0, 21), Enum.Font.Gotham, MUTED)
+				local subLbl = newLabel(row, "Sub", UDim2.new(0, 72, 0, 31), UDim2.new(1, -202, 0, 21), Enum.Font.Gotham, MUTED)
 				subLbl.Text = string.format("«%s» · %s · %d%%", petTitle(p), tostring(p.r), math.floor(petPct(p, bonus) + 0.5))
 				local btn = newButton(row, "Take", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(112, 38),
 					Vector2.new(1, 0.5), GREEN, DARK, "Взять")
@@ -1806,7 +1936,7 @@ local function kioskBuildUI()
 	hatchCard.Name = "Card"
 	hatchCard.AnchorPoint = Vector2.new(0.5, 0.5)
 	hatchCard.Position = UDim2.fromScale(0.5, 0.5)
-	hatchCard.Size = UDim2.fromOffset(580, 470)
+	hatchCard.Size = UDim2.fromOffset(580, 600)
 	hatchCard.BackgroundColor3 = PANEL
 	hatchCard.BorderSizePixel = 0
 	hatchCard.Visible = false
@@ -1817,19 +1947,20 @@ local function kioskBuildUI()
 	hatchCardScale.Scale = 1
 	hatchCardScale.Parent = hatchCard
 
-	local hTitle = newLabel(hatchCard, "Title", UDim2.new(0, 20, 0, 24), UDim2.new(1, -40, 0, 32),
+	-- v8.32: окно питомца — внешний вид вылупившегося животного (ViewportFrame)
+	local hTitle = newLabel(hatchCard, "Title", UDim2.new(0, 20, 0, 194), UDim2.new(1, -40, 0, 30),
 		Enum.Font.FredokaOne, GOLD, Enum.TextXAlignment.Center)
 	hTitle.Text = "ВЫЛУПИЛСЯ ПИТОМЕЦ!"
-	local hName = newLabel(hatchCard, "Name", UDim2.new(0, 20, 0, 64), UDim2.new(1, -40, 0, 54),
+	local hName = newLabel(hatchCard, "Name", UDim2.new(0, 20, 0, 228), UDim2.new(1, -40, 0, 50),
 		Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
-	local hSub = newLabel(hatchCard, "Sub", UDim2.new(0, 20, 0, 122), UDim2.new(1, -40, 0, 34),
+	local hSub = newLabel(hatchCard, "Sub", UDim2.new(0, 20, 0, 280), UDim2.new(1, -40, 0, 32),
 		Enum.Font.GothamBold, CREAM, Enum.TextXAlignment.Center)
-	local hInfo = newLabel(hatchCard, "Info", UDim2.new(0, 20, 0, 158), UDim2.new(1, -40, 0, 28),
+	local hInfo = newLabel(hatchCard, "Info", UDim2.new(0, 20, 0, 314), UDim2.new(1, -40, 0, 26),
 		Enum.Font.Gotham, MUTED, Enum.TextXAlignment.Center)
-	local hPlace = newLabel(hatchCard, "Place", UDim2.new(0, 20, 0, 196), UDim2.new(1, -40, 0, 28),
+	local hPlace = newLabel(hatchCard, "Place", UDim2.new(0, 20, 0, 344), UDim2.new(1, -40, 0, 26),
 		Enum.Font.GothamBold, Color3.fromHex("#FFE2A0"), Enum.TextXAlignment.Center)
 	hPlace.Text = "Питомец добавлен в инвентарь"
-	local hIncome = newLabel(hatchCard, "Income", UDim2.new(0, 20, 0, 230), UDim2.new(1, -40, 0, 26),
+	local hIncome = newLabel(hatchCard, "Income", UDim2.new(0, 20, 0, 374), UDim2.new(1, -40, 0, 26),
 		Enum.Font.Gotham, GREEN, Enum.TextXAlignment.Center)
 	hIncome.Text = "Возьмите его (клавиша I или быстрый слот 1…0) и поставьте на свободное место (E)"
 	local hTake = newButton(hatchCard, "Take", UDim2.new(0.5, 0, 1, -70), UDim2.fromOffset(240, 50),
@@ -1900,6 +2031,11 @@ local function kioskBuildUI()
 		hName.Text = string.format("%s · Ур.%d", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1)
 		hSub.Text = string.format("«%s»", tostring(pet.title or ""))
 		hInfo.Text = string.format("%s · %d%% производительности", rarity, math.floor((tonumber(pet.pct) or 0) + 0.5))
+		-- v8.32: внешний вид вылупившегося животного в окне карточки
+		local oldLook = hatchCard:FindFirstChild("HatchLook")
+		if oldLook then oldLook:Destroy() end
+		local lookVp = makePreview("pet", { sp = pet.sp, r = rarity }, 168, hatchCard, UDim2.new(0.5, -84, 0, 12))
+		lookVp.Name = "HatchLook"
 		hatchGui.Enabled = true
 
 		local cam = workspace.CurrentCamera
