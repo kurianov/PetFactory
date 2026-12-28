@@ -59,6 +59,7 @@ local PetService = require(ServerScriptService.PetService)
 local VaultService = {}
 
 local V = MapConfig.Vault
+local STEAL = V.Steal or {}
 local STEP = 0.05                      -- шаг цикла обновления, сек
 local UI_STEP = 0.25                   -- как часто обновляются манометр и табло
 local vaults: { [number]: any } = {}    -- индекс участка → состояние хранилища
@@ -213,6 +214,32 @@ local function collectVault(plot: Instance): any?
 	vault.doorPrompt = findPrompt(lab:FindFirstChild("VaultSwitchButton"))
 	vault.lockPrompt = findPrompt(lever)
 
+	-- v8.33: промпт ограбления на створке двери. Enabled = false на сервере;
+	-- клиент включает его локально для ЧУЖИХ игроков, когда по атрибутам
+	-- VaultOpen = true, VaultLocked = false и в хранилище есть деньги.
+	vault.stealPrompt = nil
+	vault.stealReady = 0
+	-- Хост промпта — НЕПОДВИЖНАЯ стойка петли у проёма (VaultHingePost):
+	-- створка при открытии уезжает в аннекс, и промпт на ней оказался бы
+	-- вне радиуса действия. Запасной вариант — створка/плита.
+	local doorLeaf = vaultModel:FindFirstChild("VaultDoorLeaf") or vaultModel:FindFirstChild("VaultDoorFace")
+	local stealHost = vaultModel:FindFirstChild("VaultHingePost") or doorLeaf
+	if stealHost and stealHost:IsA("BasePart") then
+		local oldSteal = stealHost:FindFirstChild("StealPrompt")
+		if oldSteal then oldSteal:Destroy() end
+		local sp = Instance.new("ProximityPrompt")
+		sp.Name = "StealPrompt"
+		sp.ActionText = "Украсть деньги"
+		sp.ObjectText = "Хранилище"
+		sp.KeyboardKeyCode = Enum.KeyCode.E
+		sp.HoldDuration = 0.7
+		sp.MaxActivationDistance = 11
+		sp.RequiresLineOfSight = false
+		sp.Enabled = false
+		sp.Parent = stealHost
+		vault.stealPrompt = sp
+	end
+
 	vault.openSlots = countOpenSlots(plot)
 	vault.income = 0 -- v8.27: доход в секунду считается от питомцев (refreshVault)
 	return vault
@@ -300,6 +327,13 @@ local function applyStatus(vault)
 	if vault.lockPrompt then
 		vault.lockPrompt.ActionText = vault.locked and "Отпереть хранилище" or "Запереть хранилище"
 	end
+	-- v8.33: атрибуты для клиента (ограбление): открыто / заперто / баланс.
+	if vault.model then
+		vault.model:SetAttribute("VaultOpen", vault.open == true)
+		vault.model:SetAttribute("VaultLocked", vault.locked == true)
+		vault.model:SetAttribute("VaultBalance", math.floor(vault.balance))
+		vault.model:SetAttribute("VaultOwnerUserId", vault.owner and vault.owner.UserId or 0)
+	end
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -386,6 +420,59 @@ local function connectPrompt(vault, prompt, action)
 	end)
 end
 
+-- v8.33: уведомление игроку (тост клиента KioskEvent) — для ограбления.
+local function notify(player: Player?, ok: boolean, text: string, rarity: string?)
+	if not (player and player.Parent) then return end
+	local remotes = ReplicatedStorage:FindFirstChild("PetFactoryRemotes")
+	local ev = remotes and remotes:FindFirstChild("KioskEvent")
+	if ev and ev:IsA("RemoteEvent") then
+		ev:FireClient(player, "toast", { ok = ok, kind = "steal", text = text, rarity = rarity })
+	end
+end
+
+-- v8.33: ОГРАБЛЕНИЕ ХРАНИЛИЩА (концепция: «из его хранилища можно украсть
+-- деньги, игрок-владелец может закрыть его на время по кнопке рядом»).
+-- Чужой игрок у открытого и незапертого хранилища забирает Steal.Percent
+-- баланса (не больше MaxSteal) в свой кошелёк. Рычаг охраны (Lockable)
+-- запирает дверь и мгновенно запрещает кражу. Повторно — через Cooldown.
+local function trySteal(vault, player: Player)
+	local S = STEAL
+	if not S.Enabled then return end
+	if isOwner(player, vault.index) then return end -- своё хранилище не грабят
+	if vault.locked then
+		notify(player, false, "Хранилище заперто — владелец включил охрану.")
+		return
+	end
+	if not vault.open then
+		notify(player, false, "Дверь хранилища закрыта — ограбление невозможно.")
+		return
+	end
+	local now = os.clock()
+	if vault.stealReady and now < vault.stealReady then
+		notify(player, false, "Охрана уже подняла тревогу — попробуйте чуть позже.")
+		return
+	end
+	if vault.balance < (S.MinBalance or 50) then
+		notify(player, false, "В хранилище слишком мало денег для кражи.")
+		return
+	end
+	local amount = math.floor(vault.balance * (S.Percent or 0.10))
+	amount = math.min(amount, math.floor(S.MaxSteal or 25000))
+	if amount < 1 then return end
+	-- сначала списываем из хранилища жертвы, потом начисляем вору
+	vault.balance = math.max(0, vault.balance - amount)
+	vault.stealReady = now + (S.Cooldown or 20)
+	VaultService.addCoins(player, amount)
+	applyContents(vault)
+	applyGauge(vault)
+	applyStatus(vault)
+	notify(player, true, string.format("Вы украли %s $ из хранилища! Успейте уйти, пока владелец не поднял тревогу.", formatCoins(amount)), "Legendary")
+	if vault.owner and vault.owner.Parent then
+		notify(vault.owner, false, string.format("Тревога! Из вашего хранилища украли %s $! Опустите рычаг охраны, чтобы запереть дверь.", formatCoins(amount)))
+	end
+	print(string.format("[VaultService] %s украл %s $ из хранилища участка %d (осталось %s $)", player.Name, formatCoins(amount), vault.index, formatCoins(vault.balance)))
+end
+
 -- ═══════════════════════════════════════════════════════════════
 --  ВЫХОД ИГРОКА: освобождение участка и обнуление хранилища
 -- ═══════════════════════════════════════════════════════════════
@@ -401,6 +488,7 @@ local function resetVault(vault)
 	vault.angle = 0
 	vault.locked = false
 	vault.owner = nil
+	vault.stealReady = 0
 	applyContents(vault)
 	applyDoor(vault)
 	applyLever(vault)
@@ -512,11 +600,15 @@ function VaultService.start(mapFolder: Instance)
 				applyStatus(vault)
 				connectPrompt(vault, vault.doorPrompt, toggleDoor)
 				connectPrompt(vault, vault.lockPrompt, toggleLock)
+				connectPrompt(vault, vault.stealPrompt, trySteal)
 				count += 1
 			end
 		end
 	end
-	print(string.format("[VaultService] Хранилищ подключено: %d", count))
+	local stealCount = 0
+	for _, vault in pairs(vaults) do if vault.stealPrompt then stealCount += 1 end end
+	print(string.format("[VaultService] Хранилищ подключено: %d · ограбление: %s", count,
+		STEAL.Enabled and string.format("%d%% баланса, от %d $, кулдаун %d с (промптов %d)", math.floor((STEAL.Percent or 0.1) * 100 + 0.5), STEAL.MinBalance or 50, STEAL.Cooldown or 20, stealCount) or "выключено"))
 
 	-- Владелец участка назначается событием PlotService: участок могут
 	-- занять и после старта сервиса.
@@ -644,6 +736,13 @@ function VaultService.spendCoins(player: Player, amount: number): boolean
 		applyStatus(vaults[index])
 	end
 	return true
+end
+
+-- v8.33: публичный вход ограбления (для тестов и будущих систем).
+-- Все проверки — внутри: чужой игрок, дверь открыта, не заперто, баланс ≥ MinBalance, кулдаун.
+function VaultService.trySteal(plotIndex: number, player: Player)
+	local vault = vaults[plotIndex]
+	if vault then trySteal(vault, player) end
 end
 
 -- Пересчитать вклад открытых мест: после покупки места доход меняется

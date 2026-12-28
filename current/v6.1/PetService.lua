@@ -80,6 +80,7 @@ local rng = Random.new()
 local roster: { [number]: any } = {}
 local remotesFolder: Folder? = nil
 local lastAction: { [number]: number } = {}
+local savePets -- forward declaration: определяется ниже, после loadPets
 
 -- DataStore в НЕопубликованном месте (локальный Studio) бросает ошибку —
 -- поэтому инициализация обёрнута в pcall (паттерн SlotService).
@@ -158,20 +159,23 @@ end
 
 -- v8.25: производительность по концепции, % :
 --   (база вида + 10% за каждую ступень редкости + бонус исследований) × (1 + 10% × (ур − 1))
-function PetService.GetPetProductivity(pet: any, researchBonusPct: number?): number
+function PetService.GetPetProductivity(pet: any, researchBonusPct: number?, boostMult: number?): number
 	if type(pet) ~= "table" then return 0 end
 	local patron = findPatron(pet.sp)
 	if not patron then return 0 end
 	local stage = rarityStage(pet)
 	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, CFG.MaxLevel)
 	local bonus = math.clamp(tonumber(researchBonusPct) or 0, 0, CFG.ResearchBonusMaxPct or 0)
-	local basePct = (patron.basePct or 0) + (CFG.RarityBonusPct or 10) * stage + bonus
-	return basePct * (1 + CFG.LevelGain * (lvl - 1))
+	-- v8.33: ДНК-улучшение магазина — постоянный +10% к базе этого питомца
+	local dnaBonus = math.clamp(tonumber(pet.bonus) or 0, 0, CFG.DnaUpgradeBonusPct or 10)
+	local basePct = (patron.basePct or 0) + (CFG.RarityBonusPct or 10) * stage + bonus + dnaBonus
+	local mult = tonumber(boostMult) or 1
+	return basePct * (1 + CFG.LevelGain * (lvl - 1)) * mult
 end
 
 -- Мощность для экономики цехов: 10% производительности = 1.0 (PowerPerPct 0.1).
-function PetService.GetPetPower(pet: any, researchBonusPct: number?): number
-	return CFG.BasePower * PetService.GetPetProductivity(pet, researchBonusPct) * (CFG.PowerPerPct or 0.1)
+function PetService.GetPetPower(pet: any, researchBonusPct: number?, boostMult: number?): number
+	return CFG.BasePower * PetService.GetPetProductivity(pet, researchBonusPct, boostMult) * (CFG.PowerPerPct or 0.1)
 end
 
 -- Название питомца на его ступени эволюции (концепция: имя меняется при эволюции).
@@ -192,11 +196,69 @@ function PetService.GetNextRarity(rarity: any): string?
 	return nil
 end
 
+-- v8.33: БУСТЫ МАГАЗИНА (донат-модель концепции). Сроки хранятся в сейве
+-- питомцев: pets.boosts = { research = unix-время окончания, vip = unix }.
+local BOOST_KEYS = { research = "ResearchBoost", vip = "VipBoost" }
+local function boostCfg(name: any): any?
+	if type(MapConfig.Shop) == "table" then return MapConfig.Shop[name] end
+	return nil
+end
+
+-- Множитель бустов: 1 + 0.05 (активен буст исследования) + 0.20 (активен VIP Буст).
+function PetService.GetBoostMult(player: Player?, now: number?): number
+	local st = player and roster[player.UserId]
+	if not st then return 1 end
+	local t = now or os.time()
+	local boosts = st.pets.boosts
+	local mult = 1
+	if type(boosts) == "table" then
+		for key, cfgName in pairs(BOOST_KEYS) do
+			local untilT = tonumber(boosts[key]) or 0
+			if untilT > t then
+				local cfg = boostCfg(cfgName)
+				mult += (cfg and tonumber(cfg.mult)) or 0
+			end
+		end
+	end
+	return mult
+end
+
+-- Сроки бустов (unix-время окончания): { research = 0|unix, vip = 0|unix }.
+function PetService.GetBoosts(player: Player?): any
+	local st = player and roster[player.UserId]
+	local out = { research = 0, vip = 0 }
+	local boosts = st and st.pets and st.pets.boosts
+	if type(boosts) == "table" then
+		out.research = tonumber(boosts.research) or 0
+		out.vip = tonumber(boosts.vip) or 0
+	end
+	return out
+end
+
+function PetService.GetBoostLeft(player: Player?, key: string): number
+	local boosts = PetService.GetBoosts(player)
+	return math.max(0, (tonumber(boosts[key]) or 0) - os.time())
+end
+
+-- Продлить буст key ("research"|"vip") на seconds секунд (складывается с остатком).
+function PetService.AddBoost(player: Player?, key: string, seconds: number): number
+	local st = player and roster[player.UserId]
+	if not st or not BOOST_KEYS[key] then return 0 end
+	if type(st.pets.boosts) ~= "table" then st.pets.boosts = { research = 0, vip = 0 } end
+	local now = os.time()
+	local base = math.max(now, tonumber(st.pets.boosts[key]) or 0)
+	st.pets.boosts[key] = base + math.max(1, math.floor(seconds))
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return st.pets.boosts[key]
+end
+
 local function sumPower(st, factory: string): number
 	local s = 0
 	local bonus = (st and st.researchBonus) or 0
+	local mult = PetService.GetBoostMult(st and st.player)
 	for _, pet in pairs((st and st.pets and st.pets[factory]) or {}) do
-		s += PetService.GetPetPower(pet, bonus)
+		s += PetService.GetPetPower(pet, bonus, mult)
 	end
 	return s
 end
@@ -205,8 +267,9 @@ end
 local function sumPct(st, factory: string): number
 	local s = 0
 	local bonus = (st and st.researchBonus) or 0
+	local mult = PetService.GetBoostMult(st and st.player)
 	for _, pet in pairs((st and st.pets and st.pets[factory]) or {}) do
-		s += PetService.GetPetProductivity(pet, bonus)
+		s += PetService.GetPetProductivity(pet, bonus, mult)
 	end
 	return s
 end
@@ -234,6 +297,13 @@ end
 
 function PetService.GetDnaPerSec(player: Player?): number
 	return PetService.GetPctSum(player, "Upgrade") * (CFG.DnaPerPctPerSec or 0)
+end
+
+-- v8.33: суммарная производительность всех питомцев игрока (рейтинг фабрик).
+function PetService.GetTotalPct(player: Player?): number
+	local st = player and roster[player.UserId]
+	if not st then return 0 end
+	return sumPct(st, "Money") + sumPct(st, "Research") + sumPct(st, "Upgrade")
 end
 
 -- Устаревшие множители (v6.2–v8.26): в v8.27 доход считается напрямую от
@@ -279,8 +349,6 @@ end
 -- ═══════════════════════════════════════════════════════════════
 --  ДНК-ПРОКАЧКА (биологическая лаборатория, концепция v8.25)
 -- ═══════════════════════════════════════════════════════════════
-
-local savePets -- forward declaration: определяется ниже, после loadPets
 
 -- v8.27: ДНК в leaderstats (видно в списке игроков как «DNA»).
 local function ensureDnaValue(player: Player?, dna: number)
@@ -373,6 +441,21 @@ function PetService.EvolvePet(player: Player, factory: string, slot: number): (b
 	return true, "ok"
 end
 
+-- v8.33: «ДНК-улучшение» магазина (Shop.DnaUpgrade) — питомцу в руках
+-- постоянный +10% к базе (один раз на питомца). Возвращает (pet, "ok") | (nil, reason).
+function PetService.ApplyDnaUpgrade(player: Player?): (any?, string)
+	local st = player and roster[player.UserId]
+	if not st then return nil, "no_session" end
+	local held = st.pets.held
+	if type(held) ~= "table" or held.kind ~= "pet" or type(held.pet) ~= "table" then return nil, "hold_pet" end
+	local maxBonus = CFG.DnaUpgradeBonusPct or 10
+	if (tonumber(held.pet.bonus) or 0) >= maxBonus then return nil, "already_upgraded" end
+	held.pet.bonus = maxBonus
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return held.pet, "ok"
+end
+
 -- ═══════════════════════════════════════════════════════════════
 --  СОХРАНЕНИЕ
 -- ═══════════════════════════════════════════════════════════════
@@ -457,6 +540,35 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 					pet.born = os.time()
 					fixed += 1
 				end
+				-- v8.33: бонус ДНК-улучшения (0..DnaUpgradeBonusPct) — только валидное число
+				if pet.bonus ~= nil and (type(pet.bonus) ~= "number" or pet.bonus <= 0 or pet.bonus > (CFG.DnaUpgradeBonusPct or 10)) then
+					pet.bonus = nil
+					fixed += 1
+				end
+			end
+		end
+	end
+
+	-- v8.33: сроки бустов магазина и коллекция музея (sp:rarity = true).
+	if type(pets.boosts) ~= "table" then
+		pets.boosts = { research = 0, vip = 0 } -- новый игрок: бустов нет — норма
+	else
+		for _, k in ipairs({ "research", "vip" }) do
+			local v = tonumber(pets.boosts[k])
+			if not v or v < 0 then
+				pets.boosts[k] = 0
+				fixed += 1
+			end
+		end
+	end
+	if type(pets.collection) ~= "table" then
+		pets.collection = {}
+	else
+		for code in pairs(pets.collection) do
+			local sp, r = string.match(tostring(code), "^([%a]+):([%a]+)$")
+			if not (sp and r and CFG.Rarities[r] ~= nil and isSpecies("Money", sp)) then
+				pets.collection[code] = nil
+				fixed += 1
 			end
 		end
 	end
@@ -482,6 +594,13 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 		if type(p.born) ~= "number" then
 			p.born = os.time()
 			fixed += 1
+		end
+		if p.bonus ~= nil and (type(p.bonus) ~= "number" or p.bonus <= 0 or p.bonus > (CFG.DnaUpgradeBonusPct or 10)) then
+			p.bonus = nil
+			fixed += 1
+		end
+		if type(p.id) == "number" and type(pets.collection) == "table" then
+			pets.collection[p.sp .. ":" .. p.r] = true
 		end
 		return true
 	end
@@ -686,6 +805,26 @@ end
 --  РЕПЛИКАЦИЯ РОСТЕРА КЛИЕНТУ (JSON в StringValue)
 -- ═══════════════════════════════════════════════════════════════
 
+-- v8.33: leaderstats.Power — рейтинг фабрики (суммарная производительность
+-- всех питомцев игрока, %); виден в списке игроков Roblox.
+local function ensurePowerValue(player: Player?, power: number)
+	if not player or not player.Parent then return end
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+	local v = stats:FindFirstChild("Power")
+	if not v then
+		v = Instance.new("IntValue")
+		v.Name = "Power"
+		v.Parent = stats
+	end
+	local whole = math.floor(tonumber(power) or 0)
+	if v.Value ~= whole then v.Value = whole end
+end
+
 function PetService.Publish(player: Player)
 	local st = roster[player.UserId]
 	if not st or not remotesFolder then return end
@@ -698,14 +837,32 @@ function PetService.Publish(player: Player)
 	-- v8.25: в JSON кроме цехов — ДНК и бонус исследований (для подписи % на клиенте).
 	-- v8.27: ещё и купленные неоткрытые яйца (eggs[rarity] = количество).
 	-- v8.28: инвентарь — bag (вылупленные питомцы) и held (предмет в руках).
+	-- v8.33: сроки бустов магазина (boosts = unix), коллекция музея (collection)
+	-- и рейтинг фабрики (power = суммарная производительность, %).
+	local totalPct = PetService.GetTotalPct(player)
 	local payload = {
 		Money = st.pets.Money, Research = st.pets.Research, Upgrade = st.pets.Upgrade,
 		dna = PetService.GetDna(player), bonus = st.researchBonus or 0,
 		eggs = st.pets.eggs or {},
 		bag = st.pets.bag or {},
 		held = st.pets.held,
+		boosts = PetService.GetBoosts(player),
+		collection = st.pets.collection or {},
+		power = math.floor(totalPct + 0.5),
 	}
 	sv.Value = HttpService:JSONEncode(payload)
+	ensurePowerValue(player, totalPct)
+end
+
+-- v8.33: коллекция музея (копия): { ["Cat:Common"] = true, ... }.
+function PetService.GetCollection(player: Player?): any
+	local out = {}
+	local st = player and roster[player.UserId]
+	local col = st and st.pets and st.pets.collection
+	if type(col) == "table" then
+		for code, v in pairs(col) do if v then out[code] = true end end
+	end
+	return out
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -890,6 +1047,9 @@ local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: 
 		born = os.time(),
 	}
 	table.insert(bag, pet)
+	-- v8.33: коллекция музея — каждый вылупленный вид попадает в альбом
+	if type(st.pets.collection) ~= "table" then st.pets.collection = {} end
+	st.pets.collection[patron.id .. ":" .. rarity] = true
 	return pet
 end
 
@@ -963,6 +1123,40 @@ function PetService.UnplacePet(player: Player, factory: any, slot: any): (any?, 
 	savePets(player.UserId)
 	PetService.Publish(player)
 	return pet, "ok"
+end
+
+-- v8.33: ОБМЕН ПИТОМЦАМИ (трейдинг, концепция «обмен лучшими с друзьями»).
+-- Оба питомца лежат в сумках (bag) игроков A и B. Сначала оба изымаются,
+-- затем каждый переезжает к новому хозяину с новым id (без конфликтов);
+-- коллекция музея нового владельца пополняется. Возвращает
+-- (petОтA_для_B, petОтB_для_A, "ok") или (nil, nil, reason).
+function PetService.SwapBagPets(playerA: Player?, idA: any, playerB: Player?, idB: any): (any?, any?, string)
+	if not (playerA and playerB) or playerA == playerB then return nil, nil, "bad_players" end
+	local stA, stB = roster[playerA.UserId], roster[playerB.UserId]
+	if not (stA and stB) then return nil, nil, "no_session" end
+	local idxA, idxB = nil, nil
+	for i, p in ipairs(stA.pets.bag or {}) do
+		if type(p) == "table" and p.id == idA then idxA = i break end
+	end
+	for i, p in ipairs(stB.pets.bag or {}) do
+		if type(p) == "table" and p.id == idB then idxB = i break end
+	end
+	if not idxA or not idxB then return nil, nil, "pet_missing" end
+	local petFromA = table.remove(stA.pets.bag, idxA)
+	local petFromB = table.remove(stB.pets.bag, idxB)
+	petFromA.id = maxPetId(stB) + 1
+	petFromB.id = maxPetId(stA) + 1
+	table.insert(stB.pets.bag, petFromA)
+	table.insert(stA.pets.bag, petFromB)
+	if type(stB.pets.collection) ~= "table" then stB.pets.collection = {} end
+	if type(stA.pets.collection) ~= "table" then stA.pets.collection = {} end
+	stB.pets.collection[petFromA.sp .. ":" .. petFromA.r] = true
+	stA.pets.collection[petFromB.sp .. ":" .. petFromB.r] = true
+	savePets(playerA.UserId)
+	savePets(playerB.UserId)
+	PetService.Publish(playerA)
+	PetService.Publish(playerB)
+	return petFromA, petFromB, "ok"
 end
 
 -- ═══════════════════════════════════════════════════════════════

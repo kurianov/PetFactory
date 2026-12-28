@@ -425,4 +425,11 @@ function ResearchService.setProgress(plotIndex: number, fraction: number)
 	applyVisuals(lab)
 end
 
+-- v8.33: данные журнала исследований для клиента (KioskService).
+function ResearchService.getLabInfo(plotIndex: number): any?
+	local lab = labs[plotIndex]
+	if not lab then return nil end
+	return { techs = lab.techs or 0, progress = lab.progress or 0, points = lab.points or 0 }
+end
+
 return ResearchService

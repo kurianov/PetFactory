@@ -45,10 +45,13 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local MapConfig = require(ReplicatedStorage.Shared.MapConfig)
 local PetService = require(script.Parent.PetService)
 local VaultService = require(script.Parent.VaultService)
+local ResearchService = require(script.Parent.ResearchService)
+local PlotService = require(script.Parent.PlotService)
 
 local CFG = MapConfig.Pets
 local EGGS = MapConfig.Thresholds.Eggs or {}
@@ -66,6 +69,11 @@ local lastTake: { [number]: number } = {}
 local lastOpen: { [number]: number } = {}
 local lastSell: { [number]: number } = {}
 local lastUnplace: { [number]: number } = {}
+local lastEvolve: { [number]: number } = {}   -- v8.33: уровень/эволюция за ДНК
+local lastBoost: { [number]: number } = {}    -- v8.33: покупки в магазине улучшений
+local lastTradeAction: { [number]: number } = {}
+local trades: { [string]: any } = {}          -- v8.33: сессии обмена питомцами
+local invites: { [number]: any } = {}         -- v8.33: приглашения на обмен (targetUserId → { from, at })
 local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsUnplaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0 }
 
 local BUY_COOLDOWN = 0.35   -- сек между покупками яиц одним игроком
@@ -73,6 +81,11 @@ local TAKE_COOLDOWN = 0.25  -- сек между «Взять»/«Убрать»
 local OPEN_COOLDOWN = 0.5   -- сек между открытиями яиц одним игроком
 local SELL_COOLDOWN = 0.25  -- сек между продажами одним игроком
 local UNPLACE_COOLDOWN = 0.25 -- сек между снятием питомцев с мест
+local EVOLVE_COOLDOWN = 0.25 -- v8.33: сек между уровнем/эволюцией питомца
+local BOOST_COOLDOWN = 0.30  -- v8.33: сек между покупками в магазине
+local TRADE_RANGE = 45       -- v8.33: студов между игроками для обмена
+local TRADE_NEARBY = 60      -- v8.33: кого показывать в списке «рядом» на бирже
+local INVITE_TTL = 30        -- v8.33: секунд живёт приглашение на обмен
 local LAB_RU = { Money = "Банк", Research = "Лаборатория", Upgrade = "Башня ДНК" }
 local FACTORIES = { "Money", "Research", "Upgrade" }
 
@@ -416,6 +429,461 @@ function KioskService.GetSellList(player: Player): { any }
 end
 
 -- ═══════════════════════════════════════════════════════════════
+--  v8.33: ЛАБОРАТОРИЯ ЭВОЛЮЦИИ (Башня ДНК): уровень и эволюция за ДНК
+-- ═══════════════════════════════════════════════════════════════
+
+local function costLine(cost: number, dna: number): string
+	if cost <= 0 then return "максимум" end
+	if dna < cost then return string.format("нужно %s ДНК (есть %s)", fmt(cost), fmt(dna)) end
+	return string.format("%s ДНК", fmt(cost))
+end
+
+-- Повысить уровень питомца на месте factory/slot за ДНК (+10% производительности).
+function KioskService.UpgradePet(player: Player, factory: any, slot: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "bio", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if factory ~= "Upgrade" then
+		notify(player, false, "bio", "Уровень повышается только в Башне ДНК (биолаборатории).")
+		return false, "bad_factory"
+	end
+	if tooFast(lastEvolve, player, EVOLVE_COOLDOWN) then return false, "too_fast" end
+	local pet = PetService.GetPet(player, factory, slot)
+	if type(pet) ~= "table" then
+		notify(player, false, "bio", "На этом месте нет питомца.")
+		return false, "empty"
+	end
+	local lvlBefore = math.floor(tonumber(pet.lvl) or 1)
+	local cost = PetService.GetLevelUpCost(pet)
+	local dna = PetService.GetDna(player)
+	local ok, why = PetService.UpgradePet(player, factory, slot)
+	if not ok then
+		local msg = ({
+			max_level = "У питомца уже максимальный уровень (" .. tostring(CFG.MaxLevel) .. ").",
+			not_enough_dna = string.format("Не хватает ДНК: уровень %d → %d стоит %s ДНК, у вас %s.", lvlBefore, lvlBefore + 1, fmt(cost), fmt(dna)),
+			empty = "На этом месте нет питомца.",
+		})[why] or "Не удалось повысить уровень."
+		notify(player, false, "bio", msg)
+		return false, why or "failed"
+	end
+	local after = PetService.GetPet(player, factory, slot)
+	local pct = PetService.GetPetProductivity(after, PetService.GetResearchBonus(player), PetService.GetBoostMult(player))
+	notify(player, true, "bio", string.format("%s «%s» — уровень %d! +10%% к производительности, теперь %d%%.",
+		tostring(after.name), PetService.GetPetTitle(after), after.lvl, math.floor(pct + 0.5)), after.r)
+	return true, "ok"
+end
+
+-- Эволюция питомца на месте factory/slot: следующая ступень (+10%, новый вид и имя) за ДНК.
+function KioskService.EvolvePet(player: Player, factory: any, slot: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "bio", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if factory ~= "Upgrade" then
+		notify(player, false, "bio", "Эволюция проходит только в Башне ДНК (биолаборатории).")
+		return false, "bad_factory"
+	end
+	if tooFast(lastEvolve, player, EVOLVE_COOLDOWN) then return false, "too_fast" end
+	local pet = PetService.GetPet(player, factory, slot)
+	if type(pet) ~= "table" then
+		notify(player, false, "bio", "На этом месте нет питомца.")
+		return false, "empty"
+	end
+	local nxt = PetService.GetNextRarity(pet.r)
+	if not nxt then
+		notify(player, false, "bio", "Это уже высшая ступень — Mythical!")
+		return false, "max_rarity"
+	end
+	local cost = PetService.GetEvolveCost(pet)
+	local dna = PetService.GetDna(player)
+	local ok, why = PetService.EvolvePet(player, factory, slot)
+	if not ok then
+		local msg = ({
+			max_rarity = "Это уже высшая ступень — Mythical!",
+			not_enough_dna = string.format("Не хватает ДНК: эволюция %s → %s стоит %s ДНК, у вас %s.", tostring(pet.r), tostring(nxt), fmt(cost), fmt(dna)),
+			empty = "На этом месте нет питомца.",
+		})[why] or "Не удалось эволюционировать питомца."
+		notify(player, false, "bio", msg)
+		return false, why or "failed"
+	end
+	local after = PetService.GetPet(player, factory, slot)
+	local pct = PetService.GetPetProductivity(after, PetService.GetResearchBonus(player), PetService.GetBoostMult(player))
+	notify(player, true, "bio", string.format("Эволюция! %s «%s» → [%s] «%s» · +10%%, теперь %d%%.",
+		tostring(after.name), PetService.GetPetTitle(after), tostring(after.r), PetService.GetPetTitle(after), math.floor(pct + 0.5)), after.r)
+	return true, "ok"
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.33: МАГАЗИН УЛУЧШЕНИЙ (донат-модель концепции)
+-- ═══════════════════════════════════════════════════════════════
+
+local function fmtDuration(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	local h = math.floor(s / 3600)
+	local m = math.floor((s % 3600) / 60)
+	local sec = s % 60
+	if h > 0 then return string.format("%d ч %02d мин", h, m) end
+	if m > 0 then return string.format("%d мин %02d с", m, sec) end
+	return string.format("%d с", sec)
+end
+
+function KioskService.FindShopItem(id: any): any?
+	local shop = MapConfig.Shop
+	if type(shop) ~= "table" then return nil end
+	for _, key in ipairs(shop.Order or {}) do
+		local item = shop[key]
+		if type(item) == "table" and item.id == id then return item end
+	end
+	return nil
+end
+
+-- Купить товар магазина id (ResearchBoost | DnaUpgrade | VipBoost | VipRocket).
+function KioskService.BuyBoost(player: Player, id: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "shop", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastBoost, player, BOOST_COOLDOWN) then return false, "too_fast" end
+	local cfg = KioskService.FindShopItem(id)
+	if not cfg then return false, "bad_item" end
+	local coins = VaultService.getCoins(player)
+
+	-- VIP-ракета «Комета» — Game Pass за Robux (не за монеты)
+	if id == "VipRocket" then
+		local passId = math.floor(tonumber(cfg.passId) or 0)
+		if passId <= 0 then
+			notify(player, false, "shop", "VIP-ракета «Комета» скоро появится в продаже (Game Pass за Robux). Следите за новостями!")
+			return false, "not_configured"
+		end
+		local okCall, owns = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId) end)
+		if okCall and owns == true then
+			if kioskEvent then kioskEvent:FireClient(player, "rocketState", { owned = true }) end
+			notify(player, true, "shop", "VIP-ракета «Комета» уже ваша!", "Mythical")
+			return false, "owned"
+		end
+		if kioskEvent then
+			kioskEvent:FireClient(player, "promptPass", { passId = passId, robux = cfg.robux or 1200, name = cfg.name })
+		end
+		return false, "prompted"
+	end
+
+	local price = math.floor(tonumber(cfg.price) or 0)
+	if coins < price then
+		notify(player, false, "shop", string.format("Не хватает монет: «%s» стоит %s $, у вас %s $.", cfg.name, fmt(price), fmt(coins)))
+		return false, "not_enough_coins"
+	end
+
+	-- ДНК-улучшение: +10% питомцу в руках навсегда (один раз на питомца)
+	if id == "DnaUpgrade" then
+		local held = PetService.GetHeld(player)
+		if type(held) ~= "table" or held.kind ~= "pet" or type(held.pet) ~= "table" then
+			notify(player, false, "shop", "Возьмите нужного питомца в руки (инвентарь I → «Взять»), затем купите ДНК-улучшение.")
+			return false, "hold_pet"
+		end
+		if (tonumber(held.pet.bonus) or 0) >= (CFG.DnaUpgradeBonusPct or 10) then
+			notify(player, false, "shop", "Этот питомец уже прошёл ДНК-улучшение (+10% уже есть).")
+			return false, "already_upgraded"
+		end
+		if not VaultService.spendCoins(player, price) then
+			notify(player, false, "shop", "Не хватает монет!")
+			return false, "not_enough_coins"
+		end
+		local pet, why = PetService.ApplyDnaUpgrade(player)
+		if not pet then
+			VaultService.addCoins(player, price) -- возврат: не удалось улучшить
+			notify(player, false, "shop", "Не удалось улучшить питомца — монеты возвращены.")
+			return false, tostring(why)
+		end
+		stats.coinsSpent += price
+		notify(player, true, "shop", string.format("ДНК-улучшение: %s «%s» получил +%d%% к производительности навсегда!",
+			tostring(pet.name), PetService.GetPetTitle(pet), CFG.DnaUpgradeBonusPct or 10), pet.r)
+		print(string.format("[KioskService] %s купил ДНК-улучшение: %s «%s» [%s] за %s $", player.Name,
+			tostring(pet.name), PetService.GetPetTitle(pet), tostring(pet.r), fmt(price)))
+		return true, "ok"
+	end
+
+	-- Бусты на время: ResearchBoost (+5%, 1 ч) и VipBoost (+20%, 24 ч)
+	if id == "ResearchBoost" or id == "VipBoost" then
+		local key = if id == "ResearchBoost" then "research" else "vip"
+		if not VaultService.spendCoins(player, price) then
+			notify(player, false, "shop", "Не хватает монет!")
+			return false, "not_enough_coins"
+		end
+		local seconds = math.max(1, math.floor((tonumber(cfg.hours) or 1) * 3600))
+		local untilT = PetService.AddBoost(player, key, seconds)
+		stats.coinsSpent += price
+		notify(player, true, "shop", string.format("%s активен: %s. Действует до %s (осталось %s). Множитель всех питомцев ×%.2f.",
+			tostring(cfg.name), tostring(cfg.desc), os.date("%H:%M", untilT), fmtDuration(PetService.GetBoostLeft(player, key)),
+			PetService.GetBoostMult(player)), "Epic")
+		print(string.format("[KioskService] %s купил %s за %s $ (до %s)", player.Name, tostring(cfg.name), fmt(price), os.date("%H:%M:%S", untilT)))
+		return true, "ok"
+	end
+	return false, "bad_item"
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.33: ЖУРНАЛ ИССЛЕДОВАНИЙ и РЕЙТИНГ ФАБРИК
+-- ═══════════════════════════════════════════════════════════════
+
+function KioskService.getResearchInfo(player: Player): any
+	local index = PlotService.getPlotIndex and PlotService.getPlotIndex(player) or nil
+	local info = index and ResearchService.getLabInfo and ResearchService.getLabInfo(index) or nil
+	return {
+		owned = index ~= nil,
+		techs = (info and info.techs) or 0,
+		progress = (info and info.progress) or 0,
+		points = (info and info.points) or 0,
+		bonus = PetService.GetResearchBonus(player),
+		maxBonus = CFG.ResearchBonusMaxPct or 20,
+		step = CFG.ResearchStepPct or 2,
+		perTech = (MapConfig.Research and MapConfig.Research.PointsPerTech) or 120,
+		rate = PetService.GetResearchPerSec(player),
+		techNames = (MapConfig.Research and MapConfig.Research.TechNames) or {},
+	}
+end
+
+-- Рейтинг фабрик: все игроки сервера с питомцами, по сумме % всех цехов.
+function KioskService.getRatingInfo(player: Player): any
+	local list = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if PetService.isInitialized(pl) then
+			local total = PetService.GetTotalPct(pl)
+			if total > 0 then
+				table.insert(list, {
+					name = pl.Name, pct = math.floor(total + 0.5),
+					coins = PetService.GetCoinsPerSec(pl), me = (pl == player),
+				})
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.pct ~= b.pct then return a.pct > b.pct end
+		return a.name < b.name
+	end)
+	return { list = list, me = player.Name }
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.33: ОБМЕН ПИТОМЦАМИ (трейдинг с друзьями рядом)
+--  Сессия обмена: { key, a, b, offerA, offerB, readyA, readyB }. Оба
+--  игрока выбирают по питомцу из сумки (bag), жмут «Готов» — PetService.
+--  SwapBagPets меняет их атомарно. Клиент получает "tradeState".
+-- ═══════════════════════════════════════════════════════════════
+
+local function petBrief(pet: any): any
+	if type(pet) ~= "table" then return nil end
+	return {
+		id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, bonus = pet.bonus,
+		title = PetService.GetPetTitle(pet),
+		pct = math.floor(PetService.GetPetProductivity(pet, 0, 1) + 0.5),
+	}
+end
+
+local function findBagPet(player: Player, petId: any): any?
+	for _, p in ipairs(PetService.GetBag(player)) do
+		if p.id == petId then return p end
+	end
+	return nil
+end
+
+local function tradeDist(a: Player?, b: Player?): number
+	local ca = a and a.Character
+	local cb = b and b.Character
+	local ha = ca and ca:FindFirstChild("HumanoidRootPart")
+	local hb = cb and cb:FindFirstChild("HumanoidRootPart")
+	if ha and hb then return (ha.Position - hb.Position).Magnitude end
+	return math.huge
+end
+
+local function tradeNearby(player: Player): { any }
+	local out = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= player and PetService.isInitialized(pl) then
+			local d = tradeDist(player, pl)
+			if d <= TRADE_NEARBY then
+				table.insert(out, { id = pl.UserId, name = pl.Name, dist = math.floor(d + 0.5) })
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.dist ~= b.dist then return a.dist < b.dist end
+		return a.id < b.id
+	end)
+	return out
+end
+
+local function pairKey(a: Player, b: Player): string
+	local x, y = a.UserId, b.UserId
+	if x > y then x, y = y, x end
+	return tostring(x) .. ":" .. tostring(y)
+end
+
+local function tradeSend(player: Player?, state: string, extra: any?)
+	if not (kioskEvent and player and player.Parent) then return end
+	local payload = extra or {}
+	payload.state = state
+	kioskEvent:FireClient(player, "tradeState", payload)
+end
+
+local function tradeFind(player: Player): any?
+	for _, session in pairs(trades) do
+		if session.a == player or session.b == player then return session end
+	end
+	return nil
+end
+
+local function tradeSendState(session)
+	local function forPlayer(me: Player, partner: Player, myId: any, theirId: any, myReady: boolean, theirReady: boolean)
+		tradeSend(me, "session", {
+			partnerId = partner.UserId, partner = partner.Name,
+			myOffer = myId and petBrief(findBagPet(me, myId)) or nil,
+			theirOffer = theirId and petBrief(findBagPet(partner, theirId)) or nil,
+			myReady = myReady, theirReady = theirReady,
+		})
+	end
+	forPlayer(session.a, session.b, session.offerA, session.offerB, session.readyA == true, session.readyB == true)
+	forPlayer(session.b, session.a, session.offerB, session.offerA, session.readyB == true, session.readyA == true)
+end
+
+local function tradeClose(session, reason: string, textA: string, textB: string)
+	if not session then return end
+	trades[session.key] = nil
+	tradeSend(session.a, "closed", { reason = reason, text = textA })
+	tradeSend(session.b, "closed", { reason = reason, text = textB })
+end
+
+local function onTradeEvent(player: Player, sub: any, arg: any)
+	if not player or not player.Parent or type(sub) ~= "string" then return end
+	if not PetService.isInitialized(player) then return end
+	local now = os.clock()
+	if lastTradeAction[player.UserId] and now - lastTradeAction[player.UserId] < 0.15 then return end
+	lastTradeAction[player.UserId] = now
+
+	if sub == "open" then
+		local session = tradeFind(player)
+		if session then tradeSendState(session) return end
+		local inv = invites[player.UserId]
+		if inv and (now - inv.at > INVITE_TTL or not inv.from.Parent) then
+			invites[player.UserId] = nil
+			inv = nil
+		end
+		tradeSend(player, "list", {
+			players = tradeNearby(player),
+			invite = inv and { id = inv.from.UserId, name = inv.from.Name } or nil,
+		})
+	elseif sub == "request" then
+		local target = Players:GetPlayerByUserId(tonumber(arg) or -1)
+		if not target or target == player or not PetService.isInitialized(target) then return end
+		if tradeFind(player) or tradeFind(target) then
+			tradeSend(player, "closed", { reason = "busy", text = "Один из игроков уже участвует в обмене." })
+			return
+		end
+		if tradeDist(player, target) > TRADE_RANGE then
+			notify(player, false, "trade", string.format("Подойдите ближе к игроку (не дальше %d студов).", TRADE_RANGE))
+			return
+		end
+		invites[target.UserId] = { from = player, at = now }
+		tradeSend(player, "waiting", { targetId = target.UserId, target = target.Name })
+		tradeSend(target, "invite", { fromId = player.UserId, from = player.Name })
+	elseif sub == "accept" then
+		local inv = invites[player.UserId]
+		local from = inv and inv.from
+		if not inv or now - inv.at > INVITE_TTL or not from or not from.Parent or from.UserId ~= tonumber(arg) then
+			tradeSend(player, "closed", { reason = "expired", text = "Приглашение на обмен уже недействительно." })
+			return
+		end
+		invites[player.UserId] = nil
+		if tradeFind(from) or tradeFind(player) then
+			tradeSend(player, "closed", { reason = "busy", text = "Один из игроков уже участвует в обмене." })
+			return
+		end
+		if tradeDist(from, player) > TRADE_RANGE then
+			tradeSend(player, "closed", { reason = "far", text = "Игрок отошёл слишком далеко — обмен не состоится." })
+			tradeSend(from, "closed", { reason = "far", text = "Игрок отошёл слишком далеко — обмен не состоится." })
+			return
+		end
+		local key = pairKey(from, player)
+		local session = { key = key, a = from, b = player, offerA = nil, offerB = nil, readyA = false, readyB = false }
+		trades[key] = session
+		tradeSendState(session)
+	elseif sub == "decline" then
+		local inv = invites[player.UserId]
+		if inv and inv.from.UserId == tonumber(arg) then
+			invites[player.UserId] = nil
+			local text = string.format("%s отклонил(а) обмен.", player.Name)
+			notify(inv.from, false, "trade", text)
+			tradeSend(inv.from, "closed", { reason = "declined", text = text })
+			tradeSend(player, "closed", { reason = "declined", text = "Вы отклонили обмен." })
+		end
+	elseif sub == "offer" then
+		local session = tradeFind(player)
+		if not session then return end
+		local isA = player == session.a
+		local petId = tonumber(arg)
+		if petId and not findBagPet(player, petId) then petId = nil end
+		if isA then session.offerA = petId else session.offerB = petId end
+		session.readyA = false
+		session.readyB = false
+		tradeSendState(session)
+	elseif sub == "ready" then
+		local session = tradeFind(player)
+		if not session then return end
+		local isA = player == session.a
+		local myOffer = isA and session.offerA or session.offerB
+		if not myOffer then
+			notify(player, false, "trade", "Сначала выберите питомца из инвентаря для обмена.")
+			return
+		end
+		if isA then session.readyA = not session.readyA else session.readyB = not session.readyB end
+		if session.readyA and session.readyB then
+			trades[session.key] = nil
+			local petFromA, petFromB, why = PetService.SwapBagPets(session.a, session.offerA, session.b, session.offerB)
+			if petFromA and petFromB then
+				tradeSend(session.a, "done", { got = petBrief(petFromB), gave = petBrief(petFromA), text = "Обмен состоялся!" })
+				tradeSend(session.b, "done", { got = petBrief(petFromA), gave = petBrief(petFromB), text = "Обмен состоялся!" })
+				print(string.format("[KioskService] Обмен: %s «%s» ↔ %s «%s» (%s ↔ %s)", session.a.Name, tostring(petFromA.name),
+					session.b.Name, tostring(petFromB.name), tostring(petFromA.r), tostring(petFromB.r)))
+			else
+				local text = "Обмен не состоялся: питомец не найден в инвентаре."
+				tradeSend(session.a, "closed", { reason = tostring(why), text = text })
+				tradeSend(session.b, "closed", { reason = tostring(why), text = text })
+			end
+		else
+			tradeSendState(session)
+		end
+	elseif sub == "cancel" then
+		local session = tradeFind(player)
+		if session then
+			tradeClose(session, "cancelled", "Вы отменили обмен.", string.format("%s отменил(а) обмен.", player.Name))
+		end
+		-- отмена ожидающего приглашения: уведомить приглашённого
+		for uid, inv in pairs(invites) do
+			if inv.from == player then
+				invites[uid] = nil
+				local target = Players:GetPlayerByUserId(uid)
+				if target then tradeSend(target, "closed", { reason = "cancelled", text = string.format("%s отменил(а) приглашение.", player.Name) }) end
+			end
+		end
+	end
+end
+
+-- Открыть окно концепции (промпты хаба и лабораторий) → клиенту openFeature.
+local function openFeature(player: Player, kind: string)
+	if not (player and player.Parent and kioskEvent) then return end
+	local payload: any = { kind = kind }
+	if kind == "research" then
+		payload.info = KioskService.getResearchInfo(player)
+	elseif kind == "rating" then
+		payload.info = KioskService.getRatingInfo(player)
+	end
+	kioskEvent:FireClient(player, "openFeature", payload)
+end
+
+-- ═══════════════════════════════════════════════════════════════
 --  ПРОМПТЫ: УСТАНОВКА ПИТОМЦА (PlacePrompt) И СКУПКА (SellPrompt)
 -- ═══════════════════════════════════════════════════════════════
 
@@ -499,6 +967,22 @@ local function onKioskEvent(player: Player, action: any, a: any, b: any)
 		KioskService.PutBack(player)
 	elseif action == "sell" then
 		KioskService.SellPet(player, a, b)
+	elseif action == "upgradePet" then -- v8.33: биолаборатория — уровень за ДНК
+		KioskService.UpgradePet(player, a, b)
+	elseif action == "evolvePet" then  -- v8.33: биолаборатория — эволюция за ДНК
+		KioskService.EvolvePet(player, a, b)
+	elseif action == "buyBoost" then   -- v8.33: магазин улучшений
+		KioskService.BuyBoost(player, a)
+	elseif action == "researchInfo" then
+		if kioskEvent and player and player.Parent then
+			kioskEvent:FireClient(player, "researchInfo", KioskService.getResearchInfo(player))
+		end
+	elseif action == "ratingInfo" then
+		if kioskEvent and player and player.Parent then
+			kioskEvent:FireClient(player, "ratingInfo", KioskService.getRatingInfo(player))
+		end
+	elseif action == "trade" then    -- v8.33: обмен питомцами (open/request/accept/offer/ready/cancel)
+		onTradeEvent(player, a, b)
 	end
 end
 
@@ -526,6 +1010,21 @@ function KioskService.start(mapFolder: Instance?)
 		lastOpen[player.UserId] = nil
 		lastSell[player.UserId] = nil
 		lastUnplace[player.UserId] = nil
+		lastEvolve[player.UserId] = nil
+		lastBoost[player.UserId] = nil
+		lastTradeAction[player.UserId] = nil
+		-- v8.33: игрок вышел — его обмены и приглашения закрываются
+		invites[player.UserId] = nil
+		for uid, inv in pairs(invites) do
+			if inv.from == player then invites[uid] = nil end
+		end
+		for _, session in pairs(trades) do
+			if session.a == player or session.b == player then
+				local other = if session.a == player then session.b else session.a
+				trades[session.key] = nil
+				tradeSend(other, "closed", { reason = "left", text = "Игрок вышел — обмен отменён." })
+			end
+		end
 	end)
 
 	local hub = mapFolder and mapFolder:FindFirstChild("Hub") or nil
@@ -579,9 +1078,89 @@ function KioskService.start(mapFolder: Instance?)
 		end
 	end
 
+	-- 4) v8.33: промпты концепции — лаборатории (журнал исследований, лаборатория
+	-- эволюции) и четыре точки торговой площади хаба (магазин, музей, рейтинг, обмен).
+	local function labPrompt(labKey: string, promptName: string, actionText: string, objectText: string, featureKind: string): number
+		local plots = mapFolder and mapFolder:FindFirstChild("Plots")
+		local n = 0
+		for _, plot in ipairs(plots and plots:GetChildren() or {}) do
+			if plot:IsA("Model") then
+				for _, lab in ipairs(plot:GetChildren()) do
+					if lab:IsA("Model") and lab:GetAttribute("LabKey") == labKey then
+						local host = lab:FindFirstChild("EntryStepOuter") or lab:FindFirstChild("EntryDoorway")
+						if host and host:IsA("BasePart") then
+							addPrompt(host, promptName, actionText, objectText, 0.1, 9, true, function(player: Player)
+								openFeature(player, featureKind)
+							end)
+							n += 1
+						end
+					end
+				end
+			end
+		end
+		return n
+	end
+	local researchPrompts = labPrompt("Research", "ResearchPrompt", "Журнал исследований", "Лаборатория знаний", "research")
+	local bioPrompts = labPrompt("Upgrade", "BioPrompt", "Лаборатория эволюции", "Башня ДНК", "bio")
+
+	local hubPrompts = 0
+	if hub then
+		local pts = {
+			{ name = "HubPoint_Shop",   pos = Vector3.new(-19, 3.2, 0),  action = "Магазин улучшений",  kind = "shop" },
+			{ name = "HubPoint_Museum", pos = Vector3.new(19, 3.2, 0),   action = "Музей коллекции",    kind = "museum" },
+			{ name = "HubPoint_Rating", pos = Vector3.new(0, 3.2, 19),   action = "Рейтинг фабрик",     kind = "rating" },
+			{ name = "HubPoint_Trade",  pos = Vector3.new(0, 3.2, -19),  action = "Обмен питомцами",    kind = "trade" },
+		}
+		for _, pt in ipairs(pts) do
+			local old = hub:FindFirstChild(pt.name)
+			if old then old:Destroy() end
+			local p = Instance.new("Part")
+			p.Name = pt.name
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Transparency = 1
+			p.Size = Vector3.new(1, 1, 1)
+			p.CFrame = CFrame.new(pt.pos)
+			p.Parent = hub
+			addPrompt(p, "FeaturePrompt", pt.action, "Торговая площадь", 0.1, 9, true, function(player: Player)
+				openFeature(player, pt.kind)
+			end)
+			hubPrompts += 1
+		end
+	end
+
+	-- v8.33: сторож обменов — игрок вышел или отошёл дальше 70 студов → обмен отменяется
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = os.clock()
+			for _, session in pairs(trades) do
+				if not session.a.Parent or not session.b.Parent then
+					tradeClose(session, "left", "Игрок вышел — обмен отменён.", "Игрок вышел — обмен отменён.")
+				elseif tradeDist(session.a, session.b) > TRADE_RANGE + 25 then
+					tradeClose(session, "far", "Игрок отошёл слишком далеко — обмен отменён.", "Вы отошли слишком далеко — обмен отменён.")
+				end
+			end
+			for uid, inv in pairs(invites) do
+				if now - inv.at > INVITE_TTL or not inv.from.Parent then invites[uid] = nil end
+			end
+		end
+	end)
+
 	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d (и столько же «Снять питомца») · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
 		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
+	print(string.format("[KioskService] v8.33 концепция: журнал исследований %d · лаборатория эволюции %d · магазин/музей/рейтинг/обмен %d из 4 · ограбление хранилища — VaultService · OK",
+		researchPrompts, bioPrompts, hubPrompts))
+	if researchPrompts == 0 or bioPrompts == 0 then
+		warn("[KioskService] не найдены EntryStepOuter у Research/Upgrade лабораторий — промпты журнала/эволюции не созданы")
+	end
+	if hubPrompts < 4 then
+		warn("[KioskService] Hub не найден — точки магазина/музея/рейтинга/обмена не созданы")
+	end
 	if eggParts < #EGGS then
 		warn(string.format("[KioskService] витрин яиц %d из %d — проверьте EggBuy_XX в Tent_Eggs", eggParts, #EGGS))
 	end

@@ -678,8 +678,22 @@ local function addPatronFeatures(model: Instance, body: BasePart, patron: any)
 	-- Ступени эволюции (аура/корона/крылья) добавляются в buildPetModel.
 end
 
+-- v8.33: множитель бустов магазина по ростера (сроки boosts = unix-время).
+local function boostMultOf(pets: any): number
+	local mult = 1
+	local boosts = type(pets) == "table" and pets.boosts or nil
+	if type(boosts) == "table" then
+		local now = os.time()
+		local shop = (PETMAP and PETMAP.Shop) or {}
+		local rb, vb = shop.ResearchBoost, shop.VipBoost
+		if rb and (tonumber(boosts.research) or 0) > now then mult += tonumber(rb.mult) or 0 end
+		if vb and (tonumber(boosts.vip) or 0) > now then mult += tonumber(vb.mult) or 0 end
+	end
+	return mult
+end
+
 local function buildPetModel(ownerUserId: number, factory: string, slot: number,
-	pet: any, pad: BasePart, plot: Model, bonusPct: number?)
+	pet: any, pad: BasePart, plot: Model, bonusPct: number?, boostMult: number?)
 	local spDef = findSpecies(factory, pet.sp)
 	if not spDef then return nil end
 	local rar = PETCFG.Rarities[pet.r] or PETCFG.Rarities.Common
@@ -688,8 +702,9 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 	local stage = math.clamp(math.floor(tonumber(rar.stage) or 0), 0, math.max(#order - 1, 0))
 	local title = (spDef.evolve and spDef.evolve[stage + 1]) or spDef.ru or "Питомец"
 	local bonus = math.clamp(tonumber(bonusPct) or 0, 0, PETCFG.ResearchBonusMaxPct or 0)
-	local pct = ((spDef.basePct or 0) + (PETCFG.RarityBonusPct or 10) * stage + bonus)
-		* (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1))
+	local dnaBonus = math.clamp(tonumber(pet.bonus) or 0, 0, PETCFG.DnaUpgradeBonusPct or 10)
+	local pct = ((spDef.basePct or 0) + (PETCFG.RarityBonusPct or 10) * stage + bonus + dnaBonus)
+		* (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1)) * (tonumber(boostMult) or 1)
 
 	-- Сначала базовая поза над падом: все детали строятся ОТ body.CFrame,
 	-- иначе они остались бы стоять на нуле, пока тело переезжает.
@@ -839,6 +854,7 @@ local function applyRoster(userId: number, json: any)
 	local ok, pets = pcall(function() return PetHttpService:JSONDecode(json) end)
 	if not ok or type(pets) ~= "table" then return end
 	local bonus = tonumber(pets.bonus) or 0
+	local mult = boostMultOf(pets)
 	for _, factory in ipairs(PET_FACTORIES) do
 		local bySlot = pets[factory]
 		for slot = 1, PETMAP.Slots.Count do
@@ -850,8 +866,9 @@ local function applyRoster(userId: number, json: any)
 			end
 			local key = petKey(userId, factory, slot)
 			local existing = builtByKey[key]
-			local sig = pet and string.format("%s|%s|%s|%s|%s",
-				tostring(pet.name), tostring(pet.sp), tostring(pet.r), tostring(pet.lvl), tostring(bonus)) or ""
+			local sig = pet and string.format("%s|%s|%s|%s|%s|%s|%s|%s",
+				tostring(pet.name), tostring(pet.sp), tostring(pet.r), tostring(pet.lvl), tostring(bonus),
+				tostring(pet.bonus), tostring(mult), tostring(pet.r)) or ""
 			if pet and (not existing or builtSig[key] ~= sig) then
 				if existing then
 					petModels[existing] = nil
@@ -860,7 +877,7 @@ local function applyRoster(userId: number, json: any)
 				end
 				local pad, plot = anchorFor(userId, factory, slot)
 				if pad and plot then
-					local model = buildPetModel(userId, factory, slot, pet, pad, plot, bonus)
+					local model = buildPetModel(userId, factory, slot, pet, pad, plot, bonus, mult)
 					if model then
 						builtByKey[key] = model
 						builtSig[key] = sig
@@ -1008,14 +1025,30 @@ local function kioskBuildUI()
 		return {}, json
 	end
 
-	-- Производительность питомца, %: (база + 10×ступень + бонус) × (1 + 0.10×(ур−1)).
-	local function petPct(pet: any, bonus: number): number
+	-- v8.33: множитель бустов магазина из ростера (boosts = unix-время окончания).
+	local function rosterMult(rosterTbl: any): number
+		local mult = 1
+		local boosts = type(rosterTbl) == "table" and rosterTbl.boosts or nil
+		if type(boosts) == "table" then
+			local now = os.time()
+			local shop = PETMAP.Shop or {}
+			local rb, vb = shop.ResearchBoost, shop.VipBoost
+			if rb and (tonumber(boosts.research) or 0) > now then mult += tonumber(rb.mult) or 0 end
+			if vb and (tonumber(boosts.vip) or 0) > now then mult += tonumber(vb.mult) or 0 end
+		end
+		return mult
+	end
+
+	-- Производительность питомца, % (v8.33):
+	--   (база + 10×ступень + бонус исследований + бонус ДНК-улучшения) × (1 + 0.10×(ур−1)) × бусты магазина.
+	local function petPct(pet: any, bonus: number, mult: number?): number
 		local patron = findPatron(pet.sp)
 		local rar = RAR[pet.r] or RAR.Common
 		local stage = math.clamp(math.floor(tonumber(rar and rar.stage) or 0), 0, math.max(#ORDER - 1, 0))
 		local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
-		local basePct = ((patron and patron.basePct) or 0) + (PETCFG.RarityBonusPct or 10) * stage + (bonus or 0)
-		return basePct * (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1))
+		local dnaBonus = math.clamp(tonumber(pet.bonus) or 0, 0, PETCFG.DnaUpgradeBonusPct or 10)
+		local basePct = ((patron and patron.basePct) or 0) + (PETCFG.RarityBonusPct or 10) * stage + (bonus or 0) + dnaBonus
+		return basePct * (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1)) * (tonumber(mult) or 1)
 	end
 
 	local function petTitle(pet: any): string
@@ -1035,11 +1068,12 @@ local function kioskBuildUI()
 	-- Доход банка от питомцев игрока: (монет/с, сумма % питомцев Money-цеха).
 	local function rosterIncome(rosterTbl: any): (number, number)
 		local bonus = tonumber(rosterTbl and rosterTbl.bonus) or 0
+		local mult = rosterMult(rosterTbl)
 		local pctSum = 0
 		local bySlot = type(rosterTbl) == "table" and rosterTbl.Money or nil
 		if type(bySlot) == "table" then
 			for _, pet in pairs(bySlot) do
-				if type(pet) == "table" then pctSum += petPct(pet, bonus) end
+				if type(pet) == "table" then pctSum += petPct(pet, bonus, mult) end
 			end
 		end
 		return pctSum * COINS_PER_PCT, pctSum
@@ -1556,12 +1590,14 @@ local function kioskBuildUI()
 		local bag = type(rosterTbl.bag) == "table" and rosterTbl.bag or {}
 		local eggs = type(rosterTbl.eggs) == "table" and rosterTbl.eggs or {}
 		local bonus = tonumber(rosterTbl.bonus) or 0
-		local sigParts = { type(held) == "table" and (tostring(held.kind) .. ":" .. tostring(held.rarity or (held.pet and held.pet.id))) or "none" }
+		local mult = rosterMult(rosterTbl)
+		local sigParts = { type(held) == "table" and (tostring(held.kind) .. ":" .. tostring(held.rarity or (held.pet and held.pet.id))) or "none",
+			tostring(bonus) .. ":" .. tostring(mult) }
 		for _, egg in ipairs(EGGS) do
 			table.insert(sigParts, tostring(egg.rarity) .. "=" .. tostring(eggs[egg.rarity] or 0))
 		end
 		for _, p in ipairs(bag) do
-			table.insert(sigParts, string.format("%s:%s:%s:%s", tostring(p.id), tostring(p.sp), tostring(p.r), tostring(p.lvl)))
+			table.insert(sigParts, string.format("%s:%s:%s:%s:%s", tostring(p.id), tostring(p.sp), tostring(p.r), tostring(p.lvl), tostring(p.bonus)))
 		end
 		local sig = table.concat(sigParts, "|")
 		if sig == bagLastSig then return end
@@ -1590,7 +1626,7 @@ local function kioskBuildUI()
 			heldColor = rar.color
 			heldName = string.format("%s · Ур.%d", tostring(p.name), math.floor(tonumber(p.lvl) or 1))
 			heldSub = string.format("«%s» · %s · %d%% · подойдите к свободному месту и нажмите E",
-				petTitle(p), tostring(p.r), math.floor(petPct(p, bonus) + 0.5))
+				petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 		end
 		newStripe(hRow, heldColor)
 		-- v8.32: внешний вид предмета в руках (питомец или яйцо)
@@ -1672,7 +1708,7 @@ local function kioskBuildUI()
 				local nameLbl = newLabel(row, "Name", UDim2.new(0, 72, 0, 5), UDim2.new(1, -202, 0, 26), Enum.Font.FredokaOne, rar.color)
 				nameLbl.Text = string.format("%s · Ур.%d", tostring(p.name), math.floor(tonumber(p.lvl) or 1))
 				local subLbl = newLabel(row, "Sub", UDim2.new(0, 72, 0, 31), UDim2.new(1, -202, 0, 21), Enum.Font.Gotham, MUTED)
-				subLbl.Text = string.format("«%s» · %s · %d%%", petTitle(p), tostring(p.r), math.floor(petPct(p, bonus) + 0.5))
+				subLbl.Text = string.format("«%s» · %s · %d%%", petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 				local btn = newButton(row, "Take", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(112, 38),
 					Vector2.new(1, 0.5), GREEN, DARK, "Взять")
 				local pid = p.id
@@ -2530,6 +2566,752 @@ local function kioskBuildUI()
 	end
 
 	-- ═══════════════════════════════════════════════════════════
+	--  4b) v8.33: ОКНА КОНЦЕПЦИИ — магазин улучшений, лаборатория
+	--  эволюции, журнал исследований, музей коллекции, рейтинг фабрик,
+	--  обмен питомцами. Все окна клиентские; каждое действие проверяет
+	--  сервер (KioskEvent: buyBoost, upgradePet, evolvePet, trade).
+	-- ═══════════════════════════════════════════════════════════
+	local MarketplaceService = game:GetService("MarketplaceService")
+	local SHOP = PETMAP.Shop or {}
+	local SHOP_ORDER = SHOP.Order or {}
+	local PATRONS = PETCFG.Patrons or {}
+	local RAR_SHORT = { Common = "Обычн.", Rare = "Редк.", Epic = "Эпич.", Legendary = "Легенд.", Mythical = "Мифич." }
+	local featureTimer = 0
+
+	local function fmtTime(seconds: number): string
+		local s = math.max(0, math.floor(seconds))
+		local h = math.floor(s / 3600)
+		local m = math.floor((s % 3600) / 60)
+		local sec = s % 60
+		if h > 0 then return string.format("%d ч %02d мин", h, m) end
+		if m > 0 then return string.format("%d мин %02d с", m, sec) end
+		return string.format("%d с", sec)
+	end
+
+	local function fmtPrice(n: number): string
+		n = tonumber(n) or 0
+		if n >= 1000000 then return string.format("%.1fM", n / 1000000) end
+		if n >= 10000 then return string.format("%dK", math.floor(n / 1000 + 0.5)) end
+		return fmt(n)
+	end
+
+	local function newScroll(parent: Instance, name: string, pos: UDim2, size: UDim2, barColor: Color3): ScrollingFrame
+		local sc = Instance.new("ScrollingFrame")
+		sc.Name = name
+		sc.Position = pos
+		sc.Size = size
+		sc.BackgroundTransparency = 1
+		sc.BorderSizePixel = 0
+		sc.ScrollBarThickness = 6
+		sc.ScrollBarImageColor3 = barColor
+		sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+		sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		sc.Parent = parent
+		local lay = Instance.new("UIListLayout")
+		lay.Padding = UDim.new(0, 6)
+		lay.SortOrder = Enum.SortOrder.LayoutOrder
+		lay.Parent = sc
+		return sc
+	end
+
+	local function makeWindow(name: string, titleText: string, w: number, h: number, accent: Color3, onClose: (() -> ())?)
+		local gui = Instance.new("ScreenGui")
+		gui.Name = name
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 58
+		gui.Enabled = false
+		gui.Parent = pg
+		local wpanel = Instance.new("Frame")
+		wpanel.Name = "Panel"
+		wpanel.AnchorPoint = Vector2.new(0.5, 0.5)
+		wpanel.Position = UDim2.new(0.5, 0, 0.52, 0)
+		wpanel.Size = UDim2.fromOffset(w, h)
+		wpanel.BackgroundColor3 = PANEL
+		wpanel.BackgroundTransparency = 0.03
+		wpanel.BorderSizePixel = 0
+		wpanel.Parent = gui
+		addCorner(wpanel, 18)
+		addStroke(wpanel, accent, 2.5, 0.15)
+		local wtitle = newLabel(wpanel, "Title", UDim2.new(0, 24, 0, 12), UDim2.new(1, -110, 0, 38), Enum.Font.FredokaOne, accent)
+		wtitle.Text = titleText
+		local wclose = newButton(wpanel, "Close", UDim2.new(1, -14, 0, 12), UDim2.fromOffset(42, 42), Vector2.new(1, 0), accent, DARK, "X")
+		wclose.Activated:Connect(function()
+			gui.Enabled = false
+			if onClose then onClose() end
+		end)
+		return gui, wpanel
+	end
+
+	-- ── МАГАЗИН УЛУЧШЕНИЙ (донат-модель концепции) ──
+	local shopGui, shopPanel = makeWindow("KioskShopGui", "МАГАЗИН УЛУЧШЕНИЙ", 700, 620, Color3.fromHex("#7FE3C4"))
+	local shopCoins = newLabel(shopPanel, "Coins", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
+	local shopSub = newLabel(shopPanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(1, -48, 0, 22), Enum.Font.Gotham, MUTED)
+	shopSub.Text = "Бусты действуют на всех питомцев и складываются · ДНК-улучшение — питомцу в руках · цены в монетах"
+	local shopScroll = newScroll(shopPanel, "List", UDim2.new(0, 18, 0, 108), UDim2.new(1, -36, 1, -122), Color3.fromHex("#7FE3C4"))
+	local shopSig = ""
+
+	local function shopItemStatus(item: any, coins: number, rosterTbl: any): (string, Color3, string, boolean)
+		local now = os.time()
+		local boosts = type(rosterTbl.boosts) == "table" and rosterTbl.boosts or {}
+		if item.id == "ResearchBoost" or item.id == "VipBoost" then
+			local key = if item.id == "ResearchBoost" then "research" else "vip"
+			local left = (tonumber(boosts[key]) or 0) - now
+			if left > 0 then
+				return string.format("Активен ещё %s · общий множитель ×%.2f", fmtTime(left), rosterMult(rosterTbl)), GREEN,
+					string.format("Продлить · %s $", fmtPrice(item.price)), coins >= (tonumber(item.price) or 0)
+			end
+			return string.format("Не активен · %s", tostring(item.desc)), MUTED,
+				string.format("Купить · %s $", fmtPrice(item.price)), coins >= (tonumber(item.price) or 0)
+		elseif item.id == "DnaUpgrade" then
+			local held = type(rosterTbl.held) == "table" and rosterTbl.held or nil
+			local pet = held and held.kind == "pet" and held.pet or nil
+			if type(pet) == "table" then
+				local bonusPct = PETCFG.DnaUpgradeBonusPct or 10
+				if (tonumber(pet.bonus) or 0) >= bonusPct then
+					return string.format("В руках: %s «%s» — улучшение уже есть (+%d%%)", tostring(pet.name), petTitle(pet), bonusPct), GREEN, "Уже улучшен", false
+				end
+				return string.format("В руках: %s «%s» [%s] %d%% → +%d%% навсегда", tostring(pet.name), petTitle(pet), tostring(pet.r),
+					math.floor(petPct(pet, 0, 1) + 0.5), bonusPct), Color3.fromHex("#FFE07A"),
+					string.format("Купить · %s $", fmtPrice(item.price)), coins >= (tonumber(item.price) or 0)
+			end
+			return "Возьмите питомца в руки (инвентарь I → «Взять») — улучшение достанется ему", MUTED,
+				string.format("Купить · %s $", fmtPrice(item.price)), false
+		elseif item.id == "VipRocket" then
+			local passId = math.floor(tonumber(item.passId) or 0)
+			if passId <= 0 then
+				return "Скоро в продаже: Game Pass за Robux (нужно вписать passId в MapConfig.Shop.VipRocket)", MUTED, "Скоро", false
+			end
+			return string.format("%s · %d ₽ (Game Pass Roblox)", tostring(item.desc), math.floor(tonumber(item.robux) or 1200)), MUTED,
+				string.format("Купить · %d ₽", math.floor(tonumber(item.robux) or 1200)), true
+		end
+		return tostring(item.desc), MUTED, string.format("Купить · %s $", fmtPrice(item.price)), coins >= (tonumber(item.price) or 0)
+	end
+
+	local function refreshShop(rosterTbl: any)
+		local coins = getCoins()
+		local boosts = type(rosterTbl.boosts) == "table" and rosterTbl.boosts or {}
+		local held = type(rosterTbl.held) == "table" and rosterTbl.held or nil
+		local heldSig = "none"
+		if held then
+			heldSig = tostring(held.kind) .. ":" .. tostring(held.rarity or (held.pet and held.pet.id)) .. ":" .. tostring(held.pet and held.pet.bonus)
+		end
+		local sig = string.format("%d|%s|%s|%s|%d", coins, tostring(boosts.research or 0), tostring(boosts.vip or 0), heldSig, math.floor(os.time()))
+		if sig == shopSig then return end
+		shopSig = sig
+		shopCoins.Text = string.format("Монеты: %s $", fmt(coins))
+		clearChildren(shopScroll)
+		for i, key in ipairs(SHOP_ORDER) do
+			local item = SHOP[key]
+			if type(item) == "table" then
+				local row = Instance.new("Frame")
+				row.Name = "Item_" .. tostring(item.id)
+				row.Size = UDim2.new(1, -8, 0, 104)
+				row.LayoutOrder = i
+				row.BackgroundColor3 = ROW
+				row.BackgroundTransparency = 0.1
+				row.BorderSizePixel = 0
+				row.Parent = shopScroll
+				addCorner(row, 12)
+				newStripe(row, if item.id == "VipRocket" then GOLD elseif item.id == "VipBoost" then PINK else GREEN)
+				local nm = newLabel(row, "Name", UDim2.new(0, 20, 0, 6), UDim2.new(1, -240, 0, 28), Enum.Font.FredokaOne, CREAM)
+				nm.Text = tostring(item.name)
+				local ds = newLabel(row, "Desc", UDim2.new(0, 20, 0, 32), UDim2.new(1, -240, 0, 24), Enum.Font.Gotham, MUTED)
+				ds.Text = string.format("%s · %s", tostring(item.desc), (item.price and (fmt(item.price) .. " $")) or (tostring(item.robux or 0) .. " ₽"))
+				local stText, stColor, btnText, btnOn = shopItemStatus(item, coins, rosterTbl)
+				local st = newLabel(row, "Status", UDim2.new(0, 20, 0, 60), UDim2.new(1, -240, 0, 36), Enum.Font.GothamBold, stColor)
+				st.Text = stText
+				local buy = newButton(row, "Buy", UDim2.new(1, -12, 0.5, 0), UDim2.fromOffset(204, 46), Vector2.new(1, 0.5),
+					if btnOn then GOLD else GREY, if btnOn then DARK else CREAM, btnText)
+				buy.Active = btnOn
+				local itemId = item.id
+				buy.Activated:Connect(function()
+					kioskEvent:FireServer("buyBoost", itemId)
+				end)
+			end
+		end
+	end
+
+	-- ── ЛАБОРАТОРИЯ ЭВОЛЮЦИИ (Башня ДНК): уровень и эволюция за ДНК ──
+	local bioGui, bioPanel = makeWindow("KioskBioGui", "ЛАБОРАТОРИЯ ЭВОЛЮЦИИ", 830, 620, Color3.fromHex("#8FE0FF"))
+	local bioInfo = newLabel(bioPanel, "Info", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
+	local bioSub = newLabel(bioPanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(1, -48, 0, 22), Enum.Font.Gotham, MUTED)
+	bioSub.Text = "Питомцы Башни ДНК (цех Upgrade): уровень +10% за ДНК · эволюция — новая ступень, имя и вид (+10%)"
+	local bioScroll = newScroll(bioPanel, "List", UDim2.new(0, 18, 0, 108), UDim2.new(1, -36, 1, -122), Color3.fromHex("#8FE0FF"))
+	local bioEmpty = newLabel(bioPanel, "Empty", UDim2.new(0, 30, 0, 150), UDim2.new(1, -60, 0, 100), Enum.Font.GothamBold, MUTED, Enum.TextXAlignment.Center)
+	bioEmpty.Text = "В Башне ДНК нет питомцев.\nВозьмите питомца в инвентаре и нажмите E у свободного места в цехе Upgrade — здесь его можно прокачивать и развивать."
+	local bioSig = ""
+
+	local function refreshBio(rosterTbl: any)
+		local dna = tonumber(rosterTbl.dna) or 0
+		local bonus = tonumber(rosterTbl.bonus) or 0
+		local mult = rosterMult(rosterTbl)
+		local up = type(rosterTbl.Upgrade) == "table" and rosterTbl.Upgrade or {}
+		local sigParts = { tostring(math.floor(dna)) .. ":" .. tostring(bonus) .. ":" .. tostring(mult) }
+		for slot = 1, PETMAP.Slots.Count do
+			local pet = up[slot] or up[tostring(slot)]
+			if type(pet) == "table" then
+				table.insert(sigParts, string.format("%d:%s:%s:%s:%s:%s:%s", slot, tostring(pet.id), tostring(pet.sp), tostring(pet.r), tostring(pet.lvl), tostring(pet.bonus), tostring(pet.name)))
+			end
+		end
+		local sig = table.concat(sigParts, "|")
+		if sig == bioSig then return end
+		bioSig = sig
+		bioInfo.Text = string.format("ДНК: %s · бонус исследований: +%d%% · множитель бустов: ×%.2f", fmt(dna), math.floor(bonus + 0.5), mult)
+		clearChildren(bioScroll)
+		local rows = 0
+		for slot = 1, PETMAP.Slots.Count do
+			local pet = up[slot] or up[tostring(slot)]
+			if type(pet) == "table" then
+				rows += 1
+				local rar = RAR[pet.r] or RAR.Common
+				local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
+				local lvlCost = if lvl >= PETCFG.MaxLevel then 0 else math.floor((PETCFG.DnaLevelBase or 40) * ((PETCFG.DnaLevelGrowth or 1.35) ^ (lvl - 1)) + 0.5)
+				local stage = math.clamp(math.floor(tonumber(rar.stage) or 0), 0, math.max(#ORDER - 1, 0))
+				local nextRar = ORDER[stage + 2]
+				local evoCost = if nextRar then math.floor((PETCFG.DnaEvolveBase or 250) * ((PETCFG.DnaEvolveGrowth or 2.2) ^ stage) + 0.5) else 0
+				local row = Instance.new("Frame")
+				row.Name = string.format("BioRow_%02d", slot)
+				row.Size = UDim2.new(1, -8, 0, 96)
+				row.LayoutOrder = slot
+				row.BackgroundColor3 = ROW
+				row.BackgroundTransparency = 0.1
+				row.BorderSizePixel = 0
+				row.Parent = bioScroll
+				addCorner(row, 12)
+				newStripe(row, rar.color)
+				makePreview("pet", pet, 72, row, UDim2.new(0, 16, 0, 12))
+				-- текстовая колонка заканчивается ДО кнопок (кнопки занимают 412 px справа)
+				local nm = newLabel(row, "Name", UDim2.new(0, 98, 0, 8), UDim2.new(1, -526, 0, 28), Enum.Font.FredokaOne, rar.color)
+				nm.Text = string.format("%s · Ур.%d · место %d", tostring(pet.name), lvl, slot)
+				local ti = newLabel(row, "Title", UDim2.new(0, 98, 0, 36), UDim2.new(1, -526, 0, 24), Enum.Font.GothamBold, CREAM)
+				ti.Text = string.format("«%s» [%s]", petTitle(pet), tostring(pet.r))
+				local inf = newLabel(row, "Info", UDim2.new(0, 98, 0, 62), UDim2.new(1, -526, 0, 26), Enum.Font.Gotham, MUTED)
+				inf.Text = string.format("%d%% · ур. %d/%d · ДНК-бонус +%d%%", math.floor(petPct(pet, bonus, mult) + 0.5), lvl, PETCFG.MaxLevel, math.floor(tonumber(pet.bonus) or 0))
+				local canLvl = lvlCost > 0 and dna >= lvlCost
+				local lvlBtn = newButton(row, "LevelUp", UDim2.new(1, -412, 0, 24), UDim2.fromOffset(198, 48), Vector2.new(0, 0),
+					if canLvl then GREEN else GREY, if canLvl then DARK else CREAM,
+					if lvlCost > 0 then string.format("Ур. +1 · %s ДНК", fmt(lvlCost)) else "Макс. уровень")
+				lvlBtn.Active = canLvl
+				lvlBtn.Activated:Connect(function() kioskEvent:FireServer("upgradePet", "Upgrade", slot) end)
+				local canEvo = evoCost > 0 and dna >= evoCost
+				local evoBtn = newButton(row, "Evolve", UDim2.new(1, -206, 0, 24), UDim2.fromOffset(198, 48), Vector2.new(0, 0),
+					if canEvo then Color3.fromHex("#C08BFF") else GREY, if canEvo then DARK else CREAM,
+					if evoCost > 0 then string.format("Эволюция · %s ДНК", fmt(evoCost)) else "Высшая ступень")
+				evoBtn.Active = canEvo
+				evoBtn.Activated:Connect(function() kioskEvent:FireServer("evolvePet", "Upgrade", slot) end)
+			end
+		end
+		bioEmpty.Visible = rows == 0
+	end
+
+	-- ── ЖУРНАЛ ИССЛЕДОВАНИЙ (каждое открытие = +2% всем питомцам, максимум +20%) ──
+	local researchGui, researchPanel = makeWindow("KioskResearchGui", "ЖУРНАЛ ИССЛЕДОВАНИЙ", 660, 600, Color3.fromHex("#8FE0FF"))
+	local resInfo = newLabel(researchPanel, "Info", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
+	local resSub = newLabel(researchPanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(1, -48, 0, 22), Enum.Font.Gotham, MUTED)
+	local resScroll = newScroll(researchPanel, "List", UDim2.new(0, 18, 0, 110), UDim2.new(1, -36, 1, -170), Color3.fromHex("#8FE0FF"))
+	local resBarBack = Instance.new("Frame")
+	resBarBack.Name = "BarBack"
+	resBarBack.Position = UDim2.new(0, 24, 1, -52)
+	resBarBack.Size = UDim2.new(1, -48, 0, 16)
+	resBarBack.BackgroundColor3 = ROW
+	resBarBack.BorderSizePixel = 0
+	resBarBack.Parent = researchPanel
+	addCorner(resBarBack, 8)
+	local resBarFill = Instance.new("Frame")
+	resBarFill.Name = "Fill"
+	resBarFill.Size = UDim2.new(0, 0, 1, 0)
+	resBarFill.BackgroundColor3 = Color3.fromHex("#8FE0FF")
+	resBarFill.BorderSizePixel = 0
+	resBarFill.Parent = resBarBack
+	addCorner(resBarFill, 8)
+	local resFoot = newLabel(researchPanel, "Foot", UDim2.new(0, 24, 1, -32), UDim2.new(1, -48, 0, 24), Enum.Font.GothamBold, CREAM, Enum.TextXAlignment.Center)
+	local researchData: any = nil
+
+	local function renderResearch()
+		local d = researchData
+		if type(d) ~= "table" then return end
+		local names = type(d.techNames) == "table" and d.techNames or {}
+		local step = tonumber(d.step) or 2
+		local maxBonus = tonumber(d.maxBonus) or 20
+		local techs = math.floor(tonumber(d.techs) or 0)
+		local bonus = math.floor((tonumber(d.bonus) or 0) + 0.5)
+		resInfo.Text = string.format("Открыто технологий: %d · бонус ко всем питомцам: +%d%% из +%d%% · +%.1f знаний/с", techs, bonus, maxBonus, tonumber(d.rate) or 0)
+		if d.owned then
+			resSub.Text = "Каждое открытие = +2% к производительности всех ваших питомцев. Колба знаний в цехе Research наполняется от питомцев-исследователей."
+		else
+			resSub.Text = "У вас пока нет участка — исследования идут в вашей лаборатории Research на участке после его получения."
+		end
+		clearChildren(resScroll)
+		local total = math.max(#names, techs, 10)
+		for i = 1, total do
+			local open = i <= techs
+			local row = Instance.new("Frame")
+			row.Name = "Tech_" .. i
+			row.Size = UDim2.new(1, -8, 0, 34)
+			row.LayoutOrder = i
+			row.BackgroundColor3 = if open then ROW else Color3.fromHex("#1A2033")
+			row.BackgroundTransparency = 0.1
+			row.BorderSizePixel = 0
+			row.Parent = resScroll
+			addCorner(row, 8)
+			local nm = newLabel(row, "Name", UDim2.new(0, 14, 0, 4), UDim2.new(1, -128, 1, -8), Enum.Font.GothamBold, if open then CREAM else GREY)
+			nm.Text = string.format("%d. %s", i, if open then tostring(names[i] or ("Технология " .. i)) else "???")
+			local st = newLabel(row, "State", UDim2.new(1, -112, 0, 4), UDim2.fromOffset(100, 26), Enum.Font.GothamBold, if open then GREEN else GREY, Enum.TextXAlignment.Right)
+			st.Text = if open then string.format("+%d%% ✓", step) else "не открыта"
+		end
+		local prog = math.clamp(tonumber(d.progress) or 0, 0, 1)
+		resBarFill.Size = UDim2.new(prog, 0, 1, 0)
+		local perTech = tonumber(d.perTech) or 120
+		local cur = math.floor((tonumber(d.points) or 0) % perTech + 0.5)
+		if cur >= perTech then cur = 0 end
+		resFoot.Text = string.format("Колба знаний: %d%% · накоплено %s из %s очков до следующей технологии",
+			math.floor(prog * 100 + 0.5), fmt(cur), fmt(perTech))
+	end
+
+	-- ── МУЗЕЙ КОЛЛЕКЦИИ: 8 видов × 5 ступеней, превью выбранного питомца ──
+	local museumGui, museumPanel = makeWindow("KioskMuseumGui", "МУЗЕЙ КОЛЛЕКЦИИ", 920, 610, Color3.fromHex("#B39BFF"))
+	local museumInfo = newLabel(museumPanel, "Info", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
+	local museumSub = newLabel(museumPanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(1, -48, 0, 22), Enum.Font.Gotham, MUTED)
+	museumSub.Text = "Каждый вылупленный питомец попадает в альбом: 8 видов × 5 ступеней эволюции. Нажмите на ячейку, чтобы увидеть питомца."
+	local MUSEUM_X, MUSEUM_Y, CELL_W, CELL_H, CELL_STEP_X, CELL_STEP_Y = 22, 112, 130, 48, 138, 54
+	local museumSelected: any = nil
+	local museumPreviewHost = Instance.new("Frame")
+	museumPreviewHost.Name = "PreviewHost"
+	museumPreviewHost.Position = UDim2.new(0, 726, 0, 112)
+	museumPreviewHost.Size = UDim2.fromOffset(170, 170)
+	museumPreviewHost.BackgroundColor3 = Color3.fromHex("#10141F")
+	museumPreviewHost.BackgroundTransparency = 0.2
+	museumPreviewHost.BorderSizePixel = 0
+	museumPreviewHost.Parent = museumPanel
+	addCorner(museumPreviewHost, 12)
+	local museumPreview: ViewportFrame? = nil
+	local museumSelName = newLabel(museumPanel, "SelName", UDim2.new(0, 716, 0, 290), UDim2.new(0, 190, 0, 54), Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
+	local museumSelInfo = newLabel(museumPanel, "SelInfo", UDim2.new(0, 716, 0, 348), UDim2.new(0, 190, 0, 130), Enum.Font.Gotham, MUTED, Enum.TextXAlignment.Center)
+	local museumCells: { [string]: TextButton } = {}
+	local museumSig = ""
+
+	local function museumShowSelected()
+		if type(museumSelected) ~= "table" then return end
+		local code = museumSelected.code
+		local patron = museumSelected.patron
+		local rarity = museumSelected.rarity
+		local rar = RAR[rarity] or RAR.Common
+		local rosterTbl = getRoster()
+		local col = type(rosterTbl.collection) == "table" and rosterTbl.collection or {}
+		local unlocked = col[code] == true
+		local stage = math.clamp(math.floor(tonumber(rar.stage) or 0), 0, math.max(#ORDER - 1, 0))
+		local title = (patron.evolve and patron.evolve[stage + 1]) or patron.ru or "Питомец"
+		museumSelName.TextColor3 = if unlocked then rar.color else GREY
+		museumSelName.Text = if unlocked then string.format("«%s»", tostring(title)) else "Не открыт"
+		museumSelInfo.Text = string.format("%s · ступень %s\n%s", tostring(patron.ru or patron.id), tostring(rarity),
+			if unlocked then "Есть в коллекции ✓" else "Вылупите питомца этой ступени из яйца — и он появится здесь")
+		if museumPreview then
+			museumPreview:Destroy()
+			museumPreview = nil
+		end
+		museumPreviewHost:SetAttribute("Kind", if unlocked then "pet" else "lock")
+		if unlocked then
+			museumPreview = makePreview("pet", { sp = patron.id, r = rarity }, 166, museumPreviewHost, UDim2.new(0, 2, 0, 2))
+		end
+	end
+
+	for pi, patron in ipairs(PATRONS) do
+		for ri, rarity in ipairs(ORDER) do
+			local code = tostring(patron.id) .. ":" .. tostring(rarity)
+			local cell = Instance.new("TextButton")
+			cell.Name = "Cell_" .. tostring(patron.id) .. "_" .. tostring(rarity)
+			cell.Position = UDim2.new(0, MUSEUM_X + (ri - 1) * CELL_STEP_X, 0, MUSEUM_Y + (pi - 1) * CELL_STEP_Y)
+			cell.Size = UDim2.fromOffset(CELL_W, CELL_H)
+			cell.BackgroundColor3 = Color3.fromHex("#1A2033")
+			cell.BorderSizePixel = 0
+			cell.Font = Enum.Font.GothamBold
+			cell.TextScaled = true
+			cell.TextColor3 = GREY
+			cell.Text = "???"
+			cell.AutoButtonColor = true
+			cell.Parent = museumPanel
+			addCorner(cell, 8)
+			local sel = { code = code, patron = patron, rarity = rarity }
+			cell.Activated:Connect(function()
+				museumSelected = sel
+				museumShowSelected()
+			end)
+			museumCells[code] = cell
+		end
+	end
+
+	local function refreshMuseum(rosterTbl: any)
+		local col = type(rosterTbl.collection) == "table" and rosterTbl.collection or {}
+		local sigParts = {}
+		for _, patron in ipairs(PATRONS) do
+			for _, rarity in ipairs(ORDER) do
+				local code = tostring(patron.id) .. ":" .. tostring(rarity)
+				table.insert(sigParts, if col[code] then "1" else "0")
+			end
+		end
+		local sig = table.concat(sigParts)
+		if sig == museumSig then return end
+		museumSig = sig
+		local unlockedN, firstPick = 0, nil
+		for _, patron in ipairs(PATRONS) do
+			for _, rarity in ipairs(ORDER) do
+				local code = tostring(patron.id) .. ":" .. tostring(rarity)
+				local cell = museumCells[code]
+				if cell then
+					local open = col[code] == true
+					local rar = RAR[rarity] or RAR.Common
+					if open then
+						unlockedN += 1
+						if not firstPick then firstPick = { code = code, patron = patron, rarity = rarity } end
+					end
+					cell.BackgroundColor3 = if open then rar.color else Color3.fromHex("#1A2033")
+					cell.BackgroundTransparency = if open then 0.25 else 0.35
+					cell.TextColor3 = if open then Color3.fromHex("#10141F") else GREY
+					cell.Text = if open then string.format("%s\n%s ✓", tostring(patron.ru or patron.id), tostring(RAR_SHORT[rarity] or rarity)) else "???"
+				end
+			end
+		end
+		museumInfo.Text = string.format("Открыто %d из %d видов коллекции", unlockedN, #PATRONS * #ORDER)
+		if type(museumSelected) ~= "table" then museumSelected = firstPick end
+		museumShowSelected()
+	end
+
+	-- ── РЕЙТИНГ ФАБРИК: суммарная производительность питомцев всех игроков ──
+	local ratingGui, ratingPanel = makeWindow("KioskRatingGui", "РЕЙТИНГ ФАБРИК", 660, 560, Color3.fromHex("#FFC93C"))
+	local ratingInfo = newLabel(ratingPanel, "Info", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
+	local ratingSub = newLabel(ratingPanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(0, 640, 0, 22), Enum.Font.Gotham, MUTED)
+	ratingSub.Text = "Суммарная производительность питомцев на всех трёх цехах (с бонусами исследований, ДНК и бустов). Обновляется каждую секунду."
+	local ratingScroll = newScroll(ratingPanel, "List", UDim2.new(0, 18, 0, 110), UDim2.new(1, -36, 1, -124), Color3.fromHex("#FFC93C"))
+
+	local function renderRating(d: any)
+		if type(d) ~= "table" then return end
+		local list = type(d.list) == "table" and d.list or {}
+		local rosterTbl = getRoster()
+		ratingInfo.Text = string.format("Игроков в рейтинге: %d · ваша фабрика: %s%%", #list, fmt(tonumber(rosterTbl.power) or 0))
+		clearChildren(ratingScroll)
+		if #list == 0 then
+			local hint = newLabel(ratingScroll, "Empty", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 0, 40), Enum.Font.GothamBold, MUTED)
+			hint.LayoutOrder = 1
+			hint.Text = "Пока ни у кого нет питомцев на фабрике — поставьте питомца на место и попадите в рейтинг!"
+			return
+		end
+		for i, it in ipairs(list) do
+			local mine = it.me == true
+			local row = Instance.new("Frame")
+			row.Name = "Place_" .. i
+			row.Size = UDim2.new(1, -8, 0, 46)
+			row.LayoutOrder = i
+			row.BackgroundColor3 = if mine then Color3.fromHex("#3A3350") else ROW
+			row.BackgroundTransparency = 0.1
+			row.BorderSizePixel = 0
+			row.Parent = ratingScroll
+			addCorner(row, 10)
+			local nm = newLabel(row, "Name", UDim2.new(0, 14, 0, 8), UDim2.new(1, -330, 1, -16), Enum.Font.FredokaOne, if mine then GOLD else CREAM)
+			nm.Text = string.format("%d. %s%s", i, tostring(it.name), if mine then " (вы)" else "")
+			local val = newLabel(row, "Value", UDim2.new(1, -310, 0, 8), UDim2.fromOffset(296, 30), Enum.Font.GothamBold, if mine then GOLD else CREAM, Enum.TextXAlignment.Right)
+			val.Text = string.format("%s%% · %.1f монет/с", fmt(tonumber(it.pct) or 0), tonumber(it.coins) or 0)
+		end
+	end
+
+	-- ── ОБМЕН ПИТОМЦАМИ: приглашение → сессия (по питомцу с каждой стороны) → «Готов» ──
+	local tradeGui, tradePanel = makeWindow("KioskTradeGui", "ОБМЕН ПИТОМЦАМИ", 760, 640, Color3.fromHex("#FF9F6E"), function()
+		kioskEvent:FireServer("trade", "cancel")
+	end)
+	local tradeInfo = newLabel(tradePanel, "Info", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
+	local tradeSub = newLabel(tradePanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(1, -48, 0, 22), Enum.Font.Gotham, MUTED)
+	local tradeScroll = newScroll(tradePanel, "List", UDim2.new(0, 18, 0, 110), UDim2.new(1, -36, 1, -124), Color3.fromHex("#FF9F6E"))
+
+	local function tradePreviewRow(order: number, caption: string, pet: any): Frame
+		local row = Instance.new("Frame")
+		row.Name = "Offer_" .. tostring(order)
+		row.Size = UDim2.new(1, -8, 0, 74)
+		row.LayoutOrder = order
+		row.BackgroundColor3 = ROW
+		row.BackgroundTransparency = 0.1
+		row.BorderSizePixel = 0
+		row.Parent = tradeScroll
+		addCorner(row, 10)
+		local cap = newLabel(row, "Caption", UDim2.new(0, 12, 0, 4), UDim2.new(1, -24, 0, 18), Enum.Font.Gotham, MUTED)
+		cap.Text = caption
+		if type(pet) == "table" then
+			local rar = RAR[pet.r] or RAR.Common
+			makePreview("pet", pet, 44, row, UDim2.new(0, 12, 0, 24))
+			local nm = newLabel(row, "Name", UDim2.new(0, 64, 0, 22), UDim2.new(1, -76, 0, 26), Enum.Font.FredokaOne, rar.color)
+			nm.Text = string.format("%s «%s» [%s] · ур.%d", tostring(pet.name), petTitle(pet), tostring(pet.r), math.floor(tonumber(pet.lvl) or 1))
+			local sub = newLabel(row, "Sub", UDim2.new(0, 64, 0, 48), UDim2.new(1, -76, 0, 22), Enum.Font.Gotham, MUTED)
+			sub.Text = string.format("%s · %d%% · %s", petTitle(pet), math.floor(petPct(pet, 0, 1) + 0.5), if pet.bonus then "+" .. tostring(pet.bonus) .. "% ДНК-бонус" else "без ДНК-бонуса")
+		else
+			local nm = newLabel(row, "Name", UDim2.new(0, 12, 0, 24), UDim2.new(1, -24, 0, 40), Enum.Font.GothamBold, GREY)
+			nm.Text = "— питомец не выбран —"
+		end
+		return row
+	end
+
+	local function renderTrade(p: any)
+		if type(p) ~= "table" then return end
+		local state = tostring(p.state or "closed")
+		if state == "closed" and not tradeGui.Enabled then return end
+		if state == "invite" then tradeGui.Enabled = true end
+		if not tradeGui.Enabled then return end
+		tradeGui.Enabled = true
+		clearChildren(tradeScroll)
+		local oldBar = tradePanel:FindFirstChild("Buttons")
+		if oldBar then oldBar:Destroy() end
+		tradeScroll.Size = UDim2.new(1, -36, 1, -124)
+		if state == "list" then
+			tradeInfo.Text = "Выберите игрока рядом, чтобы предложить обмен"
+			tradeSub.Text = "Обменяться можно с игроком, который стоит рядом (до 45 студов). Каждый выбирает по одному питомцу из инвентаря."
+			local players = type(p.players) == "table" and p.players or {}
+			if type(p.invite) == "table" then
+				local row = Instance.new("Frame")
+				row.Name = "Incoming"
+				row.Size = UDim2.new(1, -8, 0, 70)
+				row.LayoutOrder = 0
+				row.BackgroundColor3 = Color3.fromHex("#3A3350")
+				row.BorderSizePixel = 0
+				row.Parent = tradeScroll
+				addCorner(row, 10)
+				local t = newLabel(row, "Text", UDim2.new(0, 14, 0, 8), UDim2.new(1, -260, 1, -16), Enum.Font.GothamBold, GOLD)
+				t.Text = string.format("%s предлагает обмен питомцами!", tostring(p.invite.name))
+				local acc = newButton(row, "Accept", UDim2.new(1, -232, 0.5, 0), UDim2.fromOffset(108, 40), Vector2.new(0, 0.5), GREEN, DARK, "Принять")
+				acc.Activated:Connect(function() kioskEvent:FireServer("trade", "accept", p.invite.id) end)
+				local dec = newButton(row, "Decline", UDim2.new(1, -118, 0.5, 0), UDim2.fromOffset(108, 40), Vector2.new(0, 0.5), GREY, CREAM, "Отклонить")
+				dec.Activated:Connect(function() kioskEvent:FireServer("trade", "decline", p.invite.id) end)
+			end
+			if #players == 0 then
+				local hint = newLabel(tradeScroll, "Empty", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 0, 44), Enum.Font.GothamBold, MUTED)
+				hint.LayoutOrder = 1
+				hint.Text = "Рядом никого нет. Позовите друга на торговую площадь (южная точка хаба) и встаньте рядом."
+			end
+			for i, pl in ipairs(players) do
+				local row = Instance.new("Frame")
+				row.Name = "Player_" .. tostring(pl.id)
+				row.Size = UDim2.new(1, -8, 0, 52)
+				row.LayoutOrder = i + 1
+				row.BackgroundColor3 = ROW
+				row.BackgroundTransparency = 0.1
+				row.BorderSizePixel = 0
+				row.Parent = tradeScroll
+				addCorner(row, 10)
+				local nm = newLabel(row, "Name", UDim2.new(0, 14, 0, 10), UDim2.new(1, -220, 1, -20), Enum.Font.FredokaOne, CREAM)
+				nm.Text = string.format("%s · %d студов", tostring(pl.name), math.floor(tonumber(pl.dist) or 0))
+				local btn = newButton(row, "Offer", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(170, 36), Vector2.new(1, 0.5), ORANGE, DARK, "Предложить обмен")
+				local pid = pl.id
+				btn.Activated:Connect(function() kioskEvent:FireServer("trade", "request", pid) end)
+			end
+		elseif state == "invite" then
+			tradeInfo.Text = string.format("%s предлагает обмен питомцами", tostring(p.from or "Игрок"))
+			tradeSub.Text = "Примите приглашение — откроется окно обмена: каждый выбирает питомца из инвентаря и жмёт «Готов»."
+			local acc = newButton(tradeScroll, "Accept", UDim2.new(0.5, -170, 0, 10), UDim2.fromOffset(160, 52), Vector2.new(0, 0), GREEN, DARK, "Принять")
+			local fromId = p.fromId
+			acc.Activated:Connect(function() kioskEvent:FireServer("trade", "accept", fromId) end)
+			local dec = newButton(tradeScroll, "Decline", UDim2.new(0.5, 10, 0, 10), UDim2.fromOffset(160, 52), Vector2.new(0, 0), GREY, CREAM, "Отклонить")
+			dec.Activated:Connect(function() kioskEvent:FireServer("trade", "decline", fromId) end)
+		elseif state == "waiting" then
+			tradeInfo.Text = string.format("Ждём ответа: %s", tostring(p.target or "игрок"))
+			tradeSub.Text = "Приглашение действует 30 секунд. Игрок должен стоять рядом."
+			local cancel = newButton(tradeScroll, "Cancel", UDim2.new(0.5, -90, 0, 10), UDim2.fromOffset(180, 48), Vector2.new(0, 0), Color3.fromHex("#FF6B6B"), Color3.fromHex("#FFFFFF"), "Отменить")
+			cancel.Activated:Connect(function() kioskEvent:FireServer("trade", "cancel") end)
+		elseif state == "session" then
+			tradeInfo.Text = string.format("Обмен с %s · %s", tostring(p.partner or "—"), if p.myReady then "вы готовы ✓" else "вы не готовы")
+			tradeSub.Text = "Выберите ОДНОГО питомца из инвентаря ниже и нажмите «Готов». Когда оба будут готовы — питомцы поменяются местами."
+			tradePreviewRow(0, "ВАШЕ ПРЕДЛОЖЕНИЕ", p.myOffer)
+			tradePreviewRow(1, string.format("ПРЕДЛАГАЕТ %s", string.upper(tostring(p.partner or ""))), p.theirOffer)
+			local rosterTbl = getRoster()
+			local bag = type(rosterTbl.bag) == "table" and rosterTbl.bag or {}
+			local myId = type(p.myOffer) == "table" and p.myOffer.id or nil
+			listHeader(tradeScroll, 2, string.format("ВАШ ИНВЕНТАРЬ ПИТОМЦЕВ (%d)", #bag))
+			if #bag == 0 then
+				local hint = newLabel(tradeScroll, "NoPets", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 0, 30), Enum.Font.Gotham, MUTED)
+				hint.LayoutOrder = 3
+				hint.Text = "В инвентаре нет питомцев: снимите питомца с места (E на месте) или откройте яйцо."
+			end
+			local order = 10
+			for _, pet in ipairs(bag) do
+				if type(pet) == "table" then
+					local rar = RAR[pet.r] or RAR.Common
+					local row = Instance.new("Frame")
+					row.Name = "BagPet_" .. tostring(pet.id)
+					row.Size = UDim2.new(1, -8, 0, 54)
+					row.LayoutOrder = order
+					order += 1
+					row.BackgroundColor3 = ROW
+					row.BackgroundTransparency = 0.1
+					row.BorderSizePixel = 0
+					row.Parent = tradeScroll
+					addCorner(row, 10)
+					newStripe(row, rar.color)
+					makePreview("pet", pet, 44, row, UDim2.new(0, 16, 0, 5))
+					local nm = newLabel(row, "Name", UDim2.new(0, 68, 0, 5), UDim2.new(1, -270, 0, 24), Enum.Font.FredokaOne, rar.color)
+					nm.Text = string.format("%s · Ур.%d", tostring(pet.name), math.floor(tonumber(pet.lvl) or 1))
+					local sb = newLabel(row, "Sub", UDim2.new(0, 68, 0, 29), UDim2.new(1, -270, 0, 20), Enum.Font.Gotham, MUTED)
+					sb.Text = string.format("«%s» · %s · %d%%", petTitle(pet), tostring(pet.r), math.floor(petPct(pet, 0, 1) + 0.5))
+					local chosen = myId == pet.id
+					local btn = newButton(row, "Pick", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(170, 38), Vector2.new(1, 0.5),
+						if chosen then GOLD else GREEN, DARK, if chosen then "Выбран ✓ (убрать)" else "Предложить")
+					local pid = pet.id
+					btn.Activated:Connect(function()
+						kioskEvent:FireServer("trade", "offer", if chosen then 0 else pid)
+					end)
+				end
+			end
+			local bar = Instance.new("Frame")
+			bar.Name = "Buttons"
+			bar.Position = UDim2.new(0, 18, 1, -82)
+			bar.Size = UDim2.new(1, -36, 0, 64)
+			bar.BackgroundTransparency = 1
+			bar.Parent = tradePanel
+			local ready = newButton(bar, "Ready", UDim2.new(0.5, -230, 0, 4), UDim2.fromOffset(220, 54), Vector2.new(0, 0),
+				if p.myReady then GREEN else GOLD, DARK, if p.myReady then "ВЫ ГОТОВЫ ✓ (отменить)" else "ГОТОВ")
+			ready.Activated:Connect(function() kioskEvent:FireServer("trade", "ready") end)
+			local cancel = newButton(bar, "Cancel", UDim2.new(0.5, 10, 0, 4), UDim2.fromOffset(220, 54), Vector2.new(0, 0), Color3.fromHex("#FF6B6B"), Color3.fromHex("#FFFFFF"), "ОТМЕНА")
+			cancel.Activated:Connect(function() kioskEvent:FireServer("trade", "cancel") end)
+			tradeScroll.Size = UDim2.new(1, -36, 1, -200)
+		elseif state == "done" then
+			tradeInfo.Text = "Обмен состоялся!"
+			tradeSub.Text = "Питомец уже в вашем инвентаре (клавиша I)."
+			tradePreviewRow(0, "ВЫ ПОЛУЧИЛИ", p.got)
+			tradePreviewRow(1, "ВЫ ОТДАЛИ", p.gave)
+			local ok = newButton(tradeScroll, "Close", UDim2.new(0.5, -90, 0, 4), UDim2.fromOffset(180, 48), Vector2.new(0, 0), GOLD, DARK, "Отлично!")
+			ok.Activated:Connect(function() tradeGui.Enabled = false end)
+		else
+			tradeInfo.Text = tostring(p.text or "Обмен закрыт.")
+			tradeSub.Text = ""
+			local ok = newButton(tradeScroll, "Close", UDim2.new(0.5, -90, 0, 4), UDim2.fromOffset(180, 48), Vector2.new(0, 0), GOLD, DARK, "Закрыть")
+			ok.Activated:Connect(function() tradeGui.Enabled = false end)
+		end
+	end
+
+	-- ── ОГРАБЛЕНИЕ ХРАНИЛИЩА (v8.33): клиент показывает «Украсть деньги» ЧУЖИМ
+	-- игрокам у открытого и не запертого хранилища с деньгами (по атрибутам
+	-- VaultOpen / VaultLocked / VaultBalance / VaultOwnerUserId). Сервер всё равно
+	-- проверяет каждое нажатие сам (VaultService.trySteal).
+	local stealPrompts = {}
+	local lastStealCollect = 0
+	local function refreshStealPrompts()
+		if #stealPrompts < 8 and os.clock() - lastStealCollect > 2 then
+			lastStealCollect = os.clock()
+			stealPrompts = {}
+			local map = workspace:FindFirstChild("Map")
+			local plots = map and map:FindFirstChild("Plots")
+			for _, plot in ipairs(plots and plots:GetChildren() or {}) do
+				if plot:IsA("Model") then
+					for _, d in ipairs(plot:GetDescendants()) do
+						if d:IsA("ProximityPrompt") and d.Name == "StealPrompt" then
+							local vault = d.Parent and d.Parent.Parent
+							if vault and vault:IsA("Model") then
+								table.insert(stealPrompts, { prompt = d, vault = vault })
+							end
+						end
+					end
+				end
+			end
+		end
+		local stealCfg = (PETMAP.Vault and PETMAP.Vault.Steal) or {}
+		local minBal = tonumber(stealCfg.MinBalance) or 50
+		local uid = player.UserId
+		for _, it in ipairs(stealPrompts) do
+			local pr, vault = it.prompt, it.vault
+			if pr.Parent and vault.Parent then
+				local owner = tonumber(vault:GetAttribute("VaultOwnerUserId")) or 0
+				local want = owner ~= 0 and owner ~= uid and vault:GetAttribute("VaultOpen") == true
+					and vault:GetAttribute("VaultLocked") ~= true and (tonumber(vault:GetAttribute("VaultBalance")) or 0) >= minBal
+				if pr.Enabled ~= want then pr.Enabled = want end
+				-- Пульт двери видит только владелец (чужому показываем «Украсть деньги»)
+				local lab = vault.Parent
+				local switchBtn = lab and lab:FindFirstChild("VaultSwitchButton")
+				local doorPr = switchBtn and switchBtn:FindFirstChildOfClass("ProximityPrompt")
+				if doorPr then
+					local wantDoor = (owner == 0) or (owner == uid)
+					if doorPr.Enabled ~= wantDoor then doorPr.Enabled = wantDoor end
+				end
+			end
+		end
+	end
+
+	-- ── VIP-РАКЕТА «КОМЕТА» (Game Pass): клиентская ракета-ранец за спиной ──
+	local rocketModel: Model? = nil
+	local function setRocket(owned: boolean)
+		if owned then
+			if rocketModel then return end
+			local m = Instance.new("Model")
+			m.Name = "VipRocket"
+			local function rpart(name: string, shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material, rel: CFrame): Part
+				local p = Instance.new("Part")
+				p.Name = name
+				p.Shape = shape
+				p.Size = size
+				p.Color = color
+				p.Material = material
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.TopSurface = Enum.SurfaceType.Smooth
+				p.BottomSurface = Enum.SurfaceType.Smooth
+				p.CFrame = rel
+				p.Parent = m
+				return p
+			end
+			rpart("Body", Enum.PartType.Cylinder, Vector3.new(2.6, 1.0, 1.0), Color3.fromHex("#E8ECF5"), Enum.Material.Metal, CFrame.new(0, 0, 0.4) * CFrame.Angles(0, 0, math.rad(90)))
+			rpart("Nose", Enum.PartType.Ball, Vector3.new(1.0, 1.0, 1.0), Color3.fromHex("#FF5A6E"), Enum.Material.Neon, CFrame.new(0, 1.55, 0.4))
+			rpart("Window", Enum.PartType.Ball, Vector3.new(0.46, 0.46, 0.46), Color3.fromHex("#8FE0FF"), Enum.Material.Neon, CFrame.new(0, 0.6, 0.88))
+			rpart("FinL", Enum.PartType.Block, Vector3.new(0.16, 0.9, 0.7), Color3.fromHex("#FF5A6E"), Enum.Material.Metal, CFrame.new(-0.62, -1.0, 0.55) * CFrame.Angles(0, 0, math.rad(-18)))
+			rpart("FinR", Enum.PartType.Block, Vector3.new(0.16, 0.9, 0.7), Color3.fromHex("#FF5A6E"), Enum.Material.Metal, CFrame.new(0.62, -1.0, 0.55) * CFrame.Angles(0, 0, math.rad(18)))
+			local flame = rpart("Flame", Enum.PartType.Ball, Vector3.new(0.72, 0.72, 0.72), Color3.fromHex("#FFB347"), Enum.Material.Neon, CFrame.new(0, -1.5, 0.4))
+			local fl = Instance.new("PointLight")
+			fl.Color = Color3.fromHex("#FFB347")
+			fl.Brightness = 2.2
+			fl.Range = 9
+			fl.Parent = flame
+			m.Parent = workspace
+			rocketModel = m
+		elseif rocketModel then
+			rocketModel:Destroy()
+			rocketModel = nil
+		end
+	end
+
+	local function updateRocket()
+		if not rocketModel then return end
+		local char = player.Character
+		local root = char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart"))
+		if root and root:IsA("BasePart") then
+			rocketModel:PivotTo(root.CFrame * CFrame.new(0, 0.1, 1.0))
+		end
+	end
+
+	local function openFeatureWindow(kind: string, info: any)
+		if kind == "shop" then
+			shopSig = ""
+			shopGui.Enabled = true
+			refreshShop((getRoster()))
+		elseif kind == "bio" then
+			bioSig = ""
+			bioGui.Enabled = true
+			refreshBio((getRoster()))
+		elseif kind == "research" then
+			researchData = info
+			researchGui.Enabled = true
+			renderResearch()
+			kioskEvent:FireServer("researchInfo")
+		elseif kind == "museum" then
+			museumSig = ""
+			museumGui.Enabled = true
+			refreshMuseum((getRoster()))
+		elseif kind == "rating" then
+			ratingGui.Enabled = true
+			renderRating(info)
+			kioskEvent:FireServer("ratingInfo")
+		elseif kind == "trade" then
+			tradeGui.Enabled = true
+			kioskEvent:FireServer("trade", "open")
+		end
+	end
+
+	-- ═══════════════════════════════════════════════════════════
 	--  5) ПРЕДМЕТ В РУКАХ (3D-модель у правой руки), ЛКМ, PlacePrompt-ы
 	-- ═══════════════════════════════════════════════════════════
 	local heldVisual = nil
@@ -2701,6 +3483,7 @@ local function kioskBuildUI()
 	local function refreshHeldUi(rosterTbl: any)
 		local held = rosterTbl.held
 		local bonus = tonumber(rosterTbl.bonus) or 0
+		local mult = rosterMult(rosterTbl)
 		if type(held) == "table" and held.kind == "egg" then
 			local eggInfo = findEggByRarity(held.rarity)
 			local col = (eggInfo and eggInfo.color) or GOLD
@@ -2712,7 +3495,7 @@ local function kioskBuildUI()
 			local rar = RAR[p.r] or RAR.Common
 			heldHint.TextColor3 = rar.color
 			heldHint.Text = string.format("В руках: %s «%s» [%s] %d%% · подойдите к свободному месту и нажмите E",
-				tostring(p.name), petTitle(p), tostring(p.r), math.floor(petPct(p, bonus) + 0.5))
+				tostring(p.name), petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 			heldHint.Visible = true
 		else
 			heldHint.Visible = false
@@ -2737,6 +3520,20 @@ local function kioskBuildUI()
 			eggMenuShow()
 		elseif kind == "hatched" then
 			showHatch(payload)
+		elseif kind == "openFeature" and type(payload) == "table" then
+			-- v8.33: промпты концепции (магазин, лаборатория эволюции, журнал, музей, рейтинг, обмен)
+			openFeatureWindow(tostring(payload.kind or ""), payload.info)
+		elseif kind == "researchInfo" and type(payload) == "table" then
+			researchData = payload
+			renderResearch()
+		elseif kind == "ratingInfo" and type(payload) == "table" then
+			renderRating(payload)
+		elseif kind == "tradeState" and type(payload) == "table" then
+			renderTrade(payload)
+		elseif kind == "rocketState" and type(payload) == "table" then
+			setRocket(payload.owned == true)
+		elseif kind == "promptPass" and type(payload) == "table" then
+			pcall(function() MarketplaceService:PromptGamePassPurchase(player, payload.passId) end)
 		end
 	end)
 
@@ -2752,6 +3549,18 @@ local function kioskBuildUI()
 			if bagPanel.Visible then refreshBag(rosterTbl) end
 			if eggGui.Enabled then refreshEggMenu(false) end
 			if sellGui.Enabled then refresh() end
+			-- v8.33: окна концепции
+			if shopGui.Enabled then refreshShop(rosterTbl) end
+			if bioGui.Enabled then refreshBio(rosterTbl) end
+			if museumGui.Enabled then refreshMuseum(rosterTbl) end
+			refreshStealPrompts()
+			updateRocket()
+			featureTimer += 0.25
+			if featureTimer >= 1.0 then
+				featureTimer = 0
+				if researchGui.Enabled then kioskEvent:FireServer("researchInfo") end
+				if ratingGui.Enabled then kioskEvent:FireServer("ratingInfo") end
+			end
 		end
 	end)
 
