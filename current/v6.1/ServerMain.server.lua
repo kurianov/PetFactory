@@ -3,8 +3,8 @@
 	ServerMain v6.2 «pet entities» (на базе фабрик Igra)
 	Путь: ServerScriptService/ServerMain (Script)
 
-	Сборка: свет → земля 520×520 → двор 260×260 с хабом, палатками и аркой
-	→ восемь участков (v8.10: без кольцевой, общественных зданий, леса и холмов).
+	Сборка: свет → земля 520×520 → двор 260×260 с дорожками к воротам, хабом и
+	палатками → экстерьер баз и украшение площади (v8.38) → восемь участков.
 	До создания карты запускается MapConfig.validate(): SAT-проверки планировки,
 	входов, зон интерьера, слотов и уровней; после сборки PlotBuilder проверяет
 	каждую интерьерную BasePart против стен, дверей, слотов и её InteriorZone.
@@ -157,7 +157,7 @@ Map.Name = MAP_NAME
 local plots
 local BUILD_OK, BUILD_ERR = pcall(function()
 local folders = {}
-for _, name in { "Ground", "Roads", "Hub", "Plots", "Collision" } do
+for _, name in { "Ground", "Roads", "Hub", "Plots", "Collision", "Exterior" } do
 	local folder = Instance.new("Folder")
 	folder.Name = name
 	folder.Parent = Map
@@ -192,8 +192,8 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  4. ДВОР 260×260 (v8.37: только каменное основание двора, центральная
---     площадь-хаб и 8 баз — дорожки к воротам, клумбы-сады и арка удалены).
+--  4. ДВОР 260×260: каменное основание двора, 8 украшенных дорожек к воротам
+--     (v8.38: возвращены после v8.37), центральная площадь-хаб и 8 баз.
 -- ═══════════════════════════════════════════════════════════════
 do
 	local levels = MapConfig.SurfaceLevels
@@ -215,6 +215,109 @@ do
 	end
 	-- Двор: каменное основание 2×CourtHalf (260×260) на уровне улицы.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
+	-- Дорожки двора v8.38 (возвращены после v8.37 и украшены): от ворот каждой базы к
+	-- кольцу хаба (r = 104): клин GateWalkKink + наклонная плита GateWalk в оттенке
+	-- забора базы; поверх — мраморный бегунок, неоновые канты и жила цвета базы, два
+	-- шеврона-стрелки, указывающие путь к хабу.
+	local hubR = H.Radius
+	local WALK_TOP = levels.PlotPathTop - P.BaseDrop        -- 0.76: верх PathMain в мире
+	local WALK_THICK = 0.26
+	local HUB_GATE_TOP = walkTop                            -- 0.68 у круга хаба
+	local KINK_ROT_Z = CFrame.Angles(0, 0, math.rad(90))
+	local MARBLE_C = Color3.fromHex("#161E2E")
+	local CREAM_C = Color3.fromHex("#FFF3D6")
+	for i = 1, P.Count do
+		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
+		local gx, gz = gate.X, gate.Z
+		local dist = math.sqrt(gx * gx + gz * gz)
+		local ux, uz = -gx / dist, -gz / dist               -- ворота → центр хаба
+		local px, pz = -uz, ux                              -- перпендикуляр к лучу
+		local gv = P.frame(i).RightVector                   -- вдоль линии ворот
+		local glinex, glinez = gv.X, gv.Z
+		local cosT = math.abs(glinex * px + glinez * pz)
+		local sinT = math.abs(glinex * ux + glinez * uz)
+		local wHalf = 7 * cosT                              -- ≈ 6.261: полуширина полосы (торец 14)
+		local sJoin = 7 * sinT                              -- ≈ 3.13: стык полосы с клином
+		local stripeC = P.avenueSlabColor(i)
+		local accentC = P.accent(i).color
+		local ax, az = gx + 7 * glinex, gz + 7 * glinez
+		local bx, bz = gx - 7 * glinex, gz - 7 * glinez
+		-- B' — прямой угол клина: угол полосы на стыке (s = sJoin), лежащий снаружи
+		local look = P.frame(i).LookVector
+		local c1x, c1z = gx + sJoin * ux + wHalf * px, gz + sJoin * uz + wHalf * pz
+		local c2x, c2z = gx + sJoin * ux - wHalf * px, gz + sJoin * uz - wHalf * pz
+		local d1 = (c1x - gx) * look.X + (c1z - gz) * look.Z
+		local d2 = (c2x - gx) * look.X + (c2z - gz) * look.Z
+		local bpx, bpz = c1x, c1z
+		if d2 > d1 then bpx, bpz = c2x, c2z end
+		-- Клин GateWalkKink: треугольник A–B–B', верх плоский 0.76 — заподлицо с PathMain
+		local eax, eaz = ax - bpx, az - bpz
+		local lenA = math.sqrt(eax * eax + eaz * eaz)
+		eax /= lenA
+		eaz /= lenA
+		local ebx, ebz = bx - bpx, bz - bpz
+		local lenB = math.sqrt(ebx * ebx + ebz * ebz)
+		local yaw = math.atan2(eaz, -eax)
+		local yMid = WALK_TOP - WALK_THICK / 2
+		local yawCF = CFrame.Angles(0, yaw, 0)
+		local cornerOff = yawCF * Vector3.new(lenA / 2, 0, lenB / 2)
+		local kink = part({
+			pos = CFrame.new(Vector3.new(bpx, yMid, bpz) - cornerOff) * yawCF * KINK_ROT_Z,
+			size = Vector3.new(WALK_THICK, lenA, lenB),
+			color = stripeC, material = Enum.Material.SmoothPlastic,
+			name = "GateWalkKink", collide = true, shadow = false, parent = folders.Roads,
+		})
+		kink.Shape = Enum.PartType.Wedge
+		-- Полоса GateWalk: от стыка B–B' до sEnd (конец скрыт под кольцом хаба)
+		local sHub = dist - hubR
+		local sEnd = sHub + 2.2
+		local slopeV = (WALK_TOP - HUB_GATE_TOP) / (sHub - sJoin)
+		local mLen = sEnd - sJoin
+		local sMid = (sJoin + sEnd) / 2
+		local nVec = Vector3.new(slopeV * ux, 1, slopeV * uz).Unit
+		local lDir = Vector3.new(ux, -slopeV, uz).Unit
+		local vX = nVec:Cross(lDir).Unit
+		local topMid = Vector3.new(gx + sMid * ux, WALK_TOP - slopeV * (sMid - sJoin), gz + sMid * uz)
+		part({
+			pos = CFrame.fromMatrix(topMid - nVec * (WALK_THICK / 2), vX, nVec, vX:Cross(nVec)),
+			size = Vector3.new(2 * wHalf, WALK_THICK, mLen),
+			color = stripeC, material = Enum.Material.SmoothPlastic,
+			name = "GateWalk", collide = true, shadow = false, parent = folders.Roads,
+		})
+		-- украшения дорожки (v8.38): бегунок, канты, жила, шевроны — лежат на плоскости плиты
+		local sA, sB = sJoin + 0.4, sHub - 0.15
+		local dLen = sB - sA
+		local sD = (sA + sB) / 2
+		local function walkPart(name: string, width: number, thick: number, sC: number, len: number, sideOff: number,
+			color: Color3, material: Enum.Material, lift: number, transparency: number?)
+			local top = Vector3.new(gx + sC * ux + sideOff * px, WALK_TOP - slopeV * (sC - sJoin), gz + sC * uz + sideOff * pz)
+			local pos = top + nVec * (lift - thick / 2)
+			return part({
+				pos = CFrame.fromMatrix(pos, vX, nVec, vX:Cross(nVec)),
+				size = Vector3.new(width, thick, len),
+				color = color, material = material, transparency = transparency or 0,
+				name = name, collide = false, shadow = false, parent = folders.Roads,
+			})
+		end
+		walkPart("GateWalkRunner", 5.4, 0.08, sD, dLen, 0, MARBLE_C, Enum.Material.Marble, 0.07, 0)
+		for _, sgn in { -1, 1 } do
+			walkPart("GateWalkPiping", 0.3, 0.07, sD, dLen, sgn * (wHalf - 0.42), accentC, Enum.Material.Neon, 0.06, 0.08)
+		end
+		walkPart("GateWalkSpine", 0.16, 0.07, sD, dLen, 0, CREAM_C, Enum.Material.Neon, 0.08, 0.04)
+		for k = 1, 2 do
+			local sc = sA + dLen * (if k == 1 then 0.34 else 0.68)
+			for _, sgn in { -1, 1 } do
+				local top = Vector3.new(gx + (sc + 0.45) * ux + sgn * 0.65 * px, WALK_TOP - slopeV * (sc + 0.45 - sJoin), gz + (sc + 0.45) * uz + sgn * 0.65 * pz)
+				local baseCF = CFrame.fromMatrix(top + nVec * 0.06, vX, nVec, vX:Cross(nVec))
+				part({
+					pos = baseCF * CFrame.Angles(0, math.rad(sgn * 35), 0),
+					size = Vector3.new(1.75, 0.06, 0.26),
+					color = accentC, material = Enum.Material.Neon, transparency = 0.05,
+					name = "GateWalkChevron", collide = false, shadow = false, parent = folders.Roads,
+				})
+			end
+		end
+	end
 
 end
 
@@ -895,11 +998,10 @@ do
 			{ "РАКЕТА\n1 200 ₽", pinkC },
 		}
 		for i = 1, 4 do
-			local lp = k.box(xs[i], 4.45, 3.5, 0.4, 0.4, 0.4, cream, plastic, "UpgLabel", { transparency = 1 })
+			local lp = k.box(xs[i], 4.45, 2.0, 0.4, 0.4, 0.4, cream, plastic, "UpgLabel", { transparency = 1 })
 			local bb = MapBuilder.billboard(lp, labels[i][1], labels[i][2], 70)
 			bb.Size = UDim2.fromOffset(128, 60)
 			bb.StudsOffset = Vector3.new(0, 0.9, 0)
-			bb.AlwaysOnTop = true
 		end
 
 		-- 1) Буст исследования: колба с голубой жидкостью и пузырями
@@ -1005,11 +1107,10 @@ do
 			{ "МОЛОТОК\n1 000 $", mintC },
 		}
 		for i = 1, 4 do
-			local lp = k.box(xs[i], 4.45, 3.5, 0.4, 0.4, 0.4, cream, plastic, "WpnLabel", { transparency = 1 })
+			local lp = k.box(xs[i], 4.45, 2.0, 0.4, 0.4, 0.4, cream, plastic, "WpnLabel", { transparency = 1 })
 			local bb = MapBuilder.billboard(lp, labels[i][1], labels[i][2], 70)
 			bb.Size = UDim2.fromOffset(128, 60)
 			bb.StudsOffset = Vector3.new(0, 0.9, 0)
-			bb.AlwaysOnTop = true
 		end
 
 		-- 1) Надувная бита: рукоять-цилиндр и толстый дутый ствол с шариком-кончиком, наискось
@@ -1166,7 +1267,367 @@ do
 		pl.Parent = globe
 	end
 
-	-- v8.37: арка «PET FACTORY» удалена — вне баз и центральной площади ничего нет
+	-- v8.37: арка «PET FACTORY» удалена; v8.38: возвращены дорожки, добавлены экстерьер баз и декор площади
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  7. ЭКСТЕРЬЕР БАЗ И УКРАШЕНИЕ ЦЕНТРАЛЬНОЙ ПЛОЩАДИ (v8.38)
+--  • у ворот каждой базы (со стороны площади): «питомец-хранитель» — статуя
+--    покровителя базы (Котик, Собачка, Попугай, Рыбка, Панда, Лисёнок, Кролик,
+--    Лягушка) на пьедестале с табличкой; напротив — клумба-герб с флагом и
+--    щитом в цветах базы; у ворот — 2 фонаря, вдоль забора — вазоны с цветами
+--    и 2 стриженых деревца по краям (папка Map.Exterior, вне бюджета участка);
+--  • на площади: 8 цветочных партеров (на осях за палатками и на диагоналях за
+--    фонарями) с неоновыми шарами, 4 гирлянды флажков между фонарями (цвета
+--    соседних баз) и 4 обелиска-фонаря на осях у кольца хаба.
+-- ═══════════════════════════════════════════════════════════════
+do
+	local P = MapConfig.Plots
+	local H = MapConfig.Hub
+	local L = MapConfig.SurfaceLevels
+	local ext = folders.Exterior
+	local C = MapConfig.color
+	local baseY = L.RingRoadTop             -- 0.60: уровень двора
+	local stoneC = C("Stone")
+	local woodC, woodDark = C("Wood"), C("WoodDark")
+	local goldC = Color3.fromHex("#FFD24A")
+	local leafC = Color3.fromHex("#4FA85A")
+	local leafC2 = Color3.fromHex("#72CC6E")
+	local soilC = Color3.fromHex("#6B4F36")
+	local whiteC = Color3.fromHex("#FFF6E6")
+	local blackC = Color3.fromHex("#23262F")
+	local pinkC = Color3.fromHex("#FF8FB8")
+	local plastic = Enum.Material.SmoothPlastic
+	local marbleM = Enum.Material.Marble
+	local neonM = Enum.Material.Neon
+	local metalM = Enum.Material.Metal
+	local cobbleM = Enum.Material.Cobblestone
+	local planksM = Enum.Material.WoodPlanks
+
+	local function rz(deg: number): CFrame return CFrame.Angles(0, 0, math.rad(deg)) end
+	local function rx(deg: number): CFrame return CFrame.Angles(math.rad(deg), 0, 0) end
+	local function ry(deg: number): CFrame return CFrame.Angles(0, math.rad(deg), 0) end
+
+	-- ── 7.1 ЭКСТЕРЬЕР БАЗ ──
+	local STATUE_SPECIES = { "Cat", "Dog", "Parrot", "Fish", "Panda", "Fox", "Rabbit", "Frog" }
+	for i = 1, P.Count do
+		local f = P.frame(i)
+		local acc = P.accent(i)
+		local accent = acc.color
+		local species = STATUE_SPECIES[i] or "Cat"
+		local rotF = f - f.Position
+		local origin = Vector3.new(f.Position.X, baseY, f.Position.Z)
+		local model = MapBuilder.model(string.format("BaseExterior_%02d", i), ext)
+		model:SetAttribute("PlotIndex", i)
+		model:SetAttribute("Species", species)
+		-- локальные координаты базы: lx — вдоль забора (ворота в lx=0), h — вверх от двора, lz — к площади (−Z)
+		local function wp(lx: number, h: number, lz: number): Vector3
+			return origin + rotF * Vector3.new(lx, h, lz)
+		end
+		local function P_(name: string, lx: number, h: number, lz: number, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material?, opts: any?)
+			opts = opts or {}
+			local cf = CFrame.new(wp(lx, h, lz)) * rotF
+			if opts.rot then cf = cf * opts.rot end
+			return part({
+				pos = cf, size = Vector3.new(sx, sy, sz), color = color, material = material or plastic,
+				name = name, collide = opts.collide == true, shadow = opts.shadow ~= false,
+				transparency = opts.transparency or 0, parent = model,
+			})
+		end
+		local function B_(name: string, lx: number, h: number, lz: number, d: any, color: Color3, material: Enum.Material?, rot: CFrame?, opts: any?)
+			opts = opts or {}
+			local cf = CFrame.new(wp(lx, h, lz)) * rotF
+			if rot then cf = cf * rot end
+			local isNum = typeof(d) == "number"
+			local sizeV = if isNum then nil else Vector3.new(d[1], d[2], d[3])
+			return ball({
+				pos = cf, diameter = if isNum then d else 3, size = sizeV,
+				color = color, material = material or plastic, name = name, collide = false,
+				shadow = opts.shadow ~= false, transparency = opts.transparency or 0, parent = model,
+			})
+		end
+		local function C_(name: string, lx: number, h: number, lz: number, diameter: number, height: number, color: Color3, material: Enum.Material?, opts: any?)
+			opts = opts or {}
+			local cf = CFrame.new(wp(lx, h, lz)) * rotF
+			if opts.rot then cf = cf * opts.rot end
+			return cyl({
+				pos = cf, diameter = diameter, height = height, axis = opts.axis or "Y", color = color, material = material or plastic,
+				name = name, collide = opts.collide == true, shadow = opts.shadow ~= false,
+				transparency = opts.transparency or 0, parent = model,
+			})
+		end
+
+		-- ── статуя покровителя на пьедестале (слева от ворот, если смотреть на базу) ──
+		local lxS, lzS = -25, -71.5
+		P_("PedestalBase", lxS, 0.24, lzS, 5.8, 0.48, 5.8, stoneC, cobbleM, { collide = true })
+		P_("PedestalShaft", lxS, 0.94, lzS, 4.3, 0.92, 4.3, Color3.fromHex("#EDE3D0"), marbleM, { collide = true })
+		P_("PedestalBand", lxS, 1.36, lzS, 4.46, 0.14, 4.46, accent, plastic)
+		P_("PedestalCap", lxS, 1.55, lzS, 5.1, 0.3, 5.1, stoneC, cobbleM, { collide = true })
+		local plaque = P_("Plaque", lxS, 0.92, lzS - 2.19, 3.7, 0.72, 0.12, Color3.fromHex("#141826"), plastic, { shadow = false })
+		makeSignFace(plaque, Enum.NormalId.Front, string.upper(acc.name), accent, "PlaqueText")
+		local h0 = 1.70
+		local function sb(name: string, dx: number, dy: number, dz: number, d: any, color: Color3, material: Enum.Material?, rot: CFrame?, opts: any?)
+			return B_(name, lxS + dx, h0 + dy, lzS + dz, d, color, material, rot, opts)
+		end
+		local function pb(name: string, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material?, rot: CFrame?)
+			return P_(name, lxS + dx, h0 + dy, lzS + dz, sx, sy, sz, color, material, { rot = rot, shadow = true })
+		end
+		local function sc(name: string, dx: number, dy: number, dz: number, diameter: number, height: number, color: Color3, material: Enum.Material?, rot: CFrame?)
+			return C_(name, lxS + dx, h0 + dy, lzS + dz, diameter, height, color, material, { rot = rot, shadow = true })
+		end
+
+		if species == "Cat" then
+			sb("StatBody", 0, 1.2, 0.3, { 2.5, 2.5, 2.3 }, accent, plastic)
+			sb("StatHead", 0, 3.05, -0.15, { 2.35, 2.1, 2.1 }, accent, plastic)
+			sb("StatMuzzle", 0, 2.8, -1.06, { 0.95, 0.6, 0.5 }, whiteC, plastic)
+			sb("StatNose", 0, 2.9, -1.36, 0.26, pinkC, plastic)
+			sb("StatTailA", 1.35, 0.85, 0.85, 0.6, accent, plastic)
+			sb("StatTailB", 1.62, 1.42, 0.72, 0.52, accent, plastic)
+			for _, s in { -1, 1 } do
+				pb("StatEar", s * 0.74, 4.06, -0.1, 0.92, 1.05, 0.34, accent, plastic, rz(s * -22))
+				pb("StatEarIn", s * 0.74, 4.02, -0.26, 0.5, 0.62, 0.14, pinkC, plastic, rz(s * -22))
+				sb("StatEye", s * 0.5, 3.2, -1.12, 0.34, blackC, plastic)
+				sb("StatPaw", s * 0.58, 0.34, -0.78, { 0.78, 0.52, 0.95 }, accent, plastic)
+				pb("StatWhisker", s * 1.15, 2.86, -1.18, 1.0, 0.06, 0.06, whiteC, plastic, ry(s * 18))
+				pb("StatWhisker", s * 1.15, 2.68, -1.18, 1.0, 0.06, 0.06, whiteC, plastic, ry(s * 18))
+			end
+		elseif species == "Dog" then
+			sb("StatBody", 0, 1.2, 0.3, { 2.45, 2.5, 2.25 }, accent, plastic)
+			sb("StatHead", 0, 3.05, -0.15, { 2.3, 2.05, 2.05 }, accent, plastic)
+			sc("StatCollar", 0, 2.12, -0.05, 1.75, 0.26, goldC, metalM)
+			sb("StatSnout", 0, 2.72, -1.16, { 1.0, 0.72, 0.86 }, whiteC, plastic)
+			sb("StatNose", 0, 2.88, -1.56, 0.36, blackC, plastic)
+			pb("StatTongue", 0, 2.42, -1.5, 0.34, 0.5, 0.12, pinkC, plastic, rx(12))
+			pb("StatTail", 1.15, 1.55, 0.95, 0.42, 0.42, 1.15, accent, plastic, rx(-38))
+			for _, s in { -1, 1 } do
+				sb("StatEar", s * 1.14, 3.22, -0.05, { 0.55, 1.4, 0.5 }, Color3.fromHex("#8B5A2B"), plastic, rz(s * -16))
+				sb("StatEye", s * 0.48, 3.22, -1.1, 0.32, blackC, plastic)
+				sb("StatPaw", s * 0.58, 0.34, -0.78, { 0.8, 0.52, 0.95 }, accent, plastic)
+			end
+		elseif species == "Parrot" then
+			sc("StatPerch", 0, 0.08, 0, 0.3, 2.6, woodDark, plastic, rz(90))
+			sb("StatBody", 0, 2.2, 0.15, { 1.95, 2.55, 1.9 }, accent, plastic)
+			sb("StatBelly", 0, 2.0, -0.62, { 1.25, 1.6, 0.75 }, whiteC, plastic)
+			sb("StatHead", 0, 3.78, -0.05, 1.5, accent, plastic)
+			sb("StatBeak", 0, 3.68, -0.92, { 0.72, 0.62, 0.78 }, Color3.fromHex("#FF8C2E"), plastic)
+			sb("StatBeakTip", 0, 3.46, -1.1, 0.34, Color3.fromHex("#D9601A"), plastic)
+			sb("StatCrestA", 0, 4.86, 0.0, { 0.34, 0.95, 0.3 }, Color3.fromHex("#FF5A4E"), plastic, rx(-14))
+			sb("StatCrestB", -0.26, 4.7, 0.06, { 0.3, 0.8, 0.28 }, Color3.fromHex("#FF8C2E"), plastic, rz(18))
+			sb("StatCrestC", 0.26, 4.7, 0.06, { 0.3, 0.8, 0.28 }, Color3.fromHex("#FFC93C"), plastic, rz(-18))
+			pb("StatFeatherA", 0.24, 1.9, 0.95, 0.38, 2.9, 0.22, Color3.fromHex("#3DBE6A"), plastic, rx(-24))
+			pb("StatFeatherB", -0.14, 2.0, 1.02, 0.36, 2.7, 0.22, Color3.fromHex("#FF5A4E"), plastic, rx(-28))
+			pb("StatFeatherC", 0.02, 2.1, 1.1, 0.34, 2.9, 0.2, accent, plastic, rx(-32))
+			for _, s in { -1, 1 } do
+				sc("StatPerchPost", s * 1.0, -0.02, 0, 0.34, 0.24, woodDark, plastic)
+				sb("StatFoot", s * 0.42, 0.28, -0.1, 0.42, goldC, metalM)
+				sb("StatPatch", s * 0.62, 3.86, -0.42, 0.62, whiteC, plastic)
+				sb("StatEye", s * 0.56, 3.92, -0.76, 0.3, blackC, plastic)
+				sb("StatWing", s * 0.98, 2.2, 0.3, { 0.5, 1.95, 1.15 }, Color3.fromHex("#3DBE6A"), plastic, rz(s * -12))
+			end
+		elseif species == "Fish" then
+			local bY, tilt = 2.75, rx(-24)
+			sb("StatWave", 0, 0.3, 0.1, { 2.9, 0.6, 1.8 }, Color3.fromHex("#BDEBFF"), plastic)
+			sb("StatBody", 0, bY, 0.15, { 2.55, 2.0, 1.35 }, accent, plastic, tilt)
+			sb("StatBelly", 0, bY - 0.2, -0.35, { 1.55, 1.05, 0.6 }, whiteC, plastic, tilt)
+			pb("StatDorsal", 0, bY + 1.12, 0.35, 0.2, 0.85, 1.2, Color3.fromHex("#FF8C2E"), plastic, tilt)
+			sb("StatMouth", 0, bY - 0.42, -0.98, { 0.42, 0.24, 0.2 }, Color3.fromHex("#1E5F7A"), plastic, tilt)
+			sb("StatBubbleA", 0.95, 4.7, -0.3, 0.4, Color3.fromHex("#BDEBFF"), neonM, nil, { transparency = 0.15, shadow = false })
+			sb("StatBubbleB", 0.6, 5.25, -0.35, 0.28, Color3.fromHex("#BDEBFF"), neonM, nil, { transparency = 0.15, shadow = false })
+			sb("StatBubbleC", 1.15, 5.55, -0.25, 0.2, Color3.fromHex("#BDEBFF"), neonM, nil, { transparency = 0.15, shadow = false })
+			for _, s in { -1, 1 } do
+				sb("StatEyeW", s * 0.58, bY + 0.42, -0.72, 0.64, whiteC, plastic)
+				sb("StatPupil", s * 0.6, bY + 0.44, -0.98, 0.3, blackC, plastic)
+				pb("StatFin", s * 1.22, bY - 0.25, -0.05, 0.2, 0.75, 0.7, Color3.fromHex("#FF8C2E"), plastic, rz(s * -38))
+				pb("StatTailFin", s * 0.4, bY - 1.22, 0.92, 0.95, 0.2, 1.0, Color3.fromHex("#FF8C2E"), plastic, rz(s * 30) * rx(-24))
+			end
+		elseif species == "Panda" then
+			sb("StatBody", 0, 1.3, 0.3, { 2.6, 2.7, 2.4 }, whiteC, plastic)
+			sb("StatHead", 0, 3.15, -0.15, { 2.4, 2.15, 2.15 }, whiteC, plastic)
+			sb("StatNose", 0, 2.9, -1.22, 0.32, blackC, plastic)
+			for _, s in { -1, 1 } do
+				sb("StatEar", s * 0.85, 4.06, -0.05, { 0.9, 0.9, 0.62 }, blackC, plastic)
+				sb("StatPatch", s * 0.52, 3.24, -1.06, { 0.66, 0.84, 0.36 }, blackC, plastic, rz(s * 24))
+				sb("StatPupil", s * 0.5, 3.28, -1.26, 0.18, whiteC, plastic, nil, { shadow = false })
+				sb("StatArm", s * 1.18, 1.72, -0.3, { 0.72, 1.55, 0.8 }, blackC, plastic, rz(s * 14))
+				sb("StatLeg", s * 0.7, 0.42, -0.52, { 1.05, 0.82, 1.35 }, blackC, plastic)
+			end
+		elseif species == "Fox" then
+			sb("StatBody", 0, 1.22, 0.3, { 2.4, 2.5, 2.2 }, accent, plastic)
+			sb("StatHead", 0, 3.05, -0.15, { 2.3, 2.0, 2.0 }, accent, plastic)
+			sb("StatChin", 0, 2.52, -1.04, { 0.62, 0.5, 0.5 }, whiteC, plastic)
+			sb("StatNose", 0, 2.88, -1.3, 0.3, blackC, plastic)
+			sb("StatTailA", 1.32, 1.0, 0.9, 1.25, accent, plastic)
+			sb("StatTailB", 1.72, 1.68, 0.95, 1.12, accent, plastic)
+			sb("StatTailC", 2.0, 2.38, 0.88, 0.95, accent, plastic)
+			sb("StatTailTip", 2.14, 2.9, 0.82, 0.66, whiteC, plastic)
+			for _, s in { -1, 1 } do
+				pb("StatEar", s * 0.74, 4.2, -0.05, 0.95, 1.25, 0.36, accent, plastic, rz(s * -20))
+				pb("StatEarTip", s * 0.9, 4.7, -0.05, 0.45, 0.42, 0.38, blackC, plastic, rz(s * -20))
+				sb("StatCheek", s * 0.38, 2.78, -0.92, { 0.95, 0.72, 0.62 }, whiteC, plastic)
+				sb("StatEye", s * 0.5, 3.2, -1.08, 0.32, blackC, plastic)
+				sb("StatPaw", s * 0.56, 0.34, -0.78, { 0.78, 0.52, 0.95 }, accent, plastic)
+			end
+		elseif species == "Rabbit" then
+			sb("StatBody", 0, 1.15, 0.3, { 2.3, 2.4, 2.2 }, accent, plastic)
+			sb("StatHead", 0, 2.95, -0.15, { 2.1, 1.95, 1.95 }, accent, plastic)
+			sb("StatNose", 0, 2.84, -1.18, 0.26, pinkC, plastic)
+			pb("StatTeeth", 0, 2.56, -1.1, 0.32, 0.3, 0.12, whiteC, plastic)
+			sb("StatTail", 1.3, 0.72, 0.92, 0.85, whiteC, plastic)
+			for _, s in { -1, 1 } do
+				sb("StatEar", s * 0.5, 4.55, -0.02, { 0.64, 2.5, 0.5 }, accent, plastic, rz(s * -8))
+				sb("StatEarIn", s * 0.5, 4.55, -0.22, { 0.32, 1.75, 0.22 }, Color3.fromHex("#FFF0F6"), plastic, rz(s * -8))
+				sb("StatEye", s * 0.5, 3.1, -1.02, 0.32, blackC, plastic)
+				sb("StatPaw", s * 0.56, 0.34, -0.76, { 0.76, 0.52, 0.95 }, accent, plastic)
+				sb("StatCheek", s * 0.52, 2.6, -0.92, 0.58, whiteC, plastic)
+			end
+		elseif species == "Frog" then
+			sb("StatBody", 0, 1.12, 0.1, { 2.95, 2.15, 2.65 }, accent, plastic)
+			sb("StatBelly", 0, 0.92, -0.82, { 1.75, 1.25, 0.5 }, Color3.fromHex("#D8F5B8"), plastic)
+			pb("StatMouth", 0, 1.98, -1.14, 1.5, 0.14, 0.2, Color3.fromHex("#2C7A3A"), plastic)
+			for _, s in { -1, 1 } do
+				sb("StatBump", s * 0.74, 3.0, -0.42, 0.98, accent, plastic)
+				sb("StatEyeW", s * 0.74, 3.14, -0.7, 0.66, whiteC, plastic)
+				sb("StatPupil", s * 0.74, 3.16, -0.92, 0.32, blackC, plastic)
+				sb("StatCheek", s * 1.0, 1.72, -0.95, { 0.52, 0.32, 0.22 }, pinkC, plastic)
+				sb("StatFrontLeg", s * 0.98, 0.3, -0.62, { 0.72, 0.56, 1.05 }, accent, plastic)
+				sb("StatBackLeg", s * 1.28, 0.46, 0.58, { 1.1, 0.92, 1.35 }, accent, plastic)
+			end
+		end
+
+		-- ── клумба-герб с флагом и щитом (справа от ворот) ──
+		local lxF, lzF = 25, -71
+		C_("BedCurb", lxF, 0.26, lzF, 7.2, 0.52, stoneC, cobbleM, { collide = true })
+		C_("BedSoil", lxF, 0.46, lzF, 6.2, 0.2, soilC, plastic)
+		for k = 1, 8 do
+			local a = (k - 1) / 8 * math.pi * 2
+			B_("Bloom", lxF + math.cos(a) * 2.35, 0.95, lzF + math.sin(a) * 2.35, 0.72, if k % 2 == 0 then accent else goldC, plastic, nil, { shadow = false })
+			B_("Leaf", lxF + math.cos(a + 0.35) * 2.85, 0.7, lzF + math.sin(a + 0.35) * 2.85, 0.5, leafC, plastic, nil, { shadow = false })
+		end
+		C_("BannerPole", lxF, 3.2, lzF, 0.36, 5.6, woodDark, plastic, { collide = true })
+		B_("BannerTop", lxF, 6.08, lzF, 0.62, goldC, metalM)
+		P_("BannerShield", lxF, 5.2, lzF - 0.28, 1.5, 1.7, 0.22, accent, plastic, { rot = rz(45) })
+		P_("BannerShieldCore", lxF, 5.2, lzF - 0.4, 0.9, 1.0, 0.16, goldC, plastic, { rot = rz(45) })
+		P_("BannerFlag", lxF + 1.35, 4.9, lzF, 2.3, 1.5, 0.14, accent, plastic)
+		P_("BannerFlagTrim", lxF + 1.35, 4.2, lzF, 2.3, 0.18, 0.16, whiteC, plastic)
+
+		-- ── фонари у ворот ──
+		for _, s in { -1, 1 } do
+			C_("GateLanternPost", s * 13.6, 1.25, -67.0, 0.42, 2.5, stoneC, cobbleM, { collide = true })
+			local globe = B_("GateLantern", s * 13.6, 2.95, -67.0, 0.82, accent, neonM, nil, { shadow = false })
+			MapBuilder.tag(globe, "Pulse")
+			globe:SetAttribute("PulseAmount", 0.12)
+			globe:SetAttribute("PulsePhase", s * 0.9 + i * 0.4)
+			P_("GateLanternCap", s * 13.6, 3.5, -67.0, 0.95, 0.16, 0.95, goldC, metalM)
+		end
+
+		-- ── вазоны с цветами вдоль забора (2 слева, 2 справа) ──
+		for _, s in { -1, 1 } do
+			for _, lx in { 40, 54 } do
+				P_("PlanterBox", s * lx, 0.45, -66.6, 4.4, 0.9, 1.35, woodC, planksM, { collide = true })
+				P_("PlanterRim", s * lx, 0.93, -66.6, 4.6, 0.14, 1.55, woodDark, planksM)
+				for k = 1, 4 do
+					local bx = s * lx - 1.5 + (k - 1) * 1.0
+					local col = if k % 2 == 0 then accent elseif k == 1 then goldC else whiteC
+					B_("PlanterBloom", bx, 1.32, -66.6 + (if k % 2 == 0 then 0.25 else -0.2), 0.56, col, plastic, nil, { shadow = false })
+					B_("PlanterLeaf", bx + 0.28, 1.12, -66.6, 0.36, leafC2, plastic, nil, { shadow = false })
+				end
+			end
+		end
+
+		-- ── стриженые деревца-топиарии по краям забора ──
+		for _, s in { -1, 1 } do
+			local tx, tz = s * 61.2, -67.2
+			C_("TopiaryTrunk", tx, 0.9, tz, 0.5, 1.8, woodDark, plastic, { collide = true })
+			B_("TopiaryCrown", tx, 2.55, tz, 2.0, leafC, plastic)
+			B_("TopiaryCrownTop", tx, 3.55, tz, 1.35, leafC2, plastic)
+			for k = 1, 3 do
+				local a = k * 2.1 + (if s > 0 then 0.7 else 0)
+				B_("TopiaryBloom", tx + math.cos(a) * 0.8, 2.65 + 0.5 * math.sin(a * 2), tz + math.sin(a) * 0.8, 0.42, if k == 1 then accent else goldC, neonM, nil, { shadow = false })
+			end
+		end
+	end
+
+	-- ── 7.2 ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ: партеры, гирлянды, обелиски ──
+	local hub = folders.Hub
+	local hubAccent = C("HubAccent")
+	local hubDark = C("HubDark")
+	local BLOOM_COLS = {
+		Color3.fromHex("#FF6B6B"), Color3.fromHex("#FFA45C"), Color3.fromHex("#FFD93D"), Color3.fromHex("#4CC9F0"),
+		Color3.fromHex("#C7A0FF"), Color3.fromHex("#FF8A3D"), Color3.fromHex("#FFB3D9"), Color3.fromHex("#6BD968"),
+	}
+	-- 8 партеров: 4 на осях (r = 74, за палатками) и 4 на диагоналях (r = 78, за фонарями)
+	local PARTERRES = {}
+	for k = 0, 3 do
+		table.insert(PARTERRES, { angle = k * 90, r = 74 })
+		table.insert(PARTERRES, { angle = 45 + k * 90, r = 78 })
+	end
+	for k, pt in ipairs(PARTERRES) do
+		local a = math.rad(pt.angle)
+		local cx, cz = math.cos(a) * pt.r, math.sin(a) * pt.r
+		cyl({ pos = Vector3.new(cx, 1.05, cz), diameter = 11.4, height = 0.9, color = stoneC, material = cobbleM, name = "ParterreCurb", collide = true, shadow = true, parent = hub })
+		cyl({ pos = Vector3.new(cx, 1.24, cz), diameter = 10.4, height = 0.2, color = hubDark, material = plastic, name = "ParterreInlay", parent = hub })
+		cyl({ pos = Vector3.new(cx, 1.23, cz), diameter = 9.6, height = 0.3, color = soilC, material = plastic, name = "ParterreSoil", parent = hub })
+		for j = 1, 8 do
+			local ba = (j - 1) / 8 * math.pi * 2 + k * 0.39
+			ball({ pos = Vector3.new(cx + math.cos(ba) * 3.35, 1.86, cz + math.sin(ba) * 3.35), diameter = 1.05, color = BLOOM_COLS[j], material = plastic, name = "ParterreBloom", shadow = true, parent = hub })
+			ball({ pos = Vector3.new(cx + math.cos(ba + 0.3) * 2.35, 1.62, cz + math.sin(ba + 0.3) * 2.35), diameter = 0.72, color = if j % 2 == 0 then leafC else leafC2, material = plastic, name = "ParterreLeaf", parent = hub })
+		end
+		cyl({ pos = Vector3.new(cx, 1.72, cz), diameter = 1.7, height = 0.7, color = stoneC, material = cobbleM, name = "ParterreStand", parent = hub })
+		local orb = ball({ pos = Vector3.new(cx, 2.8, cz), diameter = 1.5, color = hubAccent, material = neonM, name = "ParterreOrb", parent = hub })
+		MapBuilder.tag(orb, "Pulse")
+		orb:SetAttribute("PulseAmount", 0.12)
+		orb:SetAttribute("PulsePhase", k * 0.9)
+	end
+
+	-- 4 гирлянды флажков между фонарями площади (r = 56, диагонали): цвета соседних баз
+	local LAMP_R = H.LampRadius
+	local GARLANDS = {
+		{ a1 = 45, a2 = 135, c1 = Color3.fromHex("#A9B4C2"), c2 = Color3.fromHex("#FF8A3D") },   -- юг: Панда и Лисёнок
+		{ a1 = 315, a2 = 45, c1 = Color3.fromHex("#FFD93D"), c2 = Color3.fromHex("#4CC9F0") },  -- восток: Попугай и Рыбка
+		{ a1 = 225, a2 = 315, c1 = Color3.fromHex("#FF6B6B"), c2 = Color3.fromHex("#FFA45C") }, -- север: Котик и Собачка
+		{ a1 = 135, a2 = 225, c1 = Color3.fromHex("#FFB3D9"), c2 = Color3.fromHex("#6BD968") }, -- запад: Кролик и Лягушка
+	}
+	local ROPE_Y = L.HubMosaicTop + 11.25
+	local ROPE_SAG = 1.1
+	local ROPE_C = Color3.fromHex("#2A2F3D")
+	for _, g in ipairs(GARLANDS) do
+		local a1, a2 = math.rad(g.a1), math.rad(g.a2)
+		local p1 = Vector3.new(math.cos(a1) * LAMP_R, ROPE_Y, math.sin(a1) * LAMP_R)
+		local p2 = Vector3.new(math.cos(a2) * LAMP_R, ROPE_Y, math.sin(a2) * LAMP_R)
+		local mid = (p1 + p2) / 2 - Vector3.new(0, ROPE_SAG, 0)
+		MapBuilder.beam(p1, mid, 0.16, 0.16, { color = ROPE_C, material = plastic, name = "GarlandRope", shadow = false, parent = hub })
+		MapBuilder.beam(mid, p2, 0.16, 0.16, { color = ROPE_C, material = plastic, name = "GarlandRope", shadow = false, parent = hub })
+		local dx, dz = p2.X - p1.X, p2.Z - p1.Z
+		local yawF = math.atan2(-dz, dx)
+		for k = 1, 12 do
+			local t = (k - 0.5) / 12
+			local x = p1.X + dx * t
+			local z = p1.Z + dz * t
+			local y = ROPE_Y - ROPE_SAG * 4 * t * (1 - t) - 0.78
+			part({
+				pos = CFrame.new(x, y, z) * CFrame.Angles(0, yawF, 0),
+				size = Vector3.new(1.45, 1.35, 0.14),
+				color = if k % 2 == 0 then g.c1 else g.c2, material = plastic,
+				name = "GarlandFlag", shadow = false, parent = hub,
+			})
+		end
+	end
+
+	-- 4 обелиска-фонаря на осях у кольца хаба (r = 96): гранит, золото, неоновый шар
+	for k = 0, 3 do
+		local a = math.rad(k * 90)
+		local ox, oz = math.cos(a) * 96, math.sin(a) * 96
+		local oy = L.HubCobbleTop -- 0.76
+		part({ pos = Vector3.new(ox, oy + 0.25, oz), size = Vector3.new(2.7, 0.5, 2.7), color = stoneC, material = cobbleM, name = "ObeliskBase", collide = true, shadow = true, parent = hub })
+		part({ pos = Vector3.new(ox, oy + 0.65, oz), size = Vector3.new(2.0, 0.3, 2.0), color = hubDark, material = marbleM, name = "ObeliskPlinth", collide = true, shadow = true, parent = hub })
+		cyl({ pos = Vector3.new(ox, oy + 2.35, oz), diameter = 1.1, height = 3.1, color = Color3.fromHex("#EDE3D0"), material = marbleM, name = "ObeliskColumn", collide = true, shadow = true, parent = hub })
+		cyl({ pos = Vector3.new(ox, oy + 4.02, oz), diameter = 1.55, height = 0.24, color = goldC, material = metalM, name = "ObeliskCollar", parent = hub })
+		local orb = ball({ pos = Vector3.new(ox, oy + 4.75, oz), diameter = 1.35, color = hubAccent, material = neonM, name = "ObeliskOrb", parent = hub })
+		MapBuilder.tag(orb, "Pulse")
+		orb:SetAttribute("PulseAmount", 0.14)
+		orb:SetAttribute("PulsePhase", k * 1.2)
+		ball({ pos = Vector3.new(ox, oy + 5.62, oz), diameter = 0.4, color = goldC, material = metalM, name = "ObeliskFinial", parent = hub })
+	end
 end
 
 -- ═══════════════════════════════════════════════════════════════
