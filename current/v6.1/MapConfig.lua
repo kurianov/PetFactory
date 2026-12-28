@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.35-audit-fixes"
+MapConfig.Version = "8.36-two-stalls-and-toy-weapons"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -137,11 +137,14 @@ MapConfig.Hub = {
 	-- их общая граница — прямая z = 0, проходящая через центр хаба.
 	TentJunctionPlots = { 7, 8 },
 
-	-- Две центральные палатки (порядок = порядок сборки): напротив друг друга
-	-- на диаметре 180° ↔ 0° (запад ↔ восток), центры — на прямой стыка заборов
+	-- v8.36: ЧЕТЫРЕ палатки. Яйца (запад) и питомцы (восток) — на диаметре стыка
+	-- заборов «Кролика» и «Лягушки»; улучшения (север) и игрушечное оружие (юг) —
+	-- на перпендикулярном диаметре, напротив друг друга.
 	Tents = {
 		{ key = "Eggs", title = "ПОКУПКА ЯИЦ",      tagline = "ОБЫЧНОЕ · РЕДКОЕ · ПРЕМИУМ · ЛЕГЕНДАРНОЕ · VIP", angle = 180, radius = 29, color = "#F2B436", accent = "#FFE9A8" },
 		{ key = "Pets", title = "ПРОДАЖА ПИТОМЦЕВ", tagline = "ПРОДАЙ ПИТОМЦА · ПОЛУЧИ МОНЕТЫ",  angle = 0,   radius = 29, color = "#FF6FA5", accent = "#FFD9E8" },
+		{ key = "Upgrades", title = "УЛУЧШЕНИЯ", tagline = "БУСТЫ · ДНК-УЛУЧШЕНИЕ · VIP-РАКЕТА", angle = 270, radius = 29, color = "#2FC4B2", accent = "#C9FFF3" },
+		{ key = "Weapons", title = "ИГРУШЕЧНОЕ ОРУЖИЕ", tagline = "БИТА · РУКА · КОЖУРА БАНАНА · МОЛОТОК", angle = 90, radius = 29, color = "#FF7A45", accent = "#FFE0B8" },
 	},
 	TentWidth           = 24,     -- ширина палатки (X)
 	TentDepth           = 14,     -- глубина палатки (Z)
@@ -821,27 +824,11 @@ MapConfig.Slots = {
 }
 
 -- ═══════════════════════════════════════════════════════════════
---  ПИТОМЦЫ v8.25 «8 питомцев-покровителей по концепции»
---  Универсальные питомцы (концепция «PET FACTORY»): все работают в любой
---  лаборатории, разница — в производительности (%), виде и названии.
---  Восемь питомцев — в честь покровителей восьми баз (Котик, Собачка,
---  Попугай, Рыбка, Панда, Лисёнок, Кролик, Лягушка); у каждого:
---    • базовая производительность % (Кошка 10, Собака 12, Попугай 8, Рыбка 6 —
---      из концепции; Панда 11, Лисёнок 9, Кролик 7, Лягушка 5 — по аналогии);
---    • цепочка эволюции из 5 ступеней (Common → Rare → Epic → Legendary →
---      Mythical): название меняется на каждой ступени, каждая новая ступень
---      даёт +10% производительности и меняет внешний вид (рендер клиента);
---    • прокачка уровней (до 25): каждый уровень +10% производительности,
---      уровень и эволюция покупаются за ДНК (биологическая лаборатория);
---    • исследования (исследовательская лаборатория): каждое открытие даёт
---      +2% (в концепции +1..5%) к базовой производительности всех питомцев
---      игрока, максимум +20%.
---  Формула (считает только сервер, в сейве не хранится):
---    Pct = (BasePct + 10 × ступень + ResearchBonus) × (1 + 0.10 × (ур − 1))
---    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
+--  ПИТОМЦЫ v8.25: 8 универсальных покровителей, 5 ступеней эволюции (+10% и новое имя/вид за ступень),
+--  уровень +10% за ур. (до 25), исследования +2% за технологию (≤ +20%); см. v8.33–v8.36.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.35-audit-fixes",
+	Version = "v8.36-two-stalls-and-toy-weapons",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -949,15 +936,7 @@ MapConfig.Economy = {
 
 
 -- ═══════════════════════════════════════════════════════════════
---  МАГАЗИН УЛУЧШЕНИЙ v8.33 (донат-модель концепции; цены в монетах $)
---  Точка на торговой площади хаба (HubPoint_Shop, промпт по E).
---    ResearchBoost — +5% ко всем питомцам на 1 час (1000 $);
---    DnaUpgrade    — +10% производительности питомца в руках навсегда (2500 $);
---    VipBoost      — +20% ко всем питомцам на 24 часа (100000 $);
---    VipRocket     — VIP-ракета «Комета» за 1200 ₽ (Game Pass; passId задаётся
---                    в Creator Dashboard → нужно вписать id сюда; 0 = скоро).
---  Бусты складываются: итоговая Pct = база × (1 + 0.05 + 0.20) при обоих.
---  Сроки хранятся в сейве питомцев: pets.boosts = { research = unix, vip = unix }.
+--  МАГАЗИН УЛУЧШЕНИЙ v8.33 (цены в монетах $; палатка «УЛУЧШЕНИЯ» с v8.36): бусты, ДНК-улучшение, VIP-ракета.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Shop = {
 	Order = { "ResearchBoost", "DnaUpgrade", "VipBoost", "VipRocket" },
@@ -979,6 +958,16 @@ MapConfig.Season = {
 	Price = 75000, Rarity = "Legendary", MythicalChance = 0.25,
 	Color = Color3.fromHex("#FFD24A"), StarColor = Color3.fromHex("#FFE98A"),
 }
+-- v8.36 ИГРУШЕЧНЫЕ ОРУЖИЯ (палатка «ИГРУШЕЧНОЕ ОРУЖИЕ», юг хаба; бой по ЛКМ с пустыми руками)
+MapConfig.Weapons = {
+	Order = { "Bat", "Hand", "Banana", "Hammer" },
+	MaxHP = 100, RegenDelay = 5, RegenPerSec = 12, KODuration = 2.5, SpawnProtect = 3,
+	Bat    = { id = "Bat",    name = "Надувная бита",   price = 500,  damage = 12, knockback = 38, cooldown = 1.1, range = 8, color = Color3.fromHex("#FF6B6B"), desc = "Звонкая игрушечная бита: 12 урона, сильно отбрасывает" },
+	Hand   = { id = "Hand",   name = "Огромная рука",   price = 750,  damage = 7,  knockback = 60, cooldown = 0.9, range = 7, color = Color3.fromHex("#FFB347"), desc = "Поролоновая ладонь: 7 урона, отправляет в далёкий полёт" },
+	Banana = { id = "Banana", name = "Кожура банана",   price = 400,  damage = 5,  knockback = 30, cooldown = 2.5, range = 6, trapRadius = 2.6, trapLife = 25, maxTraps = 3, color = Color3.fromHex("#FFD93D"), desc = "Бросьте под ноги: кто наступит — поскользнётся" },
+	Hammer = { id = "Hammer", name = "Пищалка-молоток", price = 1000, damage = 9,  knockback = 26, cooldown = 0.8, range = 7, color = Color3.fromHex("#7FE3C4"), desc = "Пищащий молоток: 9 урона, быстрый замах" },
+}
+
 -- v8.34 ЗАДАНИЯ: сброс в 00:00 UTC; стрик = дни подряд с активностью; награда ×(1 + 0.10×(стрик−1)), ≤ ×2.
 MapConfig.Quests = {
 	StreakBonusPerDay = 0.10, StreakBonusMax = 1.0,
@@ -1884,12 +1873,10 @@ function MapConfig.validate(): boolean
 			table.insert(problems, string.format("телепорт %d: пад не помещается перед воротами участка", i))
 		end
 	end
-	-- v8.9.1: две центральные палатки стоят напротив друг друга на диаметре круга r,
-	-- коллинеарном прямой стыка заборов участков «Кролик» (7) и «Лягушка» (8)
-	-- (Hub.TentJunctionPlots): общая граница их заборов проходит через центр хаба.
-	if #H.Tents ~= 2 then
-		table.insert(problems, string.format("хаб: палаток в конфиге %d, нужно ровно 2 (покупка яиц и продажа питомцев)", #H.Tents))
-	end
+	-- v8.36: ЧЕТЫРЕ ПАЛАТКИ. «Яйца» (запад) и «питомцы» (восток) — на диаметре,
+	-- коллинеарном прямой стыка заборов «Кролика» и «Лягушки» (TentJunctionPlots);
+	-- «улучшения» (север) и «игрушечное оружие» (юг) — на перпендикулярном
+	-- диаметре, напротив друг друга и перпендикулярно старым двум.
 	local JP = H.TentJunctionPlots
 	local junctionDirX, junctionDirZ = nil, nil
 	pairs += 1
@@ -1906,16 +1893,13 @@ function MapConfig.validate(): boolean
 		if not adjacent then
 			table.insert(problems, string.format("палатки: участки %d и %d не соседи по стороне квадрата — у их заборов нет общей прямой", JP[1], JP[2]))
 		else
-			-- направление общей границы (стыка заборов) — перпендикуляр к отрезку между центрами
 			local jlen = math.sqrt(jdx * jdx + jdz * jdz)
 			junctionDirX, junctionDirZ = jdz / jlen, -jdx / jlen
 			local mx, mz = (j1.x + j2.x) / 2, (j1.z + j2.z) / 2
-			-- прямая стыка должна проходить через центр хаба (0, 0)
 			pairs += 1
 			if math.abs(mx * junctionDirZ - mz * junctionDirX) > EPS then
 				table.insert(problems, string.format("палатки: прямая стыка заборов участков %d и %d не проходит через центр хаба", JP[1], JP[2]))
 			end
-			-- образы участков: «Кролик» (розовый забор) и «Лягушка» (зелёный забор)
 			local accA = P.Accents[(JP[1] - 1) % #P.Accents + 1]
 			local accB = P.Accents[(JP[2] - 1) % #P.Accents + 1]
 			pairs += 1
@@ -1924,8 +1908,13 @@ function MapConfig.validate(): boolean
 			end
 		end
 	end
+	pairs += 1
+	if #H.Tents ~= 4 then
+		table.insert(problems, string.format("хаб: палаток в конфиге %d, нужно ровно 4 (яйца, питомцы, улучшения, оружие)", #H.Tents))
+	end
 	local tentOBBs = {}
 	local tentCenters = {}
+	local junctionTents, sideTents = {}, {}
 	for i, t in H.Tents do
 		local a = math.rad(t.angle)
 		local cx, cz = math.cos(a) * t.radius, math.sin(a) * t.radius
@@ -1933,34 +1922,57 @@ function MapConfig.validate(): boolean
 		local ob = makeOBB(cx, cz, H.TentHalfX, H.TentHalfZ, math.sin(a), -math.cos(a))
 		tentOBBs[i] = ob
 		tentCenters[i] = { x = cx, z = cz }
-		pairs += 1
-		if junctionDirX and math.abs(cx * junctionDirZ - cz * junctionDirX) > EPS then
-			table.insert(problems, string.format("хаб: центр палатки %d не лежит на прямой стыка заборов «Кролика» и «Лягушки»", i))
+		if junctionDirX ~= nil and math.abs(cx * junctionDirZ - cz * junctionDirX) <= EPS then
+			table.insert(junctionTents, i)
+		else
+			table.insert(sideTents, i)
 		end
 		local maxR = math.sqrt((t.radius + H.TentHalfZ) ^ 2 + H.TentHalfX ^ 2)
 		chk(string.format("хаб: палатка %d × песочная площадь", i), maxR - H.PlazaRadius)
 		for _, other in hubItems do
 			chk(string.format("хаб: палатка %d × %s", i, other[1]), penCircleOBB(other[2], other[3], other[4], ob))
 		end
-		-- оси двора, НЕ совпадающие с диаметром палаток, свободны: проекция OBB на нормаль
-		-- к оси меньше расстояния до оси (ось вдоль диаметра палаток занята самими палатками)
+		-- оси двора, не занятые этой палаткой, свободны: проекция OBB на нормаль к оси
+		-- меньше расстояния до оси; ось занята, если центр палатки лежит на её луче
 		for _, axis in MapConfig.Avenues.angles do
 			local aa = math.rad(axis)
 			local ax, az = math.cos(aa), math.sin(aa)
-			local collinear = junctionDirX ~= nil and math.abs(ax * junctionDirZ - az * junctionDirX) < EPS
+			local collinear = math.abs(cx * az - cz * ax) <= EPS
 			if not collinear then
-				local nx, nz = -az, ax -- нормаль к оси двора
+				local nx, nz = -az, ax
 				local reach = ob.hx * math.abs(ob.ux * nx + ob.uz * nz) + ob.hz * math.abs(ob.vx * nx + ob.vz * nz)
 				local centerDist = math.abs(ob.cx * nx + ob.cz * nz)
 				chk(string.format("хаб: палатка %d × ось двора %d°", i, axis), reach - centerDist)
 			end
 		end
 	end
-	if #tentCenters == 2 then
+	local function checkTentPair(a, b, label)
+		if not (a and b) then
+			table.insert(problems, "хаб: " .. label .. " — нет пары палаток")
+			return
+		end
+		local ta, tb = H.Tents[a], H.Tents[b]
 		pairs += 1
-		if math.abs(tentCenters[1].x + tentCenters[2].x) > EPS or math.abs(tentCenters[1].z + tentCenters[2].z) > EPS
-			or math.abs(H.Tents[1].radius - H.Tents[2].radius) > EPS then
-			table.insert(problems, "хаб: палатки не напротив друг друга — их центры не образуют диаметр одного круга")
+		if math.abs(tentCenters[a].x + tentCenters[b].x) > EPS or math.abs(tentCenters[a].z + tentCenters[b].z) > EPS
+			or math.abs(ta.radius - tb.radius) > EPS then
+			table.insert(problems, "хаб: " .. label .. " — палатки не напротив друг друга (центры не образуют диаметр одного круга)")
+		end
+		pairs += 1
+		if math.abs(math.abs(ta.angle - tb.angle) - 180) > 0.01 then
+			table.insert(problems, "хаб: " .. label .. " — угол между палатками не 180°")
+		end
+	end
+	checkTentPair(junctionTents[1], junctionTents[2], "палатки на стыке заборов")
+	checkTentPair(sideTents[1], sideTents[2], "боковые палатки (улучшения/оружие)")
+	pairs += 1
+	if #junctionTents ~= 2 or #sideTents ~= 2 then
+		table.insert(problems, string.format("хаб: палаток на стыке %d (нужно 2) и боковых %d (нужно 2)", #junctionTents, #sideTents))
+	else
+		local a1, a2 = H.Tents[junctionTents[1]], H.Tents[sideTents[1]]
+		local d = math.abs(math.cos(math.rad(a1.angle)) * math.cos(math.rad(a2.angle)) + math.sin(math.rad(a1.angle)) * math.sin(math.rad(a2.angle)))
+		pairs += 1
+		if d > 0.01 then
+			table.insert(problems, "хаб: боковые палатки не перпендикулярны старым (оси не под 90°)")
 		end
 	end
 	for i = 1, #tentOBBs do

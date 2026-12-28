@@ -627,6 +627,23 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 		pets.companion = nil
 		fixed += 1
 	end
+	-- v8.36: игрушечные оружия: pets.weapons = { Bat = true, ... }, pets.weapon = id|nil
+	local W = MapConfig.Weapons
+	if type(pets.weapons) ~= "table" then
+		pets.weapons = {}
+	else
+		for id, v in pairs(pets.weapons) do
+			local def = if type(id) == "string" and type(W) == "table" then W[id] else nil
+			if type(def) ~= "table" or def.id ~= id or v ~= true then
+				pets.weapons[id] = nil
+				fixed += 1
+			end
+		end
+	end
+	if type(pets.weapon) ~= "string" or pets.weapon == "" or pets.weapons[pets.weapon] ~= true then
+		if pets.weapon ~= nil then fixed += 1 end
+		pets.weapon = nil
+	end
 	if type(pets.quests) ~= "table" then
 		pets.quests = { day = "", streak = 0, best = 0, progress = {}, done = {}, claimed = {} }
 	else
@@ -947,6 +964,9 @@ function PetService.Publish(player: Player)
 		skin = st.pets.skin or "classic",
 		museumPoints = PetService.GetCollectionPoints(player),
 		collectionBonus = PetService.GetCollectionBonus(player),
+		-- v8.36: игрушечные оружия (купленные и надетое — видно всем клиентам)
+		weapons = st.pets.weapons or {},
+		weapon = st.pets.weapon or "",
 	}
 	sv.Value = HttpService:JSONEncode(payload)
 	ensurePowerValue(player, totalPct)
@@ -1046,6 +1066,66 @@ function PetService.SetCompanion(player: Player?, petId: any): (any?, string)
 		end
 	end
 	return nil, "no_pet"
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.36: ИГРУШЕЧНЫЕ ОРУЖИЯ (палатка «ИГРУШЕЧНОЕ ОРУЖИЕ», бой — KioskService)
+-- ═══════════════════════════════════════════════════════════════
+
+local function weaponDef(id: any): any?
+	local W = MapConfig.Weapons
+	if type(id) == "string" and type(W) == "table" then
+		local d = W[id]
+		if type(d) == "table" and d.id == id then return d end
+	end
+	return nil
+end
+
+function PetService.GetWeapons(player: Player?): any
+	local out = {}
+	local st = player and roster[player.UserId]
+	for id, v in pairs((st and st.pets and st.pets.weapons) or {}) do
+		if v then out[id] = true end
+	end
+	return out
+end
+
+function PetService.GetWeapon(player: Player?): string
+	local st = player and roster[player.UserId]
+	return (st and st.pets and st.pets.weapon) or ""
+end
+
+-- Выдать оружие id (покупка в палатке). (ok, reason): "already" — уже было.
+function PetService.OwnWeapon(player: Player?, id: any): (boolean, string)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session" end
+	if not weaponDef(id) then return false, "bad_weapon" end
+	if type(st.pets.weapons) ~= "table" then st.pets.weapons = {} end
+	if st.pets.weapons[id] then return true, "already" end
+	st.pets.weapons[id] = true
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
+end
+
+-- Надеть оружие id (nil/"" — убрать). (ok, reason): "already", "not_owned", "bad_weapon".
+function PetService.SetWeapon(player: Player?, id: any): (boolean, string)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session" end
+	if id == nil or id == "" then
+		if st.pets.weapon == nil then return true, "already" end
+		st.pets.weapon = nil
+		savePets(player.UserId)
+		PetService.Publish(player)
+		return true, "ok"
+	end
+	if not weaponDef(id) then return false, "bad_weapon" end
+	if not (type(st.pets.weapons) == "table" and st.pets.weapons[id] == true) then return false, "not_owned" end
+	if st.pets.weapon == id then return true, "already" end
+	st.pets.weapon = id
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, "ok"
 end
 
 -- ═══════════════════════════════════════════════════════════════

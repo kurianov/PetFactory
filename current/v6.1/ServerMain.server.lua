@@ -971,11 +971,231 @@ do
 	end
 
 	-- ═══════════════════════════════════════════════════════════
-	--  СБОРКА ДВУХ ПАЛАТОК
+	--  v8.36 ПАЛАТКА 3 — «УЛУЧШЕНИЯ» (север): буст исследования, ДНК-улучшение,
+	--  VIP Буст и VIP-ракета на подиуме; монеты и свиток на прилавке; эмблема — стрелка вверх
 	-- ═══════════════════════════════════════════════════════════
-	-- v8.9.1: палатки стоят на диаметре 180° ↔ 0° (запад — яйца, восток — питомцы),
-	-- их центры лежат на прямой стыка заборов «Кролика» и «Лягушки» (z = 0);
-	-- лицом к медальону; ось север–юг (арка и проход к центру) свободна
+	local function goodsUpgradeTent(k, tk, theme: Color3, accent: Color3)
+		local deep = darken(theme, 0.42)
+		local soft = lighten(theme, 0.26)
+		local goldC = Color3.fromHex("#FFD24A")
+		local cyanC = Color3.fromHex("#5AD8FF")
+		local greenC = Color3.fromHex("#7FE3A0")
+		local pinkC = Color3.fromHex("#FF6FA5")
+
+		-- витрина-подиум за прилавком
+		k.box(0, FY + 0.8, 3.5, 20.6, 1.6, 1.9, deep, planks, "UpgRiser", { collide = true, shadow = true })
+		k.box(0, 1.9, 3.5, 21.2, 0.16, 2.2, trimWood, planks, "UpgRiserTop", { shadow = true })
+		for i, px in { -7.2, -2.4, 2.4, 7.2 } do
+			k.box(px, 1.25, 2.52, 4.1, 1.0, 0.08, if i % 2 == 1 then accent else soft, planks, "UpgRiserPanel")
+		end
+		k.box(0, FY + 0.14, 2.53, 20.7, 0.2, 0.1, accent, plastic, "UpgRiserKick")
+		local xs = { -7.2, -2.4, 2.4, 7.2 }
+		for i = 1, 4 do
+			k.cyl(xs[i], 2.2, 3.5, 3.4, 0.44, deep, plastic, "UpgPedestalBase", { shadow = true })
+			k.cyl(xs[i], 2.5, 3.5, 2.7, 0.18, accent, plastic, "UpgPedestalTop", { shadow = true })
+		end
+		local labels = {
+			{ "БУСТ +5%\n1 000 $", cyanC },
+			{ "ДНК +10%\n2 500 $", greenC },
+			{ "VIP +20%\n100 000 $", goldC },
+			{ "РАКЕТА\n1 200 ₽", pinkC },
+		}
+		for i = 1, 4 do
+			local lp = k.box(xs[i], 4.45, 3.5, 0.4, 0.4, 0.4, cream, plastic, "UpgLabel", { transparency = 1 })
+			local bb = MapBuilder.billboard(lp, labels[i][1], labels[i][2], 70)
+			bb.Size = UDim2.fromOffset(128, 60)
+			bb.StudsOffset = Vector3.new(0, 0.9, 0)
+			bb.AlwaysOnTop = true
+		end
+
+		-- 1) Буст исследования: колба с голубой жидкостью и пузырями
+		k.ball(-7.2, 3.6, 3.5, Vector3.new(2.0, 2.3, 2.0), Color3.fromHex("#BDEBFF"), glassMat, "UpgFlaskGlass", { transparency = 0.5 })
+		k.ball(-7.2, 3.3, 3.5, Vector3.new(1.6, 1.5, 1.6), cyanC, neonMat, "UpgFlaskLiquid")
+		k.cyl(-7.2, 5.05, 3.5, 0.62, 1.0, Color3.fromHex("#BDEBFF"), glassMat, "UpgFlaskNeck")
+		k.cyl(-7.2, 5.6, 3.5, 0.8, 0.18, accent, plastic, "UpgFlaskCap")
+		for _, b in { { -0.5, 4.3, 0.3, 0.3 }, { 0.45, 3.9, 0.35, 0.36 }, { 0.05, 4.75, 0.1, 0.24 } } do
+			k.ball(-7.2 + b[1], b[2], 3.5 + b[3], b[4], Color3.fromHex("#FFFFFF"), neonMat, "UpgBubble")
+		end
+
+		-- 2) ДНК-улучшение: золотой плюс и двойная спираль
+		k.box(-2.4, 3.75, 3.5, 0.5, 2.0, 0.5, greenC, neonMat, "UpgPlusV", { shadow = true })
+		k.box(-2.4, 3.75, 3.5, 2.0, 0.5, 0.5, greenC, neonMat, "UpgPlusH", { shadow = true })
+		for j = 0, 3 do
+			local y = 2.95 + j * 0.55
+			for _, sx in { -1, 1 } do
+				k.ball(-2.4 + sx * 0.95, y, 3.5, 0.34, goldC, neonMat, "UpgHelix")
+			end
+			k.box(-2.4, y + 0.12, 3.5, 1.9, 0.1, 0.12, Color3.fromHex("#FFFFFF"), plastic, "UpgHelixRung", { rot = CFrame.Angles(0, 0, math.rad(if j % 2 == 0 then 18 else -18)) })
+		end
+
+		-- 3) VIP Буст: золотая корона с рубинами
+		k.cyl(2.4, 2.95, 3.5, 1.9, 0.42, goldC, metalMat, "UpgCrownBase", { shadow = true })
+		for _, a in { -0.8, 0, 0.8 } do
+			local sx = 2.4 + a * 0.8
+			k.box(sx, 3.45, 3.5, 0.34, 0.75, 0.34, goldC, metalMat, "UpgCrownSpike", { rot = CFrame.Angles(0, 0, math.rad(-a * 16)), shadow = true })
+			k.ball(sx - a * 0.12, 3.95, 3.5, 0.32, pinkC, neonMat, "UpgCrownGem")
+		end
+		k.box(2.4, 3.12, 3.16, 1.5, 0.2, 0.1, pinkC, neonMat, "UpgCrownBand")
+
+		-- 4) VIP-ракета «Комета»: корпус, нос, окно, кили, пламя
+		k.cyl(7.2, 3.95, 3.5, 1.05, 2.3, Color3.fromHex("#E8ECF5"), metalMat, "UpgRocketBody", { shadow = true })
+		k.ball(7.2, 5.35, 3.5, 1.05, Color3.fromHex("#FF5A6E"), neonMat, "UpgRocketNose")
+		k.ball(7.2, 4.25, 3.0, 0.46, Color3.fromHex("#8FE0FF"), neonMat, "UpgRocketWindow")
+		for _, sx in { -1, 1 } do
+			k.box(7.2 + sx * 0.62, 2.98, 3.5, 0.18, 0.9, 0.7, Color3.fromHex("#FF5A6E"), plastic, "UpgRocketFin", { rot = CFrame.Angles(0, 0, math.rad(sx * -18)), shadow = true })
+		end
+		k.ball(7.2, 2.9, 3.5, Vector3.new(0.72, 0.5, 0.72), Color3.fromHex("#FFB347"), neonMat, "UpgRocketFlame")
+
+		-- прилавок: горка золотых монет, свиток с «+10%», маленькие колбы-бусты
+		local yC = CT + 0.11
+		for _, c in { { -4.95, 0.42, 0, 0.7 }, { -4.25, 0.42, 0.1, 0.7 }, { -4.6, 0.42, 0.38, 0.7 }, { -4.6, 0.86, 0.12, 0.68 } } do
+			k.cyl(c[1], yC + c[2], -4.7 + c[3], 0.72, 0.14, goldC, metalMat, "UpgCoinStack")
+		end
+		local scrollCF = CFrame.new(0.0, yC + 0.2, -4.65) * CFrame.Angles(0, math.rad(-14), 0)
+		k.cbox(scrollCF, 3.0, 0.34, 1.0, Color3.fromHex("#FFF1CC"), plastic, "UpgScroll", { shadow = true })
+		k.cbox(scrollCF * CFrame.new(0, 0.18, 0), 0.9, 0.14, 0.7, greenC, neonMat, "UpgScrollSign")
+		k.cbox(scrollCF * CFrame.new(0, 0.2, 0), 0.24, 0.16, 0.2, Color3.fromHex("#FFFFFF"), neonMat, "UpgScrollSignH")
+		for i, bx in { 4.3, 4.85, 5.4 } do
+			local col = if i == 1 then cyanC elseif i == 2 then greenC else goldC
+			k.ball(bx, yC + 0.36, -4.6, 0.52, col, neonMat, "UpgMiniBottle")
+			k.cyl(bx, yC + 0.68, -4.6, 0.22, 0.28, accent, plastic, "UpgMiniBottleCap")
+		end
+		k.box(9.1, yC + 0.48, -4.6, 1.05, 1.0, 0.5, darkBoard, plastic, "UpgPriceBoard", { shadow = true })
+		k.box(9.1, yC + 0.86, -4.34, 0.66, 0.15, 0.08, accent, plastic, "UpgPriceBoardBar")
+		k.box(9.1, yC + 0.5, -4.34, 0.46, 0.13, 0.08, cyanC, plastic, "UpgPriceBoardBar")
+		k.ball(9.1, yC + 1.16, -4.6, 0.46, goldC, metalMat, "UpgPriceBell")
+
+		-- v8.36: точка промпта магазина улучшений (KioskService вешает ShopMenuPrompt)
+		k.box(0, CT + 0.55, -5.38, 0.5, 0.5, 0.2, accent, plastic, "ShopMenuPoint", { transparency = 1 })
+
+		-- вращающаяся эмблема наверху: золотая монета со стрелкой вверх
+		tk.cyl(0, 13.45, -1.2, 2.4, 0.34, goldC, metalMat, "TopperUpCoin", { axis = "Z" })
+		for _, sz in { -1, 1 } do
+			local pz = -1.2 + sz * 0.24
+			tk.box(0, 13.42, pz, 0.5, 0.95, 0.16, greenC, neonMat, "TopperUpStem")
+			tk.box(0, 13.72, pz, 0.95, 0.3, 0.16, greenC, neonMat, "TopperUpHeadL", { rot = CFrame.Angles(0, 0, math.rad(-45)) })
+			tk.box(0, 13.72, pz, 0.95, 0.3, 0.16, greenC, neonMat, "TopperUpHeadR", { rot = CFrame.Angles(0, 0, math.rad(45)) })
+		end
+	end
+
+	-- ═══════════════════════════════════════════════════════════
+	--  v8.36 ПАЛАТКА 4 — «ИГРУШЕЧНОЕ ОРУЖИЕ» (юг): бита, огромная рука, кожура
+	--  банана и пищалка-молоток на подиуме; щит, боксёрские перчатки и корзина
+	--  молотков на прилавке; эмблема — оранжевый щит со звездой
+	-- ═══════════════════════════════════════════════════════════
+	local function goodsWeaponsTent(k, tk, theme: Color3, accent: Color3)
+		local deep = darken(theme, 0.42)
+		local soft = lighten(theme, 0.26)
+		local batC = Color3.fromHex("#FF5A6E")
+		local handC = Color3.fromHex("#FFB347")
+		local peelC = Color3.fromHex("#FFE14A")
+		local mintC = Color3.fromHex("#7FE3C4")
+		local whiteC = Color3.fromHex("#FFF6E6")
+
+		-- витрина-подиум за прилавком
+		k.box(0, FY + 0.8, 3.5, 20.6, 1.6, 1.9, deep, planks, "WpnRiser", { collide = true, shadow = true })
+		k.box(0, 1.9, 3.5, 21.2, 0.16, 2.2, trimWood, planks, "WpnRiserTop", { shadow = true })
+		for i, px in { -7.2, -2.4, 2.4, 7.2 } do
+			k.box(px, 1.25, 2.52, 4.1, 1.0, 0.08, if i % 2 == 1 then accent else soft, planks, "WpnRiserPanel")
+		end
+		k.box(0, FY + 0.14, 2.53, 20.7, 0.2, 0.1, accent, plastic, "WpnRiserKick")
+		local xs = { -7.2, -2.4, 2.4, 7.2 }
+		for i = 1, 4 do
+			k.cyl(xs[i], 2.2, 3.5, 3.4, 0.44, deep, plastic, "WpnPedestalBase", { shadow = true })
+			k.cyl(xs[i], 2.5, 3.5, 2.7, 0.18, accent, plastic, "WpnPedestalTop", { shadow = true })
+		end
+		local labels = {
+			{ "БИТА\n500 $", batC },
+			{ "РУКА\n750 $", handC },
+			{ "БАНАН\n400 $", peelC },
+			{ "МОЛОТОК\n1 000 $", mintC },
+		}
+		for i = 1, 4 do
+			local lp = k.box(xs[i], 4.45, 3.5, 0.4, 0.4, 0.4, cream, plastic, "WpnLabel", { transparency = 1 })
+			local bb = MapBuilder.billboard(lp, labels[i][1], labels[i][2], 70)
+			bb.Size = UDim2.fromOffset(128, 60)
+			bb.StudsOffset = Vector3.new(0, 0.9, 0)
+			bb.AlwaysOnTop = true
+		end
+
+		-- 1) Надувная бита: рукоять-цилиндр и толстый дутый ствол с шариком-кончиком, наискось
+		local batCF = CFrame.new(-7.2, 3.85, 3.5) * CFrame.Angles(0, 0, math.rad(-28))
+		k.cbox(batCF * CFrame.new(0, -0.75, 0), 0.36, 1.2, 0.36, Color3.fromHex("#8B5A2B"), plastic, "WpnBatGrip", { shadow = true })
+		k.cbox(batCF * CFrame.new(0, -1.38, 0), 0.5, 0.16, 0.5, accent, plastic, "WpnBatPommel")
+		k.cbox(batCF * CFrame.new(0, 0.45, 0), 0.72, 1.7, 0.72, batC, plastic, "WpnBatBarrel", { shadow = true })
+		local batTip = batCF * Vector3.new(0, 1.32, 0)
+		k.ball(batTip.X, batTip.Y, batTip.Z, 0.72, batC, plastic, "WpnBatTip")
+		k.cbox(batCF * CFrame.new(0, 0.15, 0), 0.78, 0.22, 0.78, whiteC, plastic, "WpnBatBand")
+
+		-- 2) Огромная рука: поролоновая ладонь, четыре пальца и большой палец
+		k.ball(-2.4, 3.55, 3.5, Vector3.new(1.7, 1.9, 1.0), handC, plastic, "WpnHandPalm", { shadow = true })
+		for j = 0, 3 do
+			local fx = -3.15 + j * 0.5
+			k.cyl(fx, 4.55 + (if j == 1 or j == 2 then 0.22 else 0), 3.5, 0.46, 1.2, handC, plastic, "WpnHandFinger", { shadow = true })
+		end
+		k.cyl(-3.45, 3.6, 3.45, 0.44, 0.95, handC, plastic, "WpnHandThumb", { rot = CFrame.Angles(0, 0, math.rad(-52)), shadow = true })
+		k.box(-2.4, 3.65, 3.0, 1.0, 0.24, 0.12, whiteC, plastic, "WpnHandStripe")
+
+		-- 3) Кожура банана: жёлтая середина, три отогнутых лепестка и коричневый хвостик
+		k.ball(2.4, 2.85, 3.5, Vector3.new(1.3, 0.55, 1.3), peelC, plastic, "WpnPeelCore", { shadow = true })
+		for _, a in { 0, 120, 240 } do
+			local r = math.rad(a)
+			local flap = CFrame.new(2.4 + math.cos(r) * 0.78, 3.08, 3.5 + math.sin(r) * 0.78) * CFrame.Angles(math.rad(-32), -r, 0)
+			k.cbox(flap, 0.62, 0.16, 1.35, Color3.fromHex("#FFD12E"), plastic, "WpnPeelFlap", { shadow = true })
+			k.ball(2.4 + math.cos(r) * 1.38, 3.42, 3.5 + math.sin(r) * 1.38, 0.3, Color3.fromHex("#A8742E"), plastic, "WpnPeelTip")
+		end
+		k.cyl(2.4, 3.42, 3.5, 0.26, 0.62, Color3.fromHex("#8B5A2B"), plastic, "WpnPeelStem")
+
+		-- 4) Пищалка-молоток: рукоять, мятная голова-цилиндр и шарик-пищалка
+		local hamCF = CFrame.new(7.2, 3.85, 3.5) * CFrame.Angles(0, 0, math.rad(24))
+		k.cbox(hamCF * CFrame.new(0, -0.55, 0), 0.34, 1.9, 0.34, Color3.fromHex("#FFD24A"), plastic, "WpnHammerGrip", { shadow = true })
+		k.cbox(hamCF * CFrame.new(0, 0.62, 0), 1.85, 0.95, 0.95, mintC, plastic, "WpnHammerHead", { shadow = true })
+		local hfL, hfR, hSq = hamCF * Vector3.new(0.98, 0.62, 0), hamCF * Vector3.new(-0.98, 0.62, 0), hamCF * Vector3.new(0, 1.2, 0)
+		k.ball(hfL.X, hfL.Y, hfL.Z, 0.62, whiteC, plastic, "WpnHammerFace")
+		k.ball(hfR.X, hfR.Y, hfR.Z, 0.62, whiteC, plastic, "WpnHammerFace")
+		k.ball(hSq.X, hSq.Y, hSq.Z, 0.4, Color3.fromHex("#FF6FA5"), plastic, "WpnHammerSqueaker")
+
+		-- прилавок: щит с эмблемой, боксёрские перчатки, корзина с маленькими молотками
+		local yC = CT + 0.11
+		local shCF = CFrame.new(-4.65, yC + 0.72, -4.45) * CFrame.Angles(math.rad(-14), math.rad(180), 0)
+		k.cbox(shCF, 2.15, 2.3, 0.22, accent, plastic, "WpnShield", { shadow = true })
+		k.cbox(shCF * CFrame.new(0, 0, 0.14), 1.55, 1.7, 0.12, batC, plastic, "WpnShieldField")
+		k.cbox(shCF * CFrame.new(0, 0, 0.22), 0.5, 1.1, 0.08, whiteC, plastic, "WpnShieldStarV")
+		k.cbox(shCF * CFrame.new(0, 0, 0.22), 1.1, 0.5, 0.08, whiteC, plastic, "WpnShieldStarH")
+		for _, gx in { -0.55, 0.6 } do
+			k.ball(gx, yC + 0.42, -4.6, Vector3.new(1.0, 0.95, 0.9), batC, plastic, "WpnGlove", { shadow = true })
+			k.ball(gx - 0.28, yC + 0.3, -4.25, 0.46, batC, plastic, "WpnGloveThumb")
+			k.cyl(gx, yC + 0.95, -4.6, 0.66, 0.24, whiteC, plastic, "WpnGloveCuff")
+		end
+		k.cyl(4.85, yC + 0.38, -4.6, 2.2, 0.72, Color3.fromHex("#C99357"), planks, "WpnBasket")
+		k.cyl(4.85, yC + 0.7, -4.6, 2.0, 0.12, Color3.fromHex("#8B5A2B"), planks, "WpnBasketRim")
+		for i, bx in { 4.25, 4.85, 5.45 } do
+			k.box(bx, yC + 1.05, -4.55, 0.3, 1.3, 0.3, Color3.fromHex("#FFD24A"), plastic, "WpnMiniHammerGrip", { rot = CFrame.Angles(0, 0, math.rad(-14 + i * 14)) })
+			k.box(bx + 0.08 * (i - 2), yC + 1.72, -4.55, 0.95, 0.5, 0.5, mintC, plastic, "WpnMiniHammerHead", { rot = CFrame.Angles(0, 0, math.rad(-14 + i * 14)) })
+		end
+		k.box(9.05, yC + 0.42, -4.6, 1.1, 0.8, 0.56, darkBoard, plastic, "WpnPriceBoard", { shadow = true })
+		k.box(9.05, yC + 0.56, -4.3, 0.74, 0.15, 0.08, peelC, plastic, "WpnPriceBoardBar")
+		k.box(9.05, yC + 0.26, -4.3, 0.52, 0.13, 0.08, mintC, plastic, "WpnPriceBoardBar")
+
+		-- v8.36: точка промпта оружейного прилавка (KioskService вешает WeaponMenuPrompt)
+		k.box(0, CT + 0.55, -5.38, 0.5, 0.5, 0.2, accent, plastic, "WeaponMenuPoint", { transparency = 1 })
+
+		-- вращающаяся эмблема наверху: оранжевый щит со звездой
+		tk.cyl(0, 13.45, -1.2, 2.4, 0.34, theme, metalMat, "TopperShield", { axis = "Z" })
+		for _, sz in { -1, 1 } do
+			local pz = -1.2 + sz * 0.24
+			tk.box(0, 13.45, pz, 0.34, 1.25, 0.16, whiteC, neonMat, "TopperStarV")
+			tk.box(0, 13.45, pz, 1.25, 0.34, 0.16, whiteC, neonMat, "TopperStarH")
+			tk.box(0, 13.45, pz, 0.74, 0.74, 0.16, whiteC, neonMat, "TopperStarD", { rot = CFrame.Angles(0, 0, math.rad(45)) })
+		end
+	end
+
+	-- ═══════════════════════════════════════════════════════════
+	--  СБОРКА ПАЛАТОК (v8.36: четыре — крестом вокруг медальона)
+	-- ═══════════════════════════════════════════════════════════
+	-- v8.9.1: яйца (запад) и питомцы (восток) — на диаметре 180° ↔ 0° (прямая стыка
+	-- заборов «Кролика» и «Лягушки», z = 0); v8.36: улучшения (север, 270°) и
+	-- игрушечное оружие (юг, 90°) — на перпендикулярном диаметре, лицом к медальону
 	local function tentCF(spec): CFrame
 		local a = math.rad(spec.angle)
 		local origin = Vector3.new(math.cos(a) * spec.radius, sandTop, math.sin(a) * spec.radius)
@@ -984,10 +1204,14 @@ do
 	local TENT_SPIN = {
 		Eggs = { speed = 0.8, pivotY = 13.25 },
 		Pets = { speed = -1.0, pivotY = 13.45 },
+		Upgrades = { speed = 0.7, pivotY = 13.45 },
+		Weapons = { speed = -0.9, pivotY = 13.45 },
 	}
 	local TENT_GOODS = {
 		Eggs = goodsEggTent,
 		Pets = goodsPetTent,
+		Upgrades = goodsUpgradeTent,
+		Weapons = goodsWeaponsTent,
 	}
 	for index, spec in H.Tents do
 		local cf = tentCF(spec)

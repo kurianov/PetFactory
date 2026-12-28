@@ -79,9 +79,11 @@ local invites: { [number]: any } = {}         -- v8.33: приглашения �
 local lastQuest: { [number]: number } = {}     -- v8.34: награды за задания
 local lastCompanion: { [number]: number } = {} -- v8.34: выбор спутника
 local lastSkin: { [number]: number } = {}      -- v8.34: смена скина цехов
+local lastWeapon: { [number]: number } = {}    -- v8.36: покупка/выбор игрушечного оружия
+local combat: { [number]: any } = {}           -- v8.36: бой — HP, нокаут, ловушки-кожуры
 local companionFrac: { [number]: number } = {} -- v8.34: накопитель секунд до «пылинки»
 local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsUnplaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0,
-	questsClaimed = 0, pixies = 0, companions = 0 }
+	questsClaimed = 0, pixies = 0, companions = 0, weaponsBought = 0, hits = 0, kos = 0, traps = 0 }
 
 local BUY_COOLDOWN = 0.35   -- сек между покупками яиц одним игроком
 local TAKE_COOLDOWN = 0.25  -- сек между «Взять»/«Убрать»
@@ -949,6 +951,307 @@ local function openFeature(player: Player, kind: string)
 end
 
 -- ═══════════════════════════════════════════════════════════════
+--  v8.36: ИГРУШЕЧНЫЕ ОРУЖИЯ И БОЙ (палатка «ИГРУШЕЧНОЕ ОРУЖИЕ», юг хаба)
+--  Сервер — единственный судья: покупка/выбор оружия, удар (цель — ближайший
+--  другой игрок в конусе взгляда в пределах range), кожура банана (ловушка на
+--  земле), урон/отбрасывание/нокдаут (HP 0 → падение на KODuration и возврат
+--  на площадь с полным HP, без потери монет и предметов), регенерация HP.
+--  Клиент (LocalScript WeaponClient) только просит удар и рисует эффекты.
+-- ═══════════════════════════════════════════════════════════════
+
+local WEAPON_CFG = MapConfig.Weapons or {}
+local MAX_HP = tonumber(WEAPON_CFG.MaxHP) or 100
+
+local function weaponCfg(id: any): any?
+	if type(id) ~= "string" then return nil end
+	local d = WEAPON_CFG[id]
+	if type(d) == "table" and d.id == id then return d end
+	return nil
+end
+
+local function combatState(player: Player): any
+	local st = combat[player.UserId]
+	if not st then
+		st = { hp = MAX_HP, lastHit = -100, koUntil = 0, protectUntil = 0, lastAttack = -100, traps = {}, lastHpSent = MAX_HP, lastHpAt = 0 }
+		combat[player.UserId] = st
+	end
+	return st
+end
+
+local function broadcastFx(payload: any)
+	if not kioskEvent then return end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Parent then kioskEvent:FireClient(pl, "weaponFx", payload) end
+	end
+end
+
+local function playerRoot(player: Player?): BasePart?
+	local ch = player and player.Character
+	return ch and ch:FindFirstChild("HumanoidRootPart") or nil
+end
+
+-- Сообщить клиенту текущее HP (не чаще 0.3 с, кроме force).
+local function sendHp(player: Player, st: any, force: boolean?)
+	local now = os.clock()
+	if not force and now - (st.lastHpAt or 0) < 0.3 then return end
+	st.lastHpAt = now
+	st.lastHpSent = st.hp
+	if kioskEvent and player and player.Parent then
+		kioskEvent:FireClient(player, "weaponHp", { hp = math.floor(st.hp + 0.5), max = MAX_HP })
+	end
+end
+
+-- Нокаут: клиент роняет персонажа, через KODuration игрок возвращается на площадь.
+local function knockOut(victim: Player, byName: string, weaponName: string)
+	local st = combatState(victim)
+	local now = os.clock()
+	local koDur = tonumber(WEAPON_CFG.KODuration) or 2.5
+	st.hp = 0
+	st.koUntil = now + koDur
+	st.protectUntil = st.koUntil + (tonumber(WEAPON_CFG.SpawnProtect) or 3)
+	st.lastHpSent = 0
+	if kioskEvent and victim.Parent then
+		kioskEvent:FireClient(victim, "weaponKo", { by = byName, weapon = weaponName, duration = koDur })
+	end
+	task.delay(koDur, function()
+		if not victim.Parent then return end
+		local st2 = combat[victim.UserId]
+		if st2 ~= st then return end
+		st.hp = MAX_HP
+		st.koUntil = 0
+		st.lastHit = -100
+		local ch = victim.Character
+		if ch and ch.PrimaryPart then
+			ch:PivotTo(CFrame.new(0, 4.2, 8)) -- площадь у медальона (южнее центра, к арене)
+		end
+		sendHp(victim, st, true)
+		if kioskEvent and victim.Parent then
+			kioskEvent:FireClient(victim, "weaponRespawn", { hp = MAX_HP, max = MAX_HP })
+		end
+	end)
+	stats.kos += 1
+end
+
+-- Нанести удар: урон, отбрасывание (kb), при HP ≤ 0 — нокаут. false — цель под защитой/в нокауте.
+local function applyHit(attacker: any, victim: Player, cfg: any, dir: Vector3, slip: boolean?): boolean
+	local vs = combatState(victim)
+	local now = os.clock()
+	if now < (vs.koUntil or 0) then return false end
+	if now < (vs.protectUntil or 0) then return false end
+	local dmg = math.max(0, math.floor(tonumber(cfg.damage) or 0))
+	vs.hp = math.max(0, (vs.hp or MAX_HP) - dmg)
+	vs.lastHit = now
+	local kbPower = tonumber(cfg.knockback) or 30
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	if flat.Magnitude < 0.01 then flat = Vector3.new(0, 0, 1) end
+	flat = flat.Unit
+	local kb = flat * kbPower + Vector3.new(0, kbPower * 0.42, 0)
+	local ko = vs.hp <= 0
+	local atkName = (attacker and attacker.Name) or "—"
+	if kioskEvent and victim.Parent then
+		kioskEvent:FireClient(victim, "weaponHit", {
+			by = atkName, weapon = cfg.id, weaponName = cfg.name, damage = dmg,
+			hp = math.floor(vs.hp + 0.5), max = MAX_HP, kb = kb, ko = ko, slip = slip == true,
+		})
+	end
+	vs.lastHpSent = vs.hp
+	vs.lastHpAt = now
+	if ko then
+		knockOut(victim, atkName, tostring(cfg.name))
+	else
+		task.delay(1.2, function()
+			if victim.Parent and combat[victim.UserId] == vs then sendHp(victim, vs, true) end
+		end)
+	end
+	return true
+end
+
+-- Кожура банана на земле (ловушка). Лишние ловушки владельца (свыше maxTraps) убираются.
+function KioskService.SpawnPeel(owner: Player, cfg: any, pos: Vector3): any
+	local st = combatState(owner)
+	local maxTraps = math.max(1, math.floor(tonumber(cfg.maxTraps) or 3))
+	local folder = workspace:FindFirstChild("ToyPeels")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "ToyPeels"
+		folder.Parent = workspace
+	end
+	local model = Instance.new("Model")
+	model.Name = "ToyPeel"
+	local function mk(name: string, shape: Enum.PartType, size: Vector3, color: Color3, rel: CFrame): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = shape
+		p.Size = size
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CFrame = CFrame.new(pos) * rel
+		p.Parent = model
+		return p
+	end
+	mk("Core", Enum.PartType.Ball, Vector3.new(1.2, 0.42, 1.2), Color3.fromHex("#FFE14A"), CFrame.new(0, 0.08, 0))
+	for _, a in ipairs({ 0, 120, 240 }) do
+		local r = math.rad(a)
+		mk("Flap", Enum.PartType.Block, Vector3.new(0.5, 0.14, 1.05), Color3.fromHex("#FFD12E"),
+			CFrame.new(math.cos(r) * 0.55, 0.2, math.sin(r) * 0.55) * CFrame.Angles(math.rad(-24), -r, 0))
+	end
+	mk("Stem", Enum.PartType.Cylinder, Vector3.new(0.45, 0.2, 0.2), Color3.fromHex("#8B5A2B"), CFrame.new(0, 0.36, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	model.Parent = folder
+	local trap = {
+		model = model, owner = owner, untilT = os.clock() + (tonumber(cfg.trapLife) or 25),
+		x = pos.X, y = pos.Y, z = pos.Z, cfg = cfg, radius = tonumber(cfg.trapRadius) or 2.6,
+	}
+	table.insert(st.traps, trap)
+	while #st.traps > maxTraps do
+		local old = table.remove(st.traps, 1)
+		if old and old.model then old.model:Destroy() end
+	end
+	return trap
+end
+
+-- Купить игрушечное оружие id (KioskEvent "buyWeapon").
+function KioskService.BuyWeapon(player: Player, id: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "weapon", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastWeapon, player, 0.3) then return false, "too_fast" end
+	local cfg = weaponCfg(id)
+	if not cfg then return false, "bad_weapon" end
+	if PetService.GetWeapons(player)[id] == true then
+		notify(player, false, "weapon", string.format("«%s» уже есть в вашей коллекции — наденьте его в прилавке.", tostring(cfg.name)))
+		return false, "already"
+	end
+	local price = math.floor(tonumber(cfg.price) or 0)
+	local coins = VaultService.getCoins(player)
+	if coins < price then
+		notify(player, false, "weapon", string.format("Не хватает монет: «%s» стоит %s $, у вас %s $.", tostring(cfg.name), fmt(price), fmt(coins)))
+		return false, "not_enough_coins"
+	end
+	if not VaultService.spendCoins(player, price) then
+		notify(player, false, "weapon", "Не хватает монет!")
+		return false, "not_enough_coins"
+	end
+	local ok, why = PetService.OwnWeapon(player, id)
+	if not ok then
+		VaultService.addCoins(player, price) -- возврат: оружие не записалось
+		notify(player, false, "weapon", "Не удалось купить оружие — монеты возвращены.")
+		return false, tostring(why)
+	end
+	stats.coinsSpent += price
+	stats.weaponsBought += 1
+	-- если в руках пусто — сразу надеть купленное оружие
+	if PetService.GetWeapon(player) == "" then PetService.SetWeapon(player, id) end
+	notify(player, true, "weapon", string.format("Куплено: «%s»! %s Жмите ЛКМ с пустыми руками, чтобы ударить (или «Взять в руки» в прилавке).", tostring(cfg.name), tostring(cfg.desc)), "Epic")
+	print(string.format("[KioskService] %s купил игрушечное оружие «%s» за %s $", player.Name, tostring(cfg.name), fmt(price)))
+	return true, "ok"
+end
+
+-- Взять оружие в руки (id) или убрать (""/nil) — KioskEvent "equipWeapon".
+function KioskService.EquipWeapon(player: Player, id: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "weapon", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastWeapon, player, 0.25) then return false, "too_fast" end
+	if id == nil or id == "" then
+		PetService.SetWeapon(player, nil)
+		notify(player, false, "weapon", "Оружие убрано.")
+		return true, "ok"
+	end
+	local cfg = weaponCfg(id)
+	if not cfg then return false, "bad_weapon" end
+	local ok, why = PetService.SetWeapon(player, id)
+	if not ok then
+		notify(player, false, "weapon", "Сначала купите это оружие в прилавке.")
+		return false, tostring(why)
+	end
+	notify(player, true, "weapon", string.format("В руках: «%s». ЛКМ с пустыми руками — %s.", tostring(cfg.name),
+		if id == "Banana" then "бросок кожуры под ноги" else "удар"))
+	return true, "ok"
+end
+
+-- Удар/бросок текущим оружием (KioskEvent "weaponAttack").
+function KioskService.WeaponAttack(player: Player): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then return false, "not_ready" end
+	local cfg = weaponCfg(PetService.GetWeapon(player))
+	if not cfg then return false, "no_weapon" end
+	local st = combatState(player)
+	local now = os.clock()
+	if now < (st.koUntil or 0) then return false, "ko" end
+	if now - (st.lastAttack or -100) < (tonumber(cfg.cooldown) or 1) then return false, "cooldown" end
+	local root = playerRoot(player)
+	if not root then return false, "no_character" end
+	st.lastAttack = now
+
+	-- Кожура банана: бросаем ловушку на землю перед собой (луч вниз)
+	if cfg.id == "Banana" then
+		local look = root.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
+		flat = flat.Unit
+		local from = root.Position + flat * 4.5 + Vector3.new(0, 2.5, 0)
+		local ray = workspace:Raycast(from, Vector3.new(0, -40, 0))
+		local y = if ray then ray.Position.Y + 0.16 else root.Position.Y - 2.4
+		local pos = Vector3.new(from.X, y, from.Z)
+		KioskService.SpawnPeel(player, cfg, pos)
+		broadcastFx({ kind = "throw", user = player.UserId, weapon = cfg.id, x = pos.X, y = pos.Y, z = pos.Z })
+		return true, "ok"
+	end
+
+	-- Ближний бой: ближайший другой игрок в конусе взгляда в пределах range + 1.5
+	local look = root.CFrame.LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	if flatLook.Magnitude < 0.05 then flatLook = Vector3.new(0, 0, -1) end
+	flatLook = flatLook.Unit
+	local reach = (tonumber(cfg.range) or 8) + 1.5
+	local best, bestDist, bestDir = nil, math.huge, nil
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= player and PetService.isInitialized(pl) then
+			local r2 = playerRoot(pl)
+			if r2 then
+				local d = r2.Position - root.Position
+				local flatD = Vector3.new(d.X, 0, d.Z)
+				local dist = flatD.Magnitude
+				if dist <= reach and math.abs(d.Y) <= 7 and dist > 0.01 then
+					local dirn = flatD / dist
+					if flatLook:Dot(dirn) >= 0.15 then
+						local vs = combatState(pl)
+						if now >= (vs.koUntil or 0) and now >= (vs.protectUntil or 0) and dist < bestDist then
+							best, bestDist, bestDir = pl, dist, dirn
+						end
+					end
+				end
+			end
+		end
+	end
+	if best and bestDir then
+		local hit = applyHit(player, best, cfg, bestDir, false)
+		if hit then
+			stats.hits += 1
+			local p = playerRoot(best)
+			broadcastFx({
+				kind = "hit", user = player.UserId, target = best.UserId, weapon = cfg.id,
+				x = p and p.Position.X or 0, y = p and p.Position.Y or 0, z = p and p.Position.Z or 0,
+			})
+			return true, "hit"
+		end
+	end
+	broadcastFx({ kind = "swing", user = player.UserId, weapon = cfg.id })
+	return true, "swing"
+end
+
+-- ═══════════════════════════════════════════════════════════════
 --  v8.34: ЕЖЕДНЕВНЫЕ ЗАДАНИЯ, СПУТНИК, СКИНЫ ЦЕХОВ, VIP-РАКЕТА
 -- ═══════════════════════════════════════════════════════════════
 
@@ -1153,6 +1456,12 @@ local function onKioskEvent(player: Player, action: any, a: any, b: any)
 		KioskService.SetSkin(player, a)
 	elseif action == "checkPass" then      -- v8.34: перепроверить владение VIP-ракетой после покупки
 		KioskService.SendRocketState(player)
+	elseif action == "buyWeapon" then      -- v8.36: покупка игрушечного оружия
+		KioskService.BuyWeapon(player, a)
+	elseif action == "equipWeapon" then    -- v8.36: взять оружие в руки / убрать ("")
+		KioskService.EquipWeapon(player, a)
+	elseif action == "weaponAttack" then   -- v8.36: удар / бросок кожуры (ЛКМ с пустыми руками)
+		KioskService.WeaponAttack(player)
 	end
 end
 
@@ -1187,6 +1496,15 @@ function KioskService.start(mapFolder: Instance?)
 		lastCompanion[player.UserId] = nil
 		lastSkin[player.UserId] = nil
 		companionFrac[player.UserId] = nil
+		lastWeapon[player.UserId] = nil
+		-- v8.36: бой — убрать ловушки игрока и его состояние HP
+		local cs = combat[player.UserId]
+		if cs then
+			for _, trap in ipairs(cs.traps or {}) do
+				if trap.model then trap.model:Destroy() end
+			end
+			combat[player.UserId] = nil
+		end
 		-- v8.33: игрок вышел — его обмены и приглашения закрываются
 		invites[player.UserId] = nil
 		for uid, inv in pairs(invites) do
@@ -1277,14 +1595,16 @@ function KioskService.start(mapFolder: Instance?)
 	local researchPrompts = labPrompt("Research", "ResearchPrompt", "Журнал исследований", "Лаборатория знаний", "research")
 	local bioPrompts = labPrompt("Upgrade", "BioPrompt", "Лаборатория эволюции", "Башня ДНК", "bio")
 
+	-- v8.36: 4 точки по диагоналям между четырьмя палатками (крест на осях занят палатками)
 	local hubPrompts = 0
 	if hub then
+		local legacy = hub:FindFirstChild("HubPoint_Shop") -- v8.33–v8.35: магазин был парящей точкой на западе
+		if legacy then legacy:Destroy() end
 		local pts = {
-			{ name = "HubPoint_Shop",   pos = Vector3.new(-19, 3.2, 0),  action = "Магазин улучшений",  kind = "shop" },
-			{ name = "HubPoint_Museum", pos = Vector3.new(19, 3.2, 0),   action = "Музей коллекции",    kind = "museum" },
-			{ name = "HubPoint_Rating", pos = Vector3.new(0, 3.2, 19),   action = "Рейтинг фабрик",     kind = "rating" },
-			{ name = "HubPoint_Trade",  pos = Vector3.new(0, 3.2, -19),  action = "Обмен питомцами",    kind = "trade" },
-			{ name = "HubPoint_Quests", pos = Vector3.new(-13.4, 3.2, 13.4), action = "Ежедневные задания", kind = "quests" },
+			{ name = "HubPoint_Museum", pos = Vector3.new(13.4, 3.2, -13.4),  action = "Музей коллекции",    kind = "museum" },
+			{ name = "HubPoint_Rating", pos = Vector3.new(13.4, 3.2, 13.4),   action = "Рейтинг фабрик",     kind = "rating" },
+			{ name = "HubPoint_Trade",  pos = Vector3.new(-13.4, 3.2, -13.4), action = "Обмен питомцами",    kind = "trade" },
+			{ name = "HubPoint_Quests", pos = Vector3.new(-13.4, 3.2, 13.4),  action = "Ежедневные задания", kind = "quests" },
 		}
 		for _, pt in ipairs(pts) do
 			local old = hub:FindFirstChild(pt.name)
@@ -1306,6 +1626,89 @@ function KioskService.start(mapFolder: Instance?)
 			hubPrompts += 1
 		end
 	end
+
+	-- v8.36: палатки «УЛУЧШЕНИЯ» (север) и «ИГРУШЕЧНОЕ ОРУЖИЕ» (юг) — промпты по E
+	local shopTentOk, weaponTentOk = false, false
+	local upgTent = hub and hub:FindFirstChild("Tent_Upgrades")
+	local upgPoint = upgTent and upgTent:FindFirstChild("ShopMenuPoint", true)
+	if upgPoint and upgPoint:IsA("BasePart") then
+		addPrompt(upgPoint, "ShopMenuPrompt", "Открыть магазин", "Улучшения", 0.1, 9, true, function(player: Player)
+			openFeature(player, "shop")
+		end)
+		shopTentOk = true
+	end
+	local wpTent = hub and hub:FindFirstChild("Tent_Weapons")
+	local wpPoint = wpTent and wpTent:FindFirstChild("WeaponMenuPoint", true)
+	if wpPoint and wpPoint:IsA("BasePart") then
+		addPrompt(wpPoint, "WeaponMenuPrompt", "Открыть прилавок", "Игрушечное оружие", 0.1, 9, true, function(player: Player)
+			if kioskEvent and player and player.Parent then
+				kioskEvent:FireClient(player, "openWeaponShop", {})
+			end
+		end)
+		weaponTentOk = true
+	end
+
+	-- v8.36: ловушки-кожуры (кто наступил — скользит и падает) и регенерация HP вне боя
+	task.spawn(function()
+		local tick = 0.12
+		local regenAcc = 0
+		while true do
+			task.wait(tick)
+			local now = os.clock()
+			-- ловушки
+			for _, st in pairs(combat) do
+				local i = 1
+				while i <= #(st.traps or {}) do
+					local trap = st.traps[i]
+					local gone = false
+					if not trap.model or not trap.model.Parent or now >= trap.untilT then
+						if trap.model then trap.model:Destroy() end
+						gone = true
+					else
+						for _, pl in ipairs(Players:GetPlayers()) do
+							if pl ~= trap.owner and PetService.isInitialized(pl) then
+								local r = playerRoot(pl)
+								if r then
+									local dx, dz = r.Position.X - trap.x, r.Position.Z - trap.z
+									local hd = math.sqrt(dx * dx + dz * dz)
+									if hd <= trap.radius and math.abs(r.Position.Y - trap.y) <= 4.5 then
+										local vs = combatState(pl)
+										if now >= (vs.koUntil or 0) and now >= (vs.protectUntil or 0) then
+											local dir = if hd > 0.05 then Vector3.new(dx / hd, 0, dz / hd) else Vector3.new(0, 0, 1)
+											local hitOwner: any = if trap.owner and trap.owner.Parent then trap.owner else { Name = "Кожура банана" }
+											if applyHit(hitOwner, pl, trap.cfg, dir, true) then
+												stats.traps += 1
+												broadcastFx({ kind = "slip", user = trap.owner and trap.owner.UserId or 0, target = pl.UserId, weapon = "Banana", x = trap.x, y = trap.y, z = trap.z })
+											end
+											trap.model:Destroy()
+											gone = true
+											break
+										end
+									end
+								end
+							end
+						end
+					end
+					if gone then table.remove(st.traps, i) else i += 1 end
+				end
+			end
+			-- регенерация HP вне боя (каждые 0.5 с)
+			regenAcc += tick
+			if regenAcc >= 0.5 then
+				local dt = regenAcc
+				regenAcc = 0
+				local delay = tonumber(WEAPON_CFG.RegenDelay) or 5
+				local per = tonumber(WEAPON_CFG.RegenPerSec) or 12
+				for _, pl in ipairs(Players:GetPlayers()) do
+					local st = combat[pl.UserId]
+					if st and st.hp > 0 and st.hp < MAX_HP and now - (st.lastHit or -100) >= delay then
+						st.hp = math.min(MAX_HP, st.hp + per * dt)
+						sendHp(pl, st, false)
+					end
+				end
+			end
+		end
+	end)
 
 	-- v8.33: сторож обменов — игрок вышел или отошёл дальше 70 студов → обмен отменяется
 	task.spawn(function()
@@ -1377,7 +1780,7 @@ function KioskService.start(mapFolder: Instance?)
 		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	local sActive, sLeft = seasonWindow()
-	print(string.format("[KioskService] концепция: журнал исследований %d · лаборатория эволюции %d · точки хаба (магазин/музей/рейтинг/обмен/задания) %d из 5 · ограбление хранилища — VaultService · OK",
+	print(string.format("[KioskService] концепция: журнал исследований %d · лаборатория эволюции %d · точки хаба (музей/рейтинг/обмен/задания) %d из 4 · ограбление хранилища — VaultService · OK",
 		researchPrompts, bioPrompts, hubPrompts))
 	print(string.format("[KioskService] фичи: сезон %d «%s» — %s · точка заданий %s · спутник %d $ + %d ДНК / %d с · скины цехов %d · VIP-ракета %s — OK",
 		math.floor(tonumber(SEASON.Number) or 0), tostring(SEASON.Name or "—"),
@@ -1389,8 +1792,17 @@ function KioskService.start(mapFolder: Instance?)
 	if researchPrompts == 0 or bioPrompts == 0 then
 		warn("[KioskService] не найдены EntryStepOuter у Research/Upgrade лабораторий — промпты журнала/эволюции не созданы")
 	end
-	if hubPrompts < 5 then
-		warn("[KioskService] Hub не найден — точки магазина/музея/рейтинга/обмена/заданий не созданы")
+	if hubPrompts < 4 then
+		warn("[KioskService] Hub не найден — точки музея/рейтинга/обмена/заданий не созданы")
+	end
+	print(string.format("[KioskService] v8.36: палатки — улучшения %s (север), игрушечное оружие %s (юг) · оружий %d (бита/рука/кожура/молоток) · бой: HP %d, нокаут %s с, реген +%d/с через %s с — OK",
+		shopTentOk and "по E" or "НЕТ", weaponTentOk and "по E" or "НЕТ", #(WEAPON_CFG.Order or {}), MAX_HP,
+		tostring(WEAPON_CFG.KODuration or 2.5), math.floor(tonumber(WEAPON_CFG.RegenPerSec) or 12), tostring(WEAPON_CFG.RegenDelay or 5)))
+	if not shopTentOk then
+		warn("[KioskService] не найден ShopMenuPoint в Tent_Upgrades — магазин улучшений не подключён")
+	end
+	if not weaponTentOk then
+		warn("[KioskService] не найден WeaponMenuPoint в Tent_Weapons — прилавок игрушечного оружия не подключён")
 	end
 	if eggParts < #EGGS then
 		warn(string.format("[KioskService] витрин яиц %d из %d — проверьте EggBuy_XX в Tent_Eggs", eggParts, #EGGS))
@@ -1410,7 +1822,8 @@ end
 function KioskService.GetStats(): any
 	return { eggsBought = stats.eggsBought, eggsOpened = stats.eggsOpened, petsPlaced = stats.petsPlaced,
 		petsUnplaced = stats.petsUnplaced, petsSold = stats.petsSold, coinsSpent = stats.coinsSpent, coinsPaid = stats.coinsPaid,
-		questsClaimed = stats.questsClaimed, pixies = stats.pixies, companions = stats.companions }
+		questsClaimed = stats.questsClaimed, pixies = stats.pixies, companions = stats.companions,
+		weaponsBought = stats.weaponsBought, hits = stats.hits, kos = stats.kos, traps = stats.traps }
 end
 
 function KioskService.GetEgg(index: number): any?
