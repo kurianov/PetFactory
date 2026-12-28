@@ -192,10 +192,8 @@ do
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  4. ДВОР 260×260 (v8.10: только площадка и базы — без кольцевой,
---     угловых скверов, леса и холмов). Базы 130×130 стоят впритык вокруг
---     двора (CourtHalf 130); внутри — каменное основание, 8 дорожек к воротам
---     и 4 клумбы-сада.
+--  4. ДВОР 260×260 (v8.37: только каменное основание двора, центральная
+--     площадь-хаб и 8 баз — дорожки к воротам, клумбы-сады и арка удалены).
 -- ═══════════════════════════════════════════════════════════════
 do
 	local levels = MapConfig.SurfaceLevels
@@ -218,110 +216,6 @@ do
 	-- Двор: каменное основание 2×CourtHalf (260×260) на уровне улицы.
 	slab("CourtBase", 0, 0, court * 2, court * 2, borderC, Enum.Material.Cobblestone, topY, true)
 
-	-- Дорожки двора v8.24: простая плита в оттенке забора своей базы — без
-	-- мрамора, неона и медальонов после выхода из базы (мраморная аллея
-	-- остаётся внутри участка, PathMain). Дорожка идёт по лучу «центр хаба →
-	-- ворота участка» (излом, как до v8.20), но теперь полностью и заподлицо
-	-- примыкает к PathMain: у ворот — треугольный клин GateWalkKink с верхом
-	-- на уровне PathMain (PlotPathTop − BaseDrop = 0.76) и шириной ровно по
-	-- торцу плиты PathMain (EntryPathWidth 14, от угла до угла), дальше — прямая
-	-- полоса GateWalk постоянной ширины 14·cos θ ≈ 12.52, спускающаяся от 0.76
-	-- у ворот до 0.68 (RingInteriorTop) на круге хаба r = 104, где она уходит
-	-- под кольцо брусчатки (r = 90…104), и выходящая к кругу точно на луче к
-	-- телепорт-паду своего участка (r = 84).
-	local hubR = H.Radius
-	local SLAB_HALF = P.EntryPathWidth / 2                  -- 7: полуширина плиты PathMain
-	local WALK_TOP = levels.PlotPathTop - P.BaseDrop        -- 0.76: верх PathMain в мире
-	local WALK_THICK = 0.26                                 -- как у плиты PathMain
-	local HUB_GATE_TOP = walkTop                            -- 0.68 у круга хаба (0.08 над двором)
-	local KINK_ROT_Z = CFrame.Angles(0, 0, math.rad(90))    -- WedgePart: треугольник в плане, толщина по вертикали
-	for i = 1, P.Count do
-		local gate = MapConfig.Plots.localToWorld(i, 0, -half)
-		local gx, gz = gate.X, gate.Z
-		local dist = math.sqrt(gx * gx + gz * gz)
-		local ux, uz = -gx / dist, -gz / dist               -- ворота → центр хаба (наружу)
-		local px, pz = -uz, ux                              -- перпендикуляр к лучу
-		local gv = P.frame(i).RightVector                   -- вдоль линии ворот (локальная X участка)
-		local glinex, glinez = gv.X, gv.Z
-		local cosT = math.abs(glinex * px + glinez * pz)    -- |g·p| = cos угла луча с нормалью ворот (0.8944)
-		local sinT = math.abs(glinex * ux + glinez * uz)    -- |g·u| = sin того же угла (0.4472)
-		local wHalf = SLAB_HALF * cosT                      -- ≈ 6.261: полуширина полосы (торец 14 у ворот)
-		local sJoin = SLAB_HALF * sinT                      -- ≈ 3.13: стык полосы с клином (s — вдоль луча от ворот)
-		local stripeC = P.avenueSlabColor(i)
-		local ax, az = gx + SLAB_HALF * glinex, gz + SLAB_HALF * glinez   -- внешние углы торца PathMain
-		local bx, bz = gx - SLAB_HALF * glinex, gz - SLAB_HALF * glinez
-		-- B' — прямой угол клина: угол полосы на стыке (s = sJoin), лежащий снаружи
-		-- участка (за линией ворот); из двух кандидатов берём наружный.
-		local look = P.frame(i).LookVector
-		local c1x, c1z = gx + sJoin * ux + wHalf * px, gz + sJoin * uz + wHalf * pz
-		local c2x, c2z = gx + sJoin * ux - wHalf * px, gz + sJoin * uz - wHalf * pz
-		local d1 = (c1x - gx) * look.X + (c1z - gz) * look.Z
-		local d2 = (c2x - gx) * look.X + (c2z - gz) * look.Z
-		local bpx, bpz = c1x, c1z
-		if d2 > d1 then bpx, bpz = c2x, c2z end
-		-- Клин GateWalkKink: треугольник A–B–B' (A и B — углы торца PathMain,
-		-- правый угол в B'), верх плоский 0.76 — заподлицо с плитой PathMain.
-		local eax, eaz = ax - bpx, az - bpz
-		local lenA = math.sqrt(eax * eax + eaz * eaz)
-		eax /= lenA
-		eaz /= lenA
-		local ebx, ebz = bx - bpx, bz - bpz
-		local lenB = math.sqrt(ebx * ebx + ebz * ebz)
-		local yaw = math.atan2(eaz, -eax)
-		local yMid = WALK_TOP - WALK_THICK / 2
-		local yawCF = CFrame.Angles(0, yaw, 0)
-		local cornerOff = yawCF * Vector3.new(lenA / 2, 0, lenB / 2)
-		local kink = part({
-			pos = CFrame.new(Vector3.new(bpx, yMid, bpz) - cornerOff) * yawCF * KINK_ROT_Z,
-			size = Vector3.new(WALK_THICK, lenA, lenB),
-			color = stripeC, material = Enum.Material.SmoothPlastic,
-			name = "GateWalkKink", collide = true, shadow = false, parent = folders.Roads,
-		})
-		kink.Shape = Enum.PartType.Wedge
-		-- Полоса GateWalk: от стыка B–B' (s = sJoin, верх 0.76) до sEnd скрыто
-		-- под кольцом брусчатки хаба; верх линейно спускается до 0.68 на круге r=104.
-		local sHub = dist - hubR
-		local sEnd = sHub + 2.2
-		local slope = (WALK_TOP - HUB_GATE_TOP) / (sHub - sJoin)
-		local mLen = sEnd - sJoin
-		local sMid = (sJoin + sEnd) / 2
-		local nVec = Vector3.new(slope * ux, 1, slope * uz).Unit
-		local lDir = Vector3.new(ux, -slope, uz).Unit
-		local vX = nVec:Cross(lDir).Unit
-		local topMid = Vector3.new(gx + sMid * ux, WALK_TOP - slope * (sMid - sJoin), gz + sMid * uz)
-		part({
-			pos = CFrame.fromMatrix(topMid - nVec * (WALK_THICK / 2), vX, nVec, vX:Cross(nVec)),
-			size = Vector3.new(2 * wHalf, WALK_THICK, mLen),
-			color = stripeC, material = Enum.Material.SmoothPlastic,
-			name = "GateWalk", collide = true, shadow = false, parent = folders.Roads,
-		})
-	end
-	-- Четыре угловые клумбы-сада во дворе (симметрия поворота 90°).
-	local bedOff = court - 36
-	local soilC = Color3.fromHex("#6B4F36")
-	local trunkC = MapConfig.color("WoodDark")
-	local bedCrown = { MapConfig.color("Foliage"), MapConfig.color("FoliageAlt") }
-	local bloomCols = { Color3.fromHex("#FF8FB1"), Color3.fromHex("#FFD166"), Color3.fromHex("#7FE3D2"), Color3.fromHex("#C7A0FF") }
-	local bedIndex = 0
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			bedIndex += 1
-			local bx, bz = sx * bedOff, sz * bedOff
-			local bed = MapBuilder.model(string.format("CourtBed_%02d", bedIndex), folders.Hub)
-			cyl({ pos = Vector3.new(bx, topY + 0.27, bz), diameter = 26, height = 0.54, color = stoneC, material = Enum.Material.Cobblestone, name = "BedCurb", collide = true, shadow = true, parent = bed })
-			cyl({ pos = Vector3.new(bx, topY + 0.66, bz), diameter = 22.4, height = 0.24, color = soilC, material = Enum.Material.SmoothPlastic, name = "BedSoil", collide = false, shadow = false, parent = bed })
-			local baseY = topY + 0.78
-			cyl({ pos = Vector3.new(bx, baseY + 2.4, bz), diameter = 1.5, height = 4.8, color = trunkC, material = Enum.Material.Wood, name = "BedTrunk", collide = true, shadow = true, parent = bed })
-			local crownY = baseY + 4.8
-			ball({ pos = Vector3.new(bx, crownY + 2.1, bz), size = Vector3.new(8.6, 6.4, 8.6), color = bedCrown[1], material = Enum.Material.SmoothPlastic, name = "BedCrown", shadow = true, parent = bed })
-			ball({ pos = Vector3.new(bx - 2.4, crownY + 1.2, bz + 1.4), size = Vector3.new(5.4, 4.6, 5.4), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "BedCrownSide", shadow = true, parent = bed })
-			ball({ pos = Vector3.new(bx + 2.6, crownY + 1.0, bz - 1.6), size = Vector3.new(5.0, 4.2, 5.0), color = bedCrown[2], material = Enum.Material.SmoothPlastic, name = "BedCrownSide", shadow = true, parent = bed })
-			for f = 1, 6 do
-				local fa = math.rad(f * 60 + (bedIndex % 2) * 15)
-				ball({ pos = Vector3.new(bx + math.cos(fa) * 7.6, baseY + 0.35, bz + math.sin(fa) * 7.6), diameter = 1.15, color = bloomCols[(f + bedIndex) % #bloomCols + 1], material = Enum.Material.Neon, name = "BedBloom", shadow = false, parent = bed })
-			end
-		end
-	end
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1272,35 +1166,7 @@ do
 		pl.Parent = globe
 	end
 
-	-- ── 6.6 АРКА «PET FACTORY» на северной оси двора: открытый проём не сужает дорожку
-	local archAccent = hubAccent
-	local archAngle = math.rad(H.ArchAngle)
-	local direction = Vector3.new(math.cos(archAngle), 0, math.sin(archAngle))
-	local side = Vector3.new(-direction.Z, 0, direction.X)
-	local archCenter = direction * H.ArchRadius
-	local pillarOffset = H.ArchWidth / 2 - 1.25
-	for _, sign in { -1, 1 } do
-		local pillarPos = archCenter + side * (sign * pillarOffset)
-		part({
-			pos = pillarPos + Vector3.new(0, H.ArchHeight / 2, 0), size = Vector3.new(2.5, H.ArchHeight, 2.5),
-			color = stone, material = cobble,
-			name = "ArchPillar", collide = true, shadow = true, parent = hubRoot,
-		})
-		ball({ pos = pillarPos + Vector3.new(0, H.ArchHeight + 0.7, 0), diameter = 2.8, color = archAccent, material = plastic, name = "ArchCap", shadow = true, parent = hubRoot })
-	end
-	MapBuilder.beam(
-		archCenter + side * (-pillarOffset - 1.2) + Vector3.new(0, H.ArchHeight, 0),
-		archCenter + side * (pillarOffset + 1.2) + Vector3.new(0, H.ArchHeight, 0),
-		2.0, 2.0,
-		{ color = wood, material = planks, name = "ArchBeam", shadow = true, parent = hubRoot }
-	)
-	local archSign = part({
-		pos = archCenter + Vector3.new(0, H.ArchHeight + 3.15, 0),
-		size = Vector3.new(H.ArchWidth - 7, 4.3, 0.62),
-		color = darkBoard, material = plastic,
-		name = "ArchSign", shadow = true, parent = hubRoot,
-	})
-	makeDoubleSign(archSign, "PET FACTORY", archAccent, "ArchTitle")
+	-- v8.37: арка «PET FACTORY» удалена — вне баз и центральной площади ничего нет
 end
 
 -- ═══════════════════════════════════════════════════════════════

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.36-two-stalls-and-toy-weapons"
+MapConfig.Version = "8.37-bases-and-plaza-only"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -152,10 +152,6 @@ MapConfig.Hub = {
 	TentHalfZ           = 8.8,    -- с учётом приступки с фронта
 	Lantern             = { color = "#FFC98A", brightness = 0.6, range = 12 },
 
-	ArchRadius          = 118,    -- арка «PET FACTORY» на северной оси двора (сразу за хабом)
-	ArchAngle           = 270,
-	ArchWidth           = 26,
-	ArchHeight          = 19,
 }
 -- v8.10: квадратная кольцевая, общественные здания, угловые скверы, лес и холмы
 -- удалены — за пределами двора (260×260) и восьми баз (квадрат 520×520) ничего нет.
@@ -828,7 +824,7 @@ MapConfig.Slots = {
 --  уровень +10% за ур. (до 25), исследования +2% за технологию (≤ +20%); см. v8.33–v8.36.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.36-two-stalls-and-toy-weapons",
+	Version = "v8.37-bases-and-plaza-only",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -1981,28 +1977,7 @@ function MapConfig.validate(): boolean
 		end
 	end
 
-	-- арка «PET FACTORY» на северной оси двора: столбы вне хаба и внутри двора,
-	-- проём шире осевой дорожки
-	local AR = MapConfig.Hub
-	local archA = math.rad(AR.ArchAngle)
-	local archDirX, archDirZ = math.cos(archA), math.sin(archA)
-	local archSideX, archSideZ = -archDirZ, archDirX
-	local pillarOffset = AR.ArchWidth / 2 - 1.25
-	local pillarR = math.sqrt(AR.ArchRadius ^ 2 + pillarOffset ^ 2) - 1.25
-	if pillarR < AR.Radius - EPS then
-		table.insert(problems, "арка: столбы заходят в хаб")
-	end
-	for _, sign in { -1, 1 } do
-		local px = archDirX * AR.ArchRadius + archSideX * pillarOffset * sign
-		local pz = archDirZ * AR.ArchRadius + archSideZ * pillarOffset * sign
-		pairs += 1
-		if math.abs(px) + 1.25 > courtHalf + EPS or math.abs(pz) + 1.25 > courtHalf + EPS then
-			table.insert(problems, string.format("арка: столб (%.1f, %.1f) выходит за кромку двора", px, pz))
-		end
-	end
-	if pillarOffset - 1.25 < P.WalkWidth / 2 - EPS then
-		table.insert(problems, "арка: проём уже осевой дорожки")
-	end
+	-- v8.37: арка, клумбы и дорожки двора удалены — проверки арки не нужны.
 
 	-- ── 8. z-fighting: проверяем минимальные вертикальные интервалы слоёв
 	local levels = MapConfig.SurfaceLevels
