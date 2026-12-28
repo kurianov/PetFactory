@@ -8,17 +8,14 @@
 
 	Как это работает
 	----------------
-1) Питомцы на открытых местах лаборатории копят очки знаний. Скорость
-   задаёт MapConfig.Research: база плюс вклад каждого открытого места
-   питомца. Закрытые места («призрачные» плиты под замком) знаний
-   не дают, пока их не купят. Питомцы и открытые места считаются в цехе
-   Research — это игровое правило, и оно никуда не переносится.
-   После покупки места скорость пересчитывается явно
-   (ResearchService.refreshOpenSlots — его зовёт SlotService).
-   С v6.2 базовая скорость умножается на мощность Research-питомцев
-   владельца (PetService.GetResearchSpeedMultiplier, кеп
-   MapConfig.Pets.MaxEffectBonus): lab.rate остаётся базовым,
-   множитель применяется в момент накопления каждого тика.
+1) v8.27: знания приносят ТОЛЬКО питомцы Research-цеха (пассивных знаний
+   нет). Скорость = сумма производительностей (%) этих питомцев ×
+   MapConfig.Research.PointsPerPctPerSec (0.25): пустая лаборатория даёт
+   0 очков в секунду, Котёнок 10% → 2.5 очка/с. Скорость живая —
+   PetService.GetResearchPerSec пересчитывается каждый тик (ступень,
+   уровень, бонус исследований). Закрытые места без питомцев ничего не дают.
+   ResearchService.refreshOpenSlots по-прежнему обновляет счётчик открытых
+   мест (его зовёт SlotService), но на скорость он больше не влияет.
 	2) Колба знаний стоит в цехе Upgrade (широкая круглая биолабораторная
 	   колба) и наполняется снизу вверх: сервер тянет высоту столбика
 	   жидкости (fill = "Y"), а по поверхности едет мениск. Заполнение идёт
@@ -152,7 +149,7 @@ local function collectLab(plot: Instance): any?
 		points = 0,
 		techs = 0,
 		progress = 0,
-		rate = R.BaseRate,
+		rate = 0, -- v8.27: очков в секунду от питомцев Research-цеха (пусто = 0)
 		openSlots = 0,
 		owner = nil,
 	}
@@ -162,8 +159,28 @@ end
 --  ПРИМЕНЕНИЕ СОСТОЯНИЯ
 -- ════════════════════════════════════════════════════════════════════════════
 
+-- v8.27: знания в leaderstats (видно в списке игроков как «Research»).
+local function ensureResearchValue(player: Player?, points: number)
+	if not player or not player.Parent then return end
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+	local v = stats:FindFirstChild("Research")
+	if not v then
+		v = Instance.new("IntValue")
+		v.Name = "Research"
+		v.Parent = stats
+	end
+	local whole = math.floor((tonumber(points) or 0) + 0.5)
+	if v.Value ~= whole then v.Value = whole end
+end
+
 local function applyVisuals(lab)
 	local p = math.clamp(lab.progress, 0, 1)
+	if lab.owner then ensureResearchValue(lab.owner, lab.points) end
 	if lab.liquid then
 		local base = lab.liquid:GetAttribute("FillBase")
 		local length = lab.liquid:GetAttribute("FillLength")
@@ -238,13 +255,12 @@ end
 --  ЦИКЛ ОБНОВЛЕНИЯ
 -- ════════════════════════════════════════════════════════════════════════════
 
--- Пересчитать вклад открытых мест лаборатории: после покупки места
--- скорость знаний меняется сразу (вызывает SlotService).
+-- Счётчик открытых мест лаборатории (вызывает SlotService после покупки
+-- места). v8.27: на скорость знаний больше не влияет — её задают питомцы.
 local function refreshLab(lab): number
 	local open = countOpenSlots(lab.lab)
 	if open ~= lab.openSlots then
 		lab.openSlots = open
-		lab.rate = R.BaseRate + open * R.RatePerSlot
 	end
 	return lab.openSlots
 end
@@ -253,13 +269,16 @@ local function update(dt: number)
 	for _, lab in pairs(labs) do
 		refreshLab(lab)
 		if lab.owner then
-			-- v6.2: Research-питомцы умножают базовую скорость (кеп в
-			-- MapConfig.Pets.MaxEffectBonus); lab.rate остаётся базовым,
-			-- множитель считается по ростеру владельца на каждом тике.
-			lab.points += lab.rate * dt
-				* PetService.GetResearchSpeedMultiplier(lab.owner)
-			recompute(lab)
-			pushPetBonus(lab) -- v8.25: технологии → бонус производительности питомцев
+			-- v8.27: знания/с = Σ Pct(%) питомцев Research-цеха × 0.25.
+			-- Пустая лаборатория (или без питомцев) — 0, пассивного дохода нет.
+			lab.rate = PetService.GetResearchPerSec(lab.owner)
+			if lab.rate > 0 then
+				lab.points += lab.rate * dt
+				recompute(lab)
+				pushPetBonus(lab) -- v8.25: технологии → бонус производительности питомцев
+			end
+		else
+			lab.rate = 0
 		end
 	end
 
@@ -291,7 +310,7 @@ function ResearchService.start(mapFolder: Instance)
 			if lab then
 				labs[lab.index] = lab
 				lab.openSlots = countOpenSlots(lab.lab)
-				lab.rate = R.BaseRate + lab.openSlots * R.RatePerSlot
+				lab.rate = 0 -- v8.27: скорость появится только от питомцев
 				applyVisuals(lab)
 				count += 1
 			end
@@ -317,10 +336,16 @@ function ResearchService.start(mapFolder: Instance)
 		bindPlayer(player)
 	end
 
+	-- v8.27: dt — реальное время между шагами (os.clock), чтобы «очков в
+	-- секунду» совпадали с секундой.
 	task.spawn(function()
+		local last = os.clock()
 		while true do
-			ResearchService._step(STEP)
 			task.wait(STEP)
+			local now = os.clock()
+			local dt = math.clamp(now - last, 0, 0.5)
+			last = now
+			ResearchService._step(dt)
 		end
 	end)
 end

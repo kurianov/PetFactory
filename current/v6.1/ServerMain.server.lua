@@ -747,6 +747,44 @@ do
 				MapBuilder.tag(sp, "Pulse")
 				sp:SetAttribute("PulseAmount", 0.18)
 			end
+		elseif kind == "Legendary" then
+			-- Легендарное (v8.27): огненно-оранжевое яйцо, багровый и золотой
+			-- пояса, неоновая молния на «лице», рубины, пламенный гребень,
+			-- огненные плавники-языки и пульсирующие искры.
+			local fire = Color3.fromHex("#FF5A2A")
+			local lemon = Color3.fromHex("#FFE45C")
+			local ruby = Color3.fromHex("#E8264F")
+			e.cyl(xp, y0 + 0.7, z0, 2.07, 0.22, ruby, metalMat, "EggBand", { shadow = true })
+			e.cyl(xp, y0 + 1.84, z0, 1.68, 0.18, gold, metalMat, "EggBand", { shadow = true })
+			-- молния: три наклонных неоновых сегмента на передней грани
+			for i, bt in ipairs({ { -0.03, 1.4, 24, 0.34, 0.62 }, { 0.05, 1.04, -32, 0.34, 0.66 }, { -0.02, 0.66, 24, 0.32, 0.58 } }) do
+				local bx = xp + bt[1]
+				local by = y0 + bt[2]
+				e.box(bx, by, frontZ(bx, by) - 0.03, bt[4], bt[5], 0.14, lemon, neonMat, "EggBolt",
+					{ rot = CFrame.Angles(0, 0, math.rad(bt[3])) })
+			end
+			gem(-24, 52, 0.36, ruby, neonMat, "EggRuby")
+			gem(-24, -52, 0.36, ruby, neonMat, "EggRuby")
+			gem(22, 42, 0.3, lemon, neonMat, "EggGem")
+			gem(22, -42, 0.3, lemon, neonMat, "EggGem")
+			gem(10, 180, 0.5, lemon, neonMat, "EggGem")
+			-- огненные плавники по бокам
+			for _, sx in { -1, 1 } do
+				e.box(xp + sx * 1.16, y0 + 1.5, z0 + 0.1, 0.66, 0.36, 0.5, fire, neonMat, "EggFin",
+					{ rot = CFrame.Angles(0, 0, math.rad(sx * 32)), transparency = 0.1 })
+				e.box(xp + sx * 1.34, y0 + 1.0, z0 + 0.14, 0.5, 0.28, 0.42, lemon, neonMat, "EggFin",
+					{ rot = CFrame.Angles(0, 0, math.rad(sx * 40)), transparency = 0.2 })
+			end
+			-- пламенный гребень на макушке
+			e.ball(xp, y0 + 2.96, z0, Vector3.new(0.5, 0.92, 0.5), fire, neonMat, "EggFlame")
+			e.ball(xp + 0.24, y0 + 2.84, z0, Vector3.new(0.3, 0.58, 0.3), lemon, neonMat, "EggFlame")
+			e.ball(xp - 0.24, y0 + 2.8, z0, Vector3.new(0.28, 0.52, 0.28), fire, neonMat, "EggFlame")
+			for _, s in ipairs({ { -34, 30 }, { 34, -28 }, { 6, 112 }, { -36, -110 }, { 52, 64 }, { -54, 72 } }) do
+				local px, py, pz = onEgg(s[1], s[2], 1.12)
+				local sp = e.ball(px, py, pz, 0.2, lemon, neonMat, "EggSpark")
+				MapBuilder.tag(sp, "Pulse")
+				sp:SetAttribute("PulseAmount", 0.2)
+			end
 		elseif kind == "Vip" then
 			-- VIP: золотое яйцо, корона, крылья, рубины, гало и ромбы.
 			e.cyl(xp, y0 + 0.7, z0, 2.07, 0.22, Color3.fromHex("#FFF0B0"), neonMat, "EggBand")
@@ -799,23 +837,30 @@ do
 		-- витрина-подиум за прилавком
 		k.box(0, FY + 0.875, 3.5, 20.6, 1.75, 1.9, deep, planks, "EggRiser", { collide = true, shadow = true })
 		k.box(0, 2.19, 3.5, 21.2, 0.16, 2.2, trimWood, planks, "EggRiserTop", { shadow = true })
-		for i, px in { -7.35, -2.45, 2.45, 7.35 } do
-			k.box(px, 1.22, 2.52, 3.9, 1.1, 0.08, if i % 2 == 1 then accent else soft, planks, "EggRiserPanel")
+		-- v8.27: пять панелей под пять яиц-ступеней (Common…Mythical)
+		for i, px in { -8.2, -4.1, 0, 4.1, 8.2 } do
+			k.box(px, 1.22, 2.52, 3.6, 1.1, 0.08, if i % 2 == 1 then accent else soft, planks, "EggRiserPanel")
 		end
 		k.box(0, FY + 0.14, 2.53, 20.7, 0.2, 0.1, accent, plastic, "EggRiserKick")
 
-		-- 4 яйца-витрины: цвета, названия и цены — из MapConfig.Thresholds.Eggs;
-		-- v8.26: полноценные модели яиц (buildPetEgg) + промпт покупки на EggBuy_XX.
+		-- v8.27: пять яиц-витрин — по одному на каждую ступень редкости
+		-- (Обычное/Common, Редкое/Rare, Премиум/Epic, Легендарное/Legendary,
+		-- VIP/Mythical): цвета, названия и цены — из MapConfig.Thresholds.Eggs;
+		-- модель строит buildPetEgg, нижнее тело EggBuy_XX помечает KioskService.
 		local Eggs = MapConfig.Thresholds.Eggs
 		for i, egg in Eggs do
-			local xp = -7.35 + (i - 1) * 4.9
+			local xp = -8.2 + (i - 1) * 4.1
 			k.cyl(xp, 2.47, 3.5, 2.6, 0.4, deep, plastic, "EggPedestalBase", { shadow = true })
 			k.cyl(xp, 2.895, 3.5, 2.2, 0.45, lighten(egg.color, 0.05), plastic, "EggPedestalCup", { shadow = true })
 			buildPetEgg(k, xp, egg, i)
 			-- Подпись над яйцом: невидимая деталь + BillboardGui (смещение 1.6 вверх).
-			local labelPart = k.box(xp, if egg.id == "Vip" then 5.6 else 5.05, 3.5, 0.4, 0.4, 0.4, eggCream, plastic, "EggLabel", { transparency = 1 })
+			local tall = egg.id == "Vip" or egg.id == "Legendary"
+			local labelPart = k.box(xp, if tall then 5.6 else 5.05, 3.5, 0.4, 0.4, 0.4, eggCream, plastic, "EggLabel", { transparency = 1 })
 			MapBuilder.billboard(labelPart, string.format("%s\n%s $", string.upper(egg.name), fmtPrice(egg.price)), egg.color, 70)
 		end
+		-- v8.27: точка меню киоска — у прилавка с яйцами (перед кассой). Клиент
+		-- (MapClientFX) сам открывает меню покупки, когда игрок подходит к ней.
+		k.box(0, CT + 0.55, -5.38, 0.5, 0.5, 0.2, accent, plastic, "EggMenuPoint", { transparency = 1 })
 
 		-- прилавок: гнездо с яйцами
 		k.cyl(-7.3, CT + 0.25, -4.6, 3.0, 0.5, straw, plastic, "Nest")

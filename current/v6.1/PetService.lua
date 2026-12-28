@@ -20,10 +20,12 @@
 	   Прокачка: +10% за уровень (до MaxLevel 25) за ДНК (UpgradePet), эволюция
 	   на следующую ступень (+10% и новый вид) за ДНК (EvolvePet); исследования
 	   (ResearchService) дают +2% за технологию всем питомцам игрока (≤ +20%).
-	2) Экономика цехов умножается на суммарную мощность своих питомцев:
-	     Money    → множитель дохода хранилища   (кеп MaxEffectBonus);
-	     Research → множитель скорости знаний    (кеп MaxEffectBonus);
-	     Upgrade  → скидка на цены слотов        (кеп MaxDiscount).
+	2) v8.27: питомцы — ЕДИНСТВЕННЫЙ источник дохода (пассивного дохода нет):
+	     Money    → монеты/с = Σ Pct(%) × Vault.CoinsPerPctPerSec (0.5);
+	     Research → знания/с = Σ Pct(%) × Research.PointsPerPctPerSec (0.25);
+	     Upgrade  → ДНК/с    = Σ Pct(%) × Pets.DnaPerPctPerSec (0.1) + скидка на слоты.
+	   Купленные яйца хранятся в сейве (pets.eggs[rarity] = количество): сначала
+	   покупка в киоске (AddEgg), потом открытие (TakeEgg → PlacePet).
 	3) v6.2.1: питомцы НЕ выдаются бесплатно. Открытый слот — это
 	   купленное место, слот заселяется только ПОКУПКОЙ через
 	   PlacePet (API под будущую механику покупки: UI + списание
@@ -193,6 +195,43 @@ local function sumPower(st, factory: string): number
 	return s
 end
 
+-- v8.27: сумма производительностей (%) питомцев цеха с учётом бонуса исследований.
+local function sumPct(st, factory: string): number
+	local s = 0
+	local bonus = (st and st.researchBonus) or 0
+	for _, pet in pairs((st and st.pets and st.pets[factory]) or {}) do
+		s += PetService.GetPetProductivity(pet, bonus)
+	end
+	return s
+end
+
+-- v8.27: ПИТОМЦЫ — ЕДИНСТВЕННЫЙ ИСТОЧНИК ДОХОДА (пассивного базового дохода
+-- и вклада открытых мест больше нет). Доход в секунду на каждой фабрике:
+--   Money    → монеты/с = Σ Pct(%) питомцев банка × MapConfig.Vault.CoinsPerPctPerSec
+--   Research → знания/с = Σ Pct(%) питомцев лабы  × MapConfig.Research.PointsPerPctPerSec
+--   Upgrade  → ДНК/с    = Σ Pct(%) питомцев башни × Pets.DnaPerPctPerSec
+-- Пустой цех = 0 в секунду; чем выше производительность (ступень, уровень,
+-- бонус исследований), тем больше доход.
+function PetService.GetPctSum(player: Player?, factory: string): number
+	local st = player and roster[player.UserId]
+	if not st then return 0 end
+	return sumPct(st, factory)
+end
+
+function PetService.GetCoinsPerSec(player: Player?): number
+	return PetService.GetPctSum(player, "Money") * ((MapConfig.Vault and MapConfig.Vault.CoinsPerPctPerSec) or 0)
+end
+
+function PetService.GetResearchPerSec(player: Player?): number
+	return PetService.GetPctSum(player, "Research") * ((MapConfig.Research and MapConfig.Research.PointsPerPctPerSec) or 0)
+end
+
+function PetService.GetDnaPerSec(player: Player?): number
+	return PetService.GetPctSum(player, "Upgrade") * (CFG.DnaPerPctPerSec or 0)
+end
+
+-- Устаревшие множители (v6.2–v8.26): в v8.27 доход считается напрямую от
+-- суммы % (GetCoinsPerSec / GetResearchPerSec / GetDnaPerSec) и не используются.
 function PetService.GetIncomeMultiplier(player: Player?): number
 	local st = player and roster[player.UserId]
 	if not st then return 1 end
@@ -237,18 +276,39 @@ end
 
 local savePets -- forward declaration: определяется ниже, после loadPets
 
+-- v8.27: ДНК в leaderstats (видно в списке игроков как «DNA»).
+local function ensureDnaValue(player: Player?, dna: number)
+	if not player or not player.Parent then return end
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+	local v = stats:FindFirstChild("DNA")
+	if not v then
+		v = Instance.new("IntValue")
+		v.Name = "DNA"
+		v.Parent = stats
+	end
+	local whole = math.floor(tonumber(dna) or 0)
+	if v.Value ~= whole then v.Value = whole end
+end
+
 function PetService.GetDna(player: Player?): number
 	local st = player and roster[player.UserId]
 	local dna = st and st.pets and tonumber(st.pets.dna)
 	return (dna and dna > 0) and dna or 0
 end
 
--- Начислить ДНК (источники — исследования/награды; возвращает новый баланс).
+-- Начислить ДНК (в игре ДНК приносят питомцы башни Upgrade — DnaPerPctPerSec;
+-- AddDna остаётся для наград/отладки; возвращает новый баланс).
 function PetService.AddDna(player: Player?, amount: number): number
 	local st = player and roster[player.UserId]
 	if not st then return 0 end
 	local add = math.max(0, tonumber(amount) or 0)
 	st.pets.dna = PetService.GetDna(player) + add
+	ensureDnaValue(player, st.pets.dna)
 	savePets(player.UserId)
 	return st.pets.dna
 end
@@ -284,6 +344,7 @@ function PetService.UpgradePet(player: Player, factory: string, slot: number): (
 	local cost = PetService.GetLevelUpCost(pet)
 	if PetService.GetDna(player) < cost then return false, "not_enough_dna" end
 	roster[player.UserId].pets.dna -= cost
+	ensureDnaValue(player, roster[player.UserId].pets.dna)
 	pet.lvl = lvl + 1
 	savePets(player.UserId)
 	PetService.Publish(player)
@@ -299,6 +360,7 @@ function PetService.EvolvePet(player: Player, factory: string, slot: number): (b
 	local cost = PetService.GetEvolveCost(pet)
 	if PetService.GetDna(player) < cost then return false, "not_enough_dna" end
 	roster[player.UserId].pets.dna -= cost
+	ensureDnaValue(player, roster[player.UserId].pets.dna)
 	pet.r = nxt
 	savePets(player.UserId)
 	PetService.Publish(player)
@@ -550,11 +612,75 @@ function PetService.Publish(player: Player)
 		sv.Parent = remotesFolder
 	end
 	-- v8.25: в JSON кроме цехов — ДНК и бонус исследований (для подписи % на клиенте).
+	-- v8.27: ещё и купленные неоткрытые яйца (eggs[rarity] = количество) — для меню киоска.
 	local payload = {
 		Money = st.pets.Money, Research = st.pets.Research, Upgrade = st.pets.Upgrade,
 		dna = PetService.GetDna(player), bonus = st.researchBonus or 0,
+		eggs = st.pets.eggs or {},
 	}
 	sv.Value = HttpService:JSONEncode(payload)
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  КУПЛЕННЫЕ ЯЙЦА (v8.27): «сначала купил — потом открыл»
+--  Хранятся в сейве питомцев ключом "eggs": eggs[rarity] = количество
+--  неоткрытых яиц этой ступени (Common/Rare/Epic/Legendary/Mythical).
+-- ═══════════════════════════════════════════════════════════════
+
+local function normalizeEggs(pets: any): number
+	local fixed = 0
+	if type(pets.eggs) ~= "table" then
+		pets.eggs = {} -- новый игрок: запас яиц пуст — это норма, не «починка»
+	end
+	for r, n in pairs(pets.eggs) do
+		if type(r) ~= "string" or CFG.Rarities[r] == nil or type(n) ~= "number" or n < 0 or n % 1 ~= 0 then
+			pets.eggs[r] = nil
+			fixed += 1
+		end
+	end
+	return fixed
+end
+
+-- Копия таблицы купленных яиц { [rarity] = count } (только ненулевые).
+function PetService.GetEggs(player: Player?): any
+	local out = {}
+	local st = player and roster[player.UserId]
+	local eggs = st and st.pets and st.pets.eggs
+	if type(eggs) == "table" then
+		for r, n in pairs(eggs) do
+			if type(n) == "number" and n > 0 then out[r] = n end
+		end
+	end
+	return out
+end
+
+function PetService.GetEggCount(player: Player?, rarity: string): number
+	local eggs = PetService.GetEggs(player)
+	return tonumber(eggs[rarity]) or 0
+end
+
+-- Положить купленное яйцо в запас игрока (KioskService.BuyEgg). Возвращает
+-- новое количество яиц этой ступени (0 — игрок не инициализирован/ступень битая).
+function PetService.AddEgg(player: Player?, rarity: string, count: number?): number
+	local st = player and roster[player.UserId]
+	if not st or CFG.Rarities[rarity] == nil then return 0 end
+	local add = math.max(1, math.floor(tonumber(count) or 1))
+	st.pets.eggs[rarity] = (tonumber(st.pets.eggs[rarity]) or 0) + add
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return st.pets.eggs[rarity]
+end
+
+-- Взять одно яйцо ступени из запаса (KioskService.OpenEgg). false — яйца нет.
+function PetService.TakeEgg(player: Player?, rarity: string): boolean
+	local st = player and roster[player.UserId]
+	if not st or CFG.Rarities[rarity] == nil then return false end
+	local have = tonumber(st.pets.eggs[rarity]) or 0
+	if have <= 0 then return false end
+	st.pets.eggs[rarity] = have - 1
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -570,16 +696,21 @@ function PetService.InitPlayer(player: Player, openCounts: { [string]: number })
 	if type(pets.dna) ~= "number" or pets.dna < 0 then
 		pets.dna = 0
 	end
+	local eggsFixed = normalizeEggs(pets) -- v8.27: запас купленных яиц
 	roster[player.UserId] = {
 		player = player,
 		pets = pets,
 		openCounts = table.clone(openCounts),
 		researchBonus = 0,
+		dnaFrac = 0,     -- v8.27: дробная часть ДНК, копится тиками
+		dnaDirty = false, -- v8.27: есть несохранённый доход ДНК
 	}
 	local fixed, dropped = PetService.ValidateData(pets, openCounts)
+	fixed += eggsFixed
 	for _, f in ipairs(FACTORIES) do
 		PetService.ReconcileSlots(player, f, openCounts[f] or S.OpenCount)
 	end
+	ensureDnaValue(player, pets.dna)
 	savePets(player.UserId)
 	PetService.Publish(player)
 	if fixed + dropped > 0 then
@@ -589,6 +720,8 @@ function PetService.InitPlayer(player: Player, openCounts: { [string]: number })
 end
 
 function PetService.ReleasePlayer(player: Player)
+	local st = roster[player.UserId]
+	if st and st.dnaDirty then savePets(player.UserId) end
 	roster[player.UserId] = nil
 	lastAction[player.UserId] = nil
 	if remotesFolder then
@@ -644,6 +777,44 @@ function PetService.start(_mapFolder: Instance?)
 	-- SlotService.bindPlayer — ему нужны открытые места из сейва.
 	Players.PlayerRemoving:Connect(function(player)
 		PetService.ReleasePlayer(player)
+	end)
+
+	-- v8.27: ДНК-доход башни (цех Upgrade). Питомцы башни приносят
+	-- DnaPerPctPerSec ДНК в секунду за каждый 1% производительности; пустая
+	-- башня — 0. Целая ДНК сразу видна в leaderstats.DNA, дробная копится в
+	-- st.dnaFrac; в DataStore пишется не чаще раза в 10 секунд (и при выходе).
+	task.spawn(function()
+		local DT = 0.25
+		local saveTimer = 0
+		while true do
+			task.wait(DT)
+			for userId, st in pairs(roster) do
+				local player = st.player
+				if player and player.Parent then
+					local rate = PetService.GetDnaPerSec(player)
+					if rate > 0 then
+						st.dnaFrac = (st.dnaFrac or 0) + rate * DT
+						local whole = math.floor(st.dnaFrac)
+						if whole > 0 then
+							st.dnaFrac -= whole
+							st.pets.dna = PetService.GetDna(player) + whole
+							st.dnaDirty = true
+							ensureDnaValue(player, st.pets.dna)
+						end
+					end
+				end
+			end
+			saveTimer += DT
+			if saveTimer >= 10 then
+				saveTimer = 0
+				for userId, st in pairs(roster) do
+					if st.dnaDirty and st.player and st.player.Parent then
+						st.dnaDirty = false
+						savePets(userId)
+					end
+				end
+			end
+		end
 	end)
 
 	local speciesCount = #(CFG.Patrons or {})

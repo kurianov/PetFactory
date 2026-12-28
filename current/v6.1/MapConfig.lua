@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.26-egg-kiosk-and-pet-market"
+MapConfig.Version = "8.27-pets-income-egg-menu"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -140,7 +140,7 @@ MapConfig.Hub = {
 	-- Две центральные палатки (порядок = порядок сборки): напротив друг друга
 	-- на диаметре 180° ↔ 0° (запад ↔ восток), центры — на прямой стыка заборов
 	Tents = {
-		{ key = "Eggs", title = "ПОКУПКА ЯИЦ",      tagline = "ОБЫЧНОЕ · РЕДКОЕ · ПРЕМИУМ · VIP", angle = 180, radius = 29, color = "#F2B436", accent = "#FFE9A8" },
+		{ key = "Eggs", title = "ПОКУПКА ЯИЦ",      tagline = "ОБЫЧНОЕ · РЕДКОЕ · ПРЕМИУМ · ЛЕГЕНДАРНОЕ · VIP", angle = 180, radius = 29, color = "#F2B436", accent = "#FFE9A8" },
 		{ key = "Pets", title = "ПРОДАЖА ПИТОМЦЕВ", tagline = "ПРОДАЙ ПИТОМЦА · ПОЛУЧИ МОНЕТЫ",  angle = 0,   radius = 29, color = "#FF6FA5", accent = "#FFD9E8" },
 	},
 	TentWidth           = 24,     -- ширина палатки (X)
@@ -841,7 +841,7 @@ MapConfig.Slots = {
 --    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.26-egg-kiosk-and-pet-market",
+	Version = "v8.27-pets-income-egg-menu",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -884,6 +884,9 @@ MapConfig.Pets = {
 	DnaLevelGrowth = 1.35,       -- рост стоимости каждого следующего уровня
 	DnaEvolveBase = 250,         -- стоимость Common → Rare
 	DnaEvolveGrowth = 2.2,       -- рост стоимости каждой следующей ступени
+	-- v8.27: питомцы — единственный источник дохода. Башня ДНК (цех Upgrade)
+	-- приносит ДНК в секунду = сумма производительностей (%) её питомцев × это число.
+	DnaPerPctPerSec = 0.1,
 
 	Shapes = {
 		Cat = true, Dog = true, Parrot = true, Fish = true,
@@ -936,26 +939,34 @@ MapConfig.Pets.Species = {
 	Upgrade = MapConfig.Pets.Patrons,
 }
 
+-- v8.27: стартовый капитал нового игрока. Пассивного дохода больше нет,
+-- поэтому без стартовых монет нельзя было бы купить первое яйцо (100 $).
+-- 500 $ = два Обычных яйца (или одно Редкое — на выбор игрока).
+MapConfig.Economy = {
+	StartCoins = 500,
+}
+
 MapConfig.Thresholds = {
 	Trophies = {
 		{ key = "BRONZE", amount = 1000,      color = Color3.fromHex("#CD7F32"), height = 1 },
 		{ key = "SILVER", amount = 100000,    color = Color3.fromHex("#C8D0DA"), height = 2 },
 		{ key = "GOLD",   amount = 10000000,  color = Color3.fromHex("#FFC93C"), height = 3 },
 	},
-	-- v8.26: яйца питомцев киоска «ПОКУПКА ЯИЦ» — цена в монетах и шансы
-	-- ступеней (odds: { [редкость] = вес }, сумма весов = 100). Шансы — по
-	-- концепции: Обычное — только Common; Редкое — Common/Rare; Премиум —
-	-- Rare/Epic; VIP — все ступени, включая Mythical. Вид питомца — любой из
-	-- восьми покровителей с равным шансом (1/8), уровень новорождённого — 1.
+	-- v8.27: пять яиц — по одному на каждую ступень эволюции. Яйцо rarity
+	-- даёт питомца РОВНО этой ступени (случайный вид из 8 покровителей,
+	-- шанс 1/8, уровень 1): Обычное → Common, Редкое → Rare, Премиум → Epic,
+	-- Легендарное → Legendary, VIP → Mythical. Цена в монетах растёт по ступеням.
 	Eggs = {
-		{ id = "Common",  name = "Обычное", price = 100,    color = Color3.fromHex("#EDE7D9"),
-		  desc = "Только Common", odds = { Common = 100 } },
-		{ id = "Rare",    name = "Редкое",  price = 1000,   color = Color3.fromHex("#3FA9F5"),
-		  desc = "Common 40% · Rare 60%", odds = { Common = 40, Rare = 60 } },
-		{ id = "Premium", name = "Премиум", price = 10000,  color = Color3.fromHex("#B15CFF"),
-		  desc = "Rare 45% · Epic 55%", odds = { Rare = 45, Epic = 55 } },
-		{ id = "Vip",     name = "VIP",     price = 200000, color = Color3.fromHex("#FFC93C"),
-		  desc = "все ступени · Mythical 20%", odds = { Common = 5, Rare = 15, Epic = 30, Legendary = 30, Mythical = 20 } },
+		{ id = "Common",    name = "Обычное",     rarity = "Common",    price = 100,    color = Color3.fromHex("#EDE7D9"),
+		  desc = "Питомец ступени Common" },
+		{ id = "Rare",      name = "Редкое",      rarity = "Rare",      price = 1000,   color = Color3.fromHex("#3FA9F5"),
+		  desc = "Питомец ступени Rare" },
+		{ id = "Premium",   name = "Премиум",     rarity = "Epic",      price = 10000,  color = Color3.fromHex("#B15CFF"),
+		  desc = "Питомец ступени Epic" },
+		{ id = "Legendary", name = "Легендарное", rarity = "Legendary", price = 50000,  color = Color3.fromHex("#FF8C42"),
+		  desc = "Питомец ступени Legendary" },
+		{ id = "Vip",       name = "VIP",         rarity = "Mythical",  price = 200000, color = Color3.fromHex("#FFC93C"),
+		  desc = "Питомец ступени Mythical" },
 	},
 }
 
@@ -996,11 +1007,12 @@ MapConfig.Streaming = {
 --  манометр и наполнение, которое растёт вместе с деньгами фабрики.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Vault = {
-	-- Доход: база фабрики + вклад каждого ОТКРЫТОГО места питомца.
-	-- Закрытые места («призрачные» плиты под замком) дохода не дают,
-	-- пока их не купят: деньги платят живые питомцы.
-	BaseIncome     = 4,       -- монет в секунду у фабрики
-	IncomePerSlot  = 15,      -- монет в секунду с каждого открытого места
+	-- v8.27: ПИТОМЦЫ — ЕДИНСТВЕННЫЙ ИСТОЧНИК ДОХОДА. Пассивного дохода
+	-- (база фабрики, вклад открытых мест) больше нет: пустой цех Money даёт
+	-- 0 монет в секунду. Доход в секунду = сумма производительностей (%)
+	-- питомцев, стоящих в Money-цехе, × CoinsPerPctPerSec:
+	--   Котёнок Common 1 ур. 10% → 5 монет/с · Собачка 12% → 6 · Эпический 30% → 15.
+	CoinsPerPctPerSec = 0.5,  -- монет в секунду за 1% производительности питомца Money-цеха
 	IncomeTick     = 0.25,    -- шаг накопления дохода, сек
 	VaultShare     = 1.0,     -- доля дохода, уходящая в хранилище
 
@@ -1039,8 +1051,10 @@ MapConfig.Vault = {
 --  начинается заново. Источник прогресса — ResearchService.
 -- ════════════════════════════════════════════════════════════════════════════
 MapConfig.Research = {
-	BaseRate      = 0.8,      -- очков знаний в секунду у пустой лаборатории
-	RatePerSlot   = 1.4,      -- очков знаний в секунду с каждого открытого места
+	-- v8.27: знания тоже приносят ТОЛЬКО питомцы Research-цеха:
+	-- очков знаний в секунду = сумма их производительностей (%) × PointsPerPctPerSec.
+	-- Пустая лаборатория даёт 0; Котёнок 10% → 2.5 очка/с (технология за 48 с).
+	PointsPerPctPerSec = 0.25, -- очков знаний в секунду за 1% производительности питомца Research-цеха
 	PointsPerTech = 120,      -- очков знаний на одну технологию (100 % колбы)
 }
 
@@ -2311,15 +2325,32 @@ function MapConfig.validate(): boolean
 				:format((PET.PartsPerPet or 0) * 30 * MapConfig.Plots.Count, MapConfig.Budgets.HardLimit))
 		end
 
-		-- ── 8c. рынок v8.26: скупка питомцев и яйца киоска (KioskService)
+		-- ── 8c. рынок и доход v8.27: яйца-редкости, скупка, доход только от питомцев
 		petCheck(type(PET.Sale) == "table" and type(PET.Sale.CoinsPerPct) == "number"
 			and PET.Sale.CoinsPerPct > 0 and type(PET.Sale.MinPrice) == "number" and PET.Sale.MinPrice >= 0,
 			"Pets.Sale: нужны CoinsPerPct > 0 и MinPrice ≥ 0")
+		local eco = MapConfig.Economy
+		petCheck(type(eco) == "table" and type(eco.StartCoins) == "number" and eco.StartCoins > 0,
+			"Economy.StartCoins: стартовый капитал должен быть > 0 (пассивного дохода нет)")
+		local vaultCfg = MapConfig.Vault
+		petCheck(type(vaultCfg) == "table" and type(vaultCfg.CoinsPerPctPerSec) == "number" and vaultCfg.CoinsPerPctPerSec > 0,
+			"Vault.CoinsPerPctPerSec: доход банка = % питомцев × число (> 0)")
+		petCheck(type(vaultCfg) == "table" and vaultCfg.BaseIncome == nil and vaultCfg.IncomePerSlot == nil,
+			"Vault: пассивного дохода быть не должно (BaseIncome/IncomePerSlot удалены в v8.27)")
+		local researchCfg = MapConfig.Research
+		petCheck(type(researchCfg) == "table" and type(researchCfg.PointsPerPctPerSec) == "number" and researchCfg.PointsPerPctPerSec > 0,
+			"Research.PointsPerPctPerSec: знания лаборатории = % питомцев × число (> 0)")
+		petCheck(type(researchCfg) == "table" and researchCfg.BaseRate == nil and researchCfg.RatePerSlot == nil,
+			"Research: пассивных знаний быть не должно (BaseRate/RatePerSlot удалены в v8.27)")
+		petCheck(type(PET.DnaPerPctPerSec) == "number" and PET.DnaPerPctPerSec > 0,
+			"Pets.DnaPerPctPerSec: ДНК башни = % питомцев × число (> 0)")
 		local eggs = type(MapConfig.Thresholds) == "table" and MapConfig.Thresholds.Eggs or nil
-		petCheck(type(eggs) == "table" and #eggs == 4,
-			"Thresholds.Eggs: должно быть 4 яйца (Обычное / Редкое / Премиум / VIP)")
-		if type(eggs) == "table" and type(PET.Rarities) == "table" then
-			local eggIds, mythicEgg, prevPrice = {}, false, 0
+		local eggCount = type(PET.RarityOrder) == "table" and #PET.RarityOrder or 5
+		petCheck(type(eggs) == "table" and #eggs == eggCount,
+			"Thresholds.Eggs: нужно по одному яйцу на каждую ступень (" .. tostring(eggCount) .. ")")
+		if type(eggs) == "table" and type(PET.Rarities) == "table" and type(PET.RarityOrder) == "table" then
+			local eggIds, seenRarity, prevPrice, prevStage = {}, {}, 0, -1
+			local eggsOk = true
 			for i, egg in ipairs(eggs) do
 				local eid = tostring(type(egg) == "table" and egg.id or "?")
 				petCheck(type(egg) == "table" and type(egg.id) == "string" and egg.id ~= "" and not eggIds[egg.id],
@@ -2331,30 +2362,25 @@ function MapConfig.validate(): boolean
 					petCheck(type(egg.price) == "number" and egg.price > prevPrice,
 						"Thresholds.Eggs." .. eid .. ": цена должна расти от яйца к яйцу")
 					prevPrice = if type(egg.price) == "number" then egg.price else prevPrice
-					petCheck(type(egg.desc) == "string" and egg.desc ~= "", "Thresholds.Eggs." .. eid .. ": нет описания шансов")
-					local odds = egg.odds
-					local sum, badKey, hasMythic = 0, false, false
-					if type(odds) == "table" then
-						for rid, w in odds do
-							if PET.Rarities[rid] == nil then badKey = true end
-							if type(w) ~= "number" or w <= 0 then badKey = true else sum += w end
-							if rid == "Mythical" and type(w) == "number" and w > 0 then hasMythic = true end
-						end
+					petCheck(type(egg.desc) == "string" and egg.desc ~= "", "Thresholds.Eggs." .. eid .. ": нет описания")
+					local r = type(egg.rarity) == "string" and PET.Rarities[egg.rarity] or nil
+					petCheck(r ~= nil and PET.RarityOrder[i] == egg.rarity and not seenRarity[egg.rarity],
+						"Thresholds.Eggs." .. eid .. ": rarity должен идти по ступеням RarityOrder без повторов")
+					if r == nil or PET.RarityOrder[i] ~= egg.rarity or seenRarity[egg.rarity] then
+						eggsOk = false
+					else
+						seenRarity[egg.rarity] = true
+						local st = tonumber(r.stage) or -1
+						if st <= prevStage then eggsOk = false end
+						prevStage = st
 					end
-					petCheck(type(odds) == "table" and not badKey and math.abs(sum - 100) < 0.001,
-						"Thresholds.Eggs." .. eid .. ": odds — веса известных редкостей, сумма 100")
-					if i == 1 then
-						local onlyCommon = type(odds) == "table" and (odds.Common or 0) == 100
-							and not (odds.Mythical or odds.Legendary or odds.Epic or odds.Rare)
-						petCheck(onlyCommon, "Thresholds.Eggs[1]: Обычное яйцо — только Common (концепция)")
-					end
-					if i == #eggs then
-						petCheck(hasMythic, "Thresholds.Eggs[#]: последнее (VIP) яйцо должно давать Mythical")
-					end
-					if hasMythic then mythicEgg = true end
 				end
 			end
-			petCheck(mythicEgg, "Thresholds.Eggs: ни одно яйцо не даёт Mythical")
+			petCheck(eggsOk and eggs[1] and eggs[1].rarity == "Common" and eggs[#eggs] and eggs[#eggs].rarity == "Mythical",
+				"Thresholds.Eggs: первое яйцо — Common, последнее — Mythical, все ступени покрыты")
+			petCheck(type(eco) == "table" and type(eco.StartCoins) == "number" and eggs[1] and type(eggs[1].price) == "number"
+				and eco.StartCoins >= eggs[1].price,
+				"Economy.StartCoins: должно хватать на первое (Обычное) яйцо")
 		end
 	end
 

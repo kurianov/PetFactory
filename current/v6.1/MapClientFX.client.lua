@@ -935,12 +935,15 @@ end)
 if PETCFG then syncRosters() end
 
 -- ═══════════════════════════════════════════════════════════════
---  7b. КИОСК v8.26: витрина скупки питомцев и уведомления (toast).
+--  7b. КИОСК v8.27: меню яиц у прилавка, вылупление, витрина скупки.
 --  Сервер (KioskService) шлёт KioskEvent:
---    "openSell" → открыть витрину питомцев игрока с ценами продажи;
---    "toast"    → сообщение о покупке яйца / продаже / ошибке.
---  Кнопка «Продать» шлёт KioskEvent:FireServer("sell", factory, slot) —
---  все проверки и начисление монет делает сервер.
+--    "toast"    → уведомление сверху экрана;
+--    "openSell" → открыть витрину скупки питомцев;
+--    "hatched"  → показать вылупление питомца из яйца.
+--  Клиент шлёт KioskEvent:FireServer("buyEgg", index), ("openEgg", index),
+--  ("sell", factory, slot) — все проверки и начисления делает сервер.
+--  Меню яиц (KioskEggGui) открывается само, когда игрок подходит к прилавку
+--  с яйцами (невидимая точка EggMenuPoint в Tent_Eggs), и закрывается при уходе.
 -- ═══════════════════════════════════════════════════════════════
 local kioskUiBuilt = false
 local function kioskBuildUI()
@@ -957,10 +960,17 @@ local function kioskBuildUI()
 
 	local DARK = Color3.fromHex("#141826")
 	local PANEL = Color3.fromHex("#1B2236")
+	local ROW = Color3.fromHex("#232C48")
 	local GOLD = Color3.fromHex("#FFD36E")
 	local CREAM = Color3.fromHex("#FFF3D6")
 	local MUTED = Color3.fromHex("#AAB6D3")
 	local PINK = Color3.fromHex("#FF8FB8")
+	local GREEN = Color3.fromHex("#6FE0A8")
+	local GREY = Color3.fromHex("#55607A")
+	local EGGS = (PETMAP.Thresholds and PETMAP.Thresholds.Eggs) or {}
+	local RAR = PETCFG.Rarities or {}
+	local ORDER = PETCFG.RarityOrder or { "Common" }
+	local COINS_PER_PCT = (PETMAP.Vault and PETMAP.Vault.CoinsPerPctPerSec) or 0
 
 	local function fmt(n: number): string
 		local out = tostring(math.floor(tonumber(n) or 0))
@@ -976,6 +986,89 @@ local function kioskBuildUI()
 		local ls = player:FindFirstChild("leaderstats")
 		local cv = ls and ls:FindFirstChild("Coins")
 		return (cv and tonumber(cv.Value)) or 0
+	end
+
+	local function getRoster(): (any, string)
+		local sv = remotes:FindFirstChild("Roster_" .. player.UserId)
+		local json = (sv and sv.Value) or ""
+		local ok, tbl = pcall(function() return PetHttpService:JSONDecode(json) end)
+		if ok and type(tbl) == "table" then return tbl, json end
+		return {}, json
+	end
+
+	-- Производительность питомца, % (как на сервере: база + 10×ступень + бонус) × (1 + 0.10×(ур−1)).
+	local function petPct(pet: any, bonus: number): number
+		local patron = findPatron(pet.sp)
+		local rar = RAR[pet.r] or RAR.Common
+		local stage = math.clamp(math.floor(tonumber(rar and rar.stage) or 0), 0, math.max(#ORDER - 1, 0))
+		local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
+		local basePct = ((patron and patron.basePct) or 0) + (PETCFG.RarityBonusPct or 10) * stage + (bonus or 0)
+		return basePct * (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1))
+	end
+
+	-- Доход банка от питомцев игрока: (монет/с, сумма % питомцев Money-цеха).
+	local function rosterIncome(rosterTbl: any): (number, number)
+		local bonus = tonumber(rosterTbl and rosterTbl.bonus) or 0
+		local pctSum = 0
+		local bySlot = type(rosterTbl) == "table" and rosterTbl.Money or nil
+		if type(bySlot) == "table" then
+			for _, pet in pairs(bySlot) do
+				if type(pet) == "table" then pctSum += petPct(pet, bonus) end
+			end
+		end
+		return pctSum * COINS_PER_PCT, pctSum
+	end
+
+	local function addCorner(parent: Instance, radius: number)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, radius)
+		c.Parent = parent
+		return c
+	end
+
+	local function addStroke(parent: Instance, color: Color3, thickness: number, transparency: number)
+		local s = Instance.new("UIStroke")
+		s.Color = color
+		s.Thickness = thickness
+		s.Transparency = transparency
+		s.Parent = parent
+		return s
+	end
+
+	local function newLabel(parent: Instance, name: string, pos: UDim2, size: UDim2, font: Enum.Font,
+		color: Color3, align: Enum.TextXAlignment?)
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.BackgroundTransparency = 1
+		t.Position = pos
+		t.Size = size
+		t.Font = font
+		t.TextScaled = true
+		t.TextWrapped = true
+		t.TextXAlignment = align or Enum.TextXAlignment.Left
+		t.TextColor3 = color
+		t.Text = ""
+		t.Parent = parent
+		return t
+	end
+
+	local function newButton(parent: Instance, name: string, pos: UDim2, size: UDim2, anchor: Vector2,
+		bg: Color3, textColor: Color3, text: string)
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.AnchorPoint = anchor
+		b.Position = pos
+		b.Size = size
+		b.BackgroundColor3 = bg
+		b.BorderSizePixel = 0
+		b.Font = Enum.Font.GothamBold
+		b.TextScaled = true
+		b.TextColor3 = textColor
+		b.Text = text
+		b.AutoButtonColor = true
+		b.Parent = parent
+		addCorner(b, 10)
+		return b
 	end
 
 	-- ── уведомления (toast) сверху экрана
@@ -1001,20 +1094,14 @@ local function kioskBuildUI()
 	toast.Text = ""
 	toast.Visible = false
 	toast.Parent = toastGui
-	local toastCorner = Instance.new("UICorner")
-	toastCorner.CornerRadius = UDim.new(0, 14)
-	toastCorner.Parent = toast
-	local toastStroke = Instance.new("UIStroke")
-	toastStroke.Color = GOLD
-	toastStroke.Thickness = 2
-	toastStroke.Transparency = 0.25
-	toastStroke.Parent = toast
+	addCorner(toast, 14)
+	addStroke(toast, GOLD, 2, 0.25)
 
 	local toastToken = 0
 	local function showToast(text: string, rarity: string?)
 		toastToken += 1
 		local my = toastToken
-		local rar = rarity and PETCFG.Rarities and PETCFG.Rarities[rarity] or nil
+		local rar = rarity and RAR[rarity] or nil
 		toast.TextColor3 = (rar and rar.color) or CREAM
 		toast.Text = text
 		toast.Visible = true
@@ -1023,7 +1110,380 @@ local function kioskBuildUI()
 		end)
 	end
 
-	-- ── витрина скупки питомцев
+	-- ── меню киоска яиц (открывается при подходе к прилавку с яйцами)
+	local eggGui = Instance.new("ScreenGui")
+	eggGui.Name = "KioskEggGui"
+	eggGui.ResetOnSpawn = false
+	eggGui.IgnoreGuiInset = true
+	eggGui.DisplayOrder = 50
+	eggGui.Enabled = false
+	eggGui.Parent = pg
+
+	local eggPanel = Instance.new("Frame")
+	eggPanel.Name = "Panel"
+	eggPanel.AnchorPoint = Vector2.new(1, 0.5)
+	eggPanel.Position = UDim2.new(1, -16, 0.5, 0)
+	eggPanel.Size = UDim2.fromOffset(540, 640)
+	eggPanel.BackgroundColor3 = PANEL
+	eggPanel.BackgroundTransparency = 0.03
+	eggPanel.BorderSizePixel = 0
+	eggPanel.Parent = eggGui
+	addCorner(eggPanel, 18)
+	addStroke(eggPanel, GOLD, 2.5, 0.2)
+
+	local eggTitle = newLabel(eggPanel, "Title", UDim2.new(0, 22, 0, 12), UDim2.new(1, -86, 0, 36),
+		Enum.Font.FredokaOne, Color3.fromHex("#FFE2A0"))
+	eggTitle.Text = "КИОСК ЯИЦ"
+
+	local eggClose = newButton(eggPanel, "Close", UDim2.new(1, -12, 0, 10), UDim2.fromOffset(40, 40),
+		Vector2.new(1, 0), GOLD, DARK, "X")
+
+	local eggCoins = newLabel(eggPanel, "Coins", UDim2.new(0, 22, 0, 50), UDim2.new(1, -44, 0, 26),
+		Enum.Font.GothamBold, GOLD)
+	eggCoins.Text = "Монеты: 0 $"
+
+	local eggIncome = newLabel(eggPanel, "Income", UDim2.new(0, 22, 0, 76), UDim2.new(1, -44, 0, 22),
+		Enum.Font.Gotham, GREEN)
+	eggIncome.Text = "Доход банка: +0 $/с"
+
+	local eggScroll = Instance.new("ScrollingFrame")
+	eggScroll.Name = "List"
+	eggScroll.Position = UDim2.new(0, 14, 0, 104)
+	eggScroll.Size = UDim2.new(1, -28, 1, -118)
+	eggScroll.BackgroundTransparency = 1
+	eggScroll.BorderSizePixel = 0
+	eggScroll.ScrollBarThickness = 6
+	eggScroll.ScrollBarImageColor3 = GOLD
+	eggScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	eggScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	eggScroll.Parent = eggPanel
+	local eggLayout = Instance.new("UIListLayout")
+	eggLayout.Padding = UDim.new(0, 6)
+	eggLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	eggLayout.Parent = eggScroll
+
+	local eggMenu = { suppressed = false, lastSig = "" }
+
+	local function clearEggList()
+		for _, ch in ipairs(eggScroll:GetChildren()) do
+			if ch:IsA("GuiObject") then ch:Destroy() end
+		end
+	end
+
+	local function eggHeader(order: number, text: string)
+		local h = Instance.new("Frame")
+		h.Name = "Header"
+		h.Size = UDim2.new(1, -8, 0, 24)
+		h.BackgroundTransparency = 1
+		h.LayoutOrder = order
+		h.Parent = eggScroll
+		local t = newLabel(h, "Text", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
+			Enum.Font.GothamBold, MUTED)
+		t.Text = text
+		return h
+	end
+
+	local function buildEggMenuRows(rosterTbl: any, coins: number)
+		clearEggList()
+		-- 1) яйца в продаже
+		eggHeader(0, "ЯЙЦА В ПРОДАЖЕ — КУПИТЕ, ПОТОМ ОТКРОЙТЕ")
+		for i, egg in ipairs(EGGS) do
+			local rar = RAR[egg.rarity] or RAR.Common
+			local price = math.floor(tonumber(egg.price) or 0)
+			local can = coins >= price
+			local row = Instance.new("Frame")
+			row.Name = "EggRow_" .. tostring(egg.id or i)
+			row.Size = UDim2.new(1, -8, 0, 62)
+			row.LayoutOrder = i
+			row.BackgroundColor3 = ROW
+			row.BackgroundTransparency = 0.12
+			row.BorderSizePixel = 0
+			row.Parent = eggScroll
+			addCorner(row, 10)
+			local stripe = Instance.new("Frame")
+			stripe.Name = "Stripe"
+			stripe.Position = UDim2.new(0, 5, 0, 6)
+			stripe.Size = UDim2.new(0, 6, 1, -12)
+			stripe.BackgroundColor3 = egg.color
+			stripe.BorderSizePixel = 0
+			stripe.Parent = row
+			addCorner(stripe, 3)
+			local nameLbl = newLabel(row, "Name", UDim2.new(0, 20, 0, 5), UDim2.new(1, -182, 0, 26),
+				Enum.Font.FredokaOne, rar.color)
+			nameLbl.Text = string.format("%s · %s", tostring(egg.name), tostring(egg.rarity))
+			local subLbl = newLabel(row, "Sub", UDim2.new(0, 20, 0, 32), UDim2.new(1, -182, 0, 22),
+				Enum.Font.Gotham, MUTED)
+			subLbl.Text = string.format("%s — %s", tostring(egg.desc or ""), if can then "хватает монет" else "не хватает монет")
+			subLbl.TextColor3 = if can then MUTED else Color3.fromHex("#FF8A8A")
+			local buyBtn = newButton(row, "Buy", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(146, 44),
+				Vector2.new(1, 0.5), if can then GOLD else GREY, DARK, string.format("Купить\n%s $", fmt(price)))
+			local idx = i
+			buyBtn.Activated:Connect(function()
+				kioskEvent:FireServer("buyEgg", idx)
+			end)
+		end
+		-- 2) купленные яйца (запас) — открыть
+		eggHeader(50, "ВАШИ ЯЙЦА — НАЖМИТЕ «ОТКРЫТЬ», ВЫЛУПИТСЯ ПИТОМЕЦ ТОЙ ЖЕ РЕДКОСТИ")
+		local owned = type(rosterTbl.eggs) == "table" and rosterTbl.eggs or {}
+		local anyOwned = false
+		for i, egg in ipairs(EGGS) do
+			local count = math.floor(tonumber(owned[egg.rarity] or owned[egg.id]) or 0)
+			if count > 0 then
+				anyOwned = true
+				local rar = RAR[egg.rarity] or RAR.Common
+				local row = Instance.new("Frame")
+				row.Name = "OwnedRow_" .. tostring(egg.id or i)
+				row.Size = UDim2.new(1, -8, 0, 54)
+				row.LayoutOrder = 50 + i
+				row.BackgroundColor3 = Color3.fromHex("#2B3657")
+				row.BackgroundTransparency = 0.08
+				row.BorderSizePixel = 0
+				row.Parent = eggScroll
+				addCorner(row, 10)
+				local stripe = Instance.new("Frame")
+				stripe.Name = "Stripe"
+				stripe.Position = UDim2.new(0, 5, 0, 6)
+				stripe.Size = UDim2.new(0, 6, 1, -12)
+				stripe.BackgroundColor3 = egg.color
+				stripe.BorderSizePixel = 0
+				stripe.Parent = row
+				addCorner(stripe, 3)
+				local nameLbl = newLabel(row, "Name", UDim2.new(0, 20, 0, 4), UDim2.new(1, -170, 0, 26),
+					Enum.Font.FredokaOne, egg.color)
+				nameLbl.Text = string.format("Яйцо «%s» ×%d", tostring(egg.name), count)
+				local subLbl = newLabel(row, "Sub", UDim2.new(0, 20, 0, 29), UDim2.new(1, -170, 0, 20),
+					Enum.Font.Gotham, MUTED)
+				subLbl.Text = string.format("вылупится питомец ступени %s", tostring(rar and egg.rarity or "?"))
+				local openBtn = newButton(row, "Open", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(132, 38),
+					Vector2.new(1, 0.5), GREEN, DARK, "Открыть")
+				local idx = i
+				openBtn.Activated:Connect(function()
+					kioskEvent:FireServer("openEgg", idx)
+				end)
+			end
+		end
+		if not anyOwned then
+			local hint = newLabel(eggScroll, "OwnedHint", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 0, 34),
+				Enum.Font.Gotham, MUTED)
+			hint.LayoutOrder = 60
+			hint.Text = "Купленных яиц пока нет — купите яйцо выше, оно появится здесь."
+		end
+	end
+
+	local function refreshEggMenu(force: boolean?)
+		local coins = getCoins()
+		local rosterTbl, json = getRoster()
+		local sig = tostring(coins) .. "|" .. json
+		if not force and sig == eggMenu.lastSig then return end
+		eggMenu.lastSig = sig
+		eggCoins.Text = string.format("Монеты: %s $", fmt(coins))
+		local perSec, pctSum = rosterIncome(rosterTbl)
+		eggIncome.Text = string.format("Доход банка: +%.1f $/с · питомцы Money: %d%%", perSec, math.floor(pctSum + 0.5))
+		buildEggMenuRows(rosterTbl, coins)
+	end
+
+	local function eggMenuShow()
+		if eggGui.Enabled then return end
+		eggGui.Enabled = true
+		refreshEggMenu(true)
+	end
+
+	local function eggMenuHide()
+		if not eggGui.Enabled then return end
+		eggGui.Enabled = false
+	end
+
+	eggClose.Activated:Connect(function()
+		eggMenu.suppressed = true
+		eggMenuHide()
+	end)
+
+	-- ── вылупление питомца (анимация «яйцо трескается → питомец»)
+	local hatchGui = Instance.new("ScreenGui")
+	hatchGui.Name = "KioskHatchGui"
+	hatchGui.ResetOnSpawn = false
+	hatchGui.IgnoreGuiInset = true
+	hatchGui.DisplayOrder = 70
+	hatchGui.Enabled = false
+	hatchGui.Parent = pg
+
+	local hatchShade = Instance.new("Frame")
+	hatchShade.Name = "Shade"
+	hatchShade.Size = UDim2.fromScale(1, 1)
+	hatchShade.BackgroundColor3 = Color3.fromHex("#05070D")
+	hatchShade.BackgroundTransparency = 0.35
+	hatchShade.BorderSizePixel = 0
+	hatchShade.Parent = hatchGui
+
+	local hatchCard = Instance.new("Frame")
+	hatchCard.Name = "Card"
+	hatchCard.AnchorPoint = Vector2.new(0.5, 0.5)
+	hatchCard.Position = UDim2.fromScale(0.5, 0.5)
+	hatchCard.Size = UDim2.fromOffset(560, 460)
+	hatchCard.BackgroundColor3 = PANEL
+	hatchCard.BorderSizePixel = 0
+	hatchCard.Parent = hatchGui
+	addCorner(hatchCard, 22)
+	local hatchStroke = addStroke(hatchCard, GOLD, 3, 0.05)
+
+	local hatchEgg = Instance.new("Frame")
+	hatchEgg.Name = "Egg"
+	hatchEgg.AnchorPoint = Vector2.new(0.5, 0.5)
+	hatchEgg.Position = UDim2.fromScale(0.5, 0.36)
+	hatchEgg.Size = UDim2.fromOffset(150, 190)
+	hatchEgg.BackgroundColor3 = Color3.fromHex("#EDE7D9")
+	hatchEgg.BorderSizePixel = 0
+	hatchEgg.Parent = hatchCard
+	addCorner(hatchEgg, 75)
+	addStroke(hatchEgg, Color3.fromHex("#FFF8EC"), 3, 0.1)
+
+	local hatchMark = Instance.new("TextLabel")
+	hatchMark.Name = "Mark"
+	hatchMark.Size = UDim2.fromScale(1, 1)
+	hatchMark.BackgroundTransparency = 1
+	hatchMark.Font = Enum.Font.FredokaOne
+	hatchMark.TextScaled = true
+	hatchMark.TextColor3 = Color3.fromHex("#FFF8EC")
+	hatchMark.TextTransparency = 0.25
+	hatchMark.Text = "?"
+	hatchMark.Parent = hatchEgg
+
+	local hatchHint = newLabel(hatchCard, "Hint", UDim2.new(0.5, 0, 0.68, 0), UDim2.new(1, -40, 0, 40),
+		Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
+	hatchHint.AnchorPoint = Vector2.new(0.5, 0.5)
+	hatchHint.Position = UDim2.new(0.5, 0, 0.68, 0)
+	hatchHint.Text = "Яйцо трескается…"
+
+	local hatchReveal = Instance.new("Frame")
+	hatchReveal.Name = "Reveal"
+	hatchReveal.Size = UDim2.fromScale(1, 1)
+	hatchReveal.BackgroundTransparency = 1
+	hatchReveal.Visible = false
+	hatchReveal.Parent = hatchCard
+
+	local hTitle = newLabel(hatchReveal, "Title", UDim2.new(0, 20, 0, 26), UDim2.new(1, -40, 0, 32),
+		Enum.Font.FredokaOne, GOLD, Enum.TextXAlignment.Center)
+	hTitle.Text = "ВЫЛУПИЛСЯ ПИТОМЕЦ!"
+
+	local hName = newLabel(hatchReveal, "Name", UDim2.new(0, 20, 0, 66), UDim2.new(1, -40, 0, 54),
+		Enum.Font.FredokaOne, CREAM, Enum.TextXAlignment.Center)
+	hName.Text = ""
+
+	local hSub = newLabel(hatchReveal, "Sub", UDim2.new(0, 20, 0, 124), UDim2.new(1, -40, 0, 34),
+		Enum.Font.GothamBold, CREAM, Enum.TextXAlignment.Center)
+	hSub.Text = ""
+
+	local hInfo = newLabel(hatchReveal, "Info", UDim2.new(0, 20, 0, 160), UDim2.new(1, -40, 0, 28),
+		Enum.Font.Gotham, MUTED, Enum.TextXAlignment.Center)
+	hInfo.Text = ""
+
+	local hPlace = newLabel(hatchReveal, "Place", UDim2.new(0, 20, 0, 196), UDim2.new(1, -40, 0, 28),
+		Enum.Font.GothamBold, Color3.fromHex("#FFE2A0"), Enum.TextXAlignment.Center)
+	hPlace.Text = ""
+
+	local hIncome = newLabel(hatchReveal, "Income", UDim2.new(0, 20, 262 / 460, 0), UDim2.new(1, -40, 0, 26),
+		Enum.Font.Gotham, GREEN, Enum.TextXAlignment.Center)
+	hIncome.Text = ""
+
+	local hTake = newButton(hatchReveal, "Take", UDim2.new(0.5, 0, 1, -68), UDim2.fromOffset(220, 50),
+		Vector2.new(0.5, 0), GOLD, DARK, "Забрать!")
+	hTake.AnchorPoint = Vector2.new(0.5, 0)
+	hTake.Position = UDim2.new(0.5, 0, 1, -68)
+
+	local hatchToken = 0
+	local function showHatch(payload: any)
+		if type(payload) ~= "table" then return end
+		local pet = type(payload.pet) == "table" and payload.pet or {}
+		local rarity = tostring(payload.rarity or pet.r or "Common")
+		local rar = RAR[rarity] or RAR.Common
+		local eggInfo = nil
+		for _, e in ipairs(EGGS) do
+			if e.rarity == rarity then eggInfo = e break end
+		end
+		hatchToken += 1
+		local token = hatchToken
+		hatchStroke.Color = rar.color
+		hatchEgg.BackgroundColor3 = (eggInfo and eggInfo.color) or rar.color
+		hatchEgg.Rotation = 0
+		hatchEgg.Size = UDim2.fromOffset(150, 190)
+		hatchEgg.Visible = true
+		hatchMark.Visible = true
+		hatchHint.Visible = true
+		hatchReveal.Visible = false
+		hName.TextColor3 = rar.color
+		hName.Text = string.format("%s · Ур.%d", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1)
+		hSub.Text = string.format("«%s»", tostring(pet.title or ""))
+		hInfo.Text = string.format("%s · %d%% производительности", rarity, math.floor((tonumber(pet.pct) or 0) + 0.5))
+		hPlace.Text = string.format("%s, место %d", tostring(payload.factoryRu or payload.factory or "Цех"), tonumber(payload.slot) or 0)
+		local _, pctSum = rosterIncome(getRoster())
+		hIncome.Text = string.format("Питомцы Money: %d%% → +%.1f $/с", math.floor(pctSum + 0.5), pctSum * COINS_PER_PCT)
+		hatchHint.Text = string.format("Яйцо «%s» трескается…", tostring(payload.eggName or "Яйцо"))
+		hatchGui.Enabled = true
+		task.spawn(function()
+			local t0 = os.clock()
+			while hatchToken == token and hatchGui.Enabled and os.clock() - t0 < 1.0 do
+				local t = os.clock() - t0
+				hatchEgg.Rotation = math.sin(t * 38) * (6 + 10 * t)
+				local s = 1 + math.sin(t * 22) * 0.05
+				hatchEgg.Size = UDim2.fromOffset(math.floor(150 * s), math.floor(190 * s))
+				task.wait(0.03)
+			end
+			if hatchToken ~= token then return end
+			hatchEgg.Visible = false
+			hatchEgg.Rotation = 0
+			hatchHint.Visible = false
+			hatchReveal.Visible = true
+		end)
+	end
+
+	hTake.Activated:Connect(function()
+		hatchGui.Enabled = false
+	end)
+
+	-- Меню яиц открывается само при подходе к прилавку с яйцами (EggMenuPoint).
+	local eggMenuPoint: BasePart? = nil
+	local function findEggMenuPoint(): BasePart?
+		if eggMenuPoint and eggMenuPoint.Parent then return eggMenuPoint end
+		local map = workspace:FindFirstChild("Map")
+		local hub = map and map:FindFirstChild("Hub")
+		local tent = hub and hub:FindFirstChild("Tent_Eggs")
+		local p = tent and tent:FindFirstChild("EggMenuPoint", true)
+		if p and p:IsA("BasePart") then
+			eggMenuPoint = p
+			return p
+		end
+		return nil
+	end
+	local EGG_MENU_SHOW, EGG_MENU_HIDE = 9.5, 13.0
+
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local point = findEggMenuPoint()
+			local dist = math.huge
+			if hrp and point then
+				dist = (hrp.Position - point.Position).Magnitude
+			end
+			if dist <= EGG_MENU_SHOW then
+				-- ручное закрытие (X) держит меню скрытым, пока игрок не отойдёт
+				if not eggMenu.suppressed then eggMenuShow() end
+			elseif dist >= EGG_MENU_HIDE then
+				eggMenu.suppressed = false
+				eggMenuHide()
+			end
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(0.3)
+			if eggGui.Enabled then refreshEggMenu(false) end
+		end
+	end)
+
+	-- ── витрина скупки питомцев (палатка «ПРОДАЖА ПИТОМЦЕВ»)
 	local sellGui = Instance.new("ScreenGui")
 	sellGui.Name = "KioskSellGui"
 	sellGui.ResetOnSpawn = false
@@ -1041,68 +1501,25 @@ local function kioskBuildUI()
 	panel.BackgroundTransparency = 0.03
 	panel.BorderSizePixel = 0
 	panel.Parent = sellGui
-	local pCorner = Instance.new("UICorner")
-	pCorner.CornerRadius = UDim.new(0, 18)
-	pCorner.Parent = panel
-	local pStroke = Instance.new("UIStroke")
-	pStroke.Color = PINK
-	pStroke.Thickness = 2.5
-	pStroke.Transparency = 0.15
-	pStroke.Parent = panel
+	addCorner(panel, 18)
+	addStroke(panel, PINK, 2.5, 0.15)
 
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Position = UDim2.new(0, 24, 0, 14)
-	title.Size = UDim2.new(1, -120, 0, 38)
-	title.Font = Enum.Font.FredokaOne
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextColor3 = Color3.fromHex("#FFC2DB")
+	local title = newLabel(panel, "Title", UDim2.new(0, 24, 0, 14), UDim2.new(1, -120, 0, 38),
+		Enum.Font.FredokaOne, Color3.fromHex("#FFC2DB"))
 	title.Text = "СКУПКА ПИТОМЦЕВ"
-	title.Parent = panel
 
-	local coinsLabel = Instance.new("TextLabel")
-	coinsLabel.Name = "Coins"
-	coinsLabel.BackgroundTransparency = 1
-	coinsLabel.Position = UDim2.new(0, 24, 0, 52)
-	coinsLabel.Size = UDim2.new(1, -48, 0, 26)
-	coinsLabel.Font = Enum.Font.GothamBold
-	coinsLabel.TextScaled = true
-	coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
-	coinsLabel.TextColor3 = GOLD
+	local coinsLabel = newLabel(panel, "Coins", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26),
+		Enum.Font.GothamBold, GOLD)
 	coinsLabel.Text = "Монеты: 0 $"
-	coinsLabel.Parent = panel
 
-	local closeBtn = Instance.new("TextButton")
-	closeBtn.Name = "Close"
-	closeBtn.AnchorPoint = Vector2.new(1, 0)
-	closeBtn.Position = UDim2.new(1, -14, 0, 12)
-	closeBtn.Size = UDim2.fromOffset(42, 42)
-	closeBtn.BackgroundColor3 = Color3.fromHex("#FF6FA5")
-	closeBtn.BorderSizePixel = 0
-	closeBtn.Font = Enum.Font.GothamBold
-	closeBtn.TextScaled = true
-	closeBtn.TextColor3 = Color3.fromHex("#FFFFFF")
-	closeBtn.Text = "X"
-	closeBtn.Parent = panel
-	local cCorner = Instance.new("UICorner")
-	cCorner.CornerRadius = UDim.new(0, 10)
-	cCorner.Parent = closeBtn
+	local closeBtn = newButton(panel, "Close", UDim2.new(1, -14, 0, 12), UDim2.fromOffset(42, 42),
+		Vector2.new(1, 0), Color3.fromHex("#FF6FA5"), Color3.fromHex("#FFFFFF"), "X")
 	closeBtn.Activated:Connect(function() sellGui.Enabled = false end)
 
-	local hint = Instance.new("TextLabel")
-	hint.Name = "Hint"
-	hint.BackgroundTransparency = 1
-	hint.Position = UDim2.new(0, 24, 0, 82)
-	hint.Size = UDim2.new(1, -48, 0, 22)
-	hint.Font = Enum.Font.Gotham
-	hint.TextScaled = true
-	hint.TextXAlignment = Enum.TextXAlignment.Left
-	hint.TextColor3 = MUTED
-	hint.Text = string.format("Выберите питомца: продажа освобождает место · цена = %s $ за 1%% производительности",
+	local hint = newLabel(panel, "Hint", UDim2.new(0, 24, 0, 82), UDim2.new(1, -48, 0, 22),
+		Enum.Font.Gotham, MUTED)
+	hint.Text = string.format("Выберите питомца: продажа освобождает место · цена = %s $ за 1%% производительности (без бонуса исследований)",
 		tostring((PETCFG.Sale and PETCFG.Sale.CoinsPerPct) or 6))
-	hint.Parent = panel
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
@@ -1120,31 +1537,21 @@ local function kioskBuildUI()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 
-	local emptyLabel = Instance.new("TextLabel")
-	emptyLabel.Name = "Empty"
-	emptyLabel.BackgroundTransparency = 1
-	emptyLabel.Position = UDim2.new(0, 20, 0, 140)
-	emptyLabel.Size = UDim2.new(1, -40, 0, 90)
-	emptyLabel.Font = Enum.Font.GothamBold
-	emptyLabel.TextScaled = true
-	emptyLabel.TextWrapped = true
-	emptyLabel.TextColor3 = MUTED
-	emptyLabel.Text = "У вас пока нет питомцев.\nКупите яйцо в палатке «ПОКУПКА ЯИЦ» напротив!"
+	local emptyLabel = newLabel(panel, "Empty", UDim2.new(0, 20, 0, 140), UDim2.new(1, -40, 0, 90),
+		Enum.Font.GothamBold, MUTED, Enum.TextXAlignment.Center)
+	emptyLabel.Text = "У вас пока нет питомцев.\nКупите яйцо в палатке «ПОКУПКА ЯИЦ» напротив и откройте его!"
 	emptyLabel.Visible = false
-	emptyLabel.Parent = panel
 
 	local function makeRow(order: number, it: any)
 		local row = Instance.new("Frame")
 		row.Name = string.format("Row_%s_%d", it.factory, it.slot)
 		row.Size = UDim2.new(1, -8, 0, 58)
 		row.LayoutOrder = order
-		row.BackgroundColor3 = Color3.fromHex("#232C48")
+		row.BackgroundColor3 = ROW
 		row.BackgroundTransparency = 0.12
 		row.BorderSizePixel = 0
 		row.Parent = scroll
-		local rc = Instance.new("UICorner")
-		rc.CornerRadius = UDim.new(0, 10)
-		rc.Parent = row
+		addCorner(row, 10)
 		local stripe = Instance.new("Frame")
 		stripe.Name = "Stripe"
 		stripe.Position = UDim2.new(0, 5, 0, 6)
@@ -1152,47 +1559,16 @@ local function kioskBuildUI()
 		stripe.BackgroundColor3 = it.rar.color
 		stripe.BorderSizePixel = 0
 		stripe.Parent = row
-		local sc = Instance.new("UICorner")
-		sc.CornerRadius = UDim.new(0, 3)
-		sc.Parent = stripe
-		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Name = "Name"
-		nameLbl.BackgroundTransparency = 1
-		nameLbl.Position = UDim2.new(0, 22, 0, 5)
-		nameLbl.Size = UDim2.new(1, -200, 0, 26)
-		nameLbl.Font = Enum.Font.FredokaOne
-		nameLbl.TextScaled = true
-		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-		nameLbl.TextColor3 = it.rar.color
+		addCorner(stripe, 3)
+		local nameLbl = newLabel(row, "Name", UDim2.new(0, 22, 0, 5), UDim2.new(1, -200, 0, 26),
+			Enum.Font.FredokaOne, it.rar.color)
 		nameLbl.Text = string.format("%s · Ур.%d", tostring(it.pet.name), it.lvl)
-		nameLbl.Parent = row
-		local subLbl = Instance.new("TextLabel")
-		subLbl.Name = "Sub"
-		subLbl.BackgroundTransparency = 1
-		subLbl.Position = UDim2.new(0, 22, 0, 31)
-		subLbl.Size = UDim2.new(1, -200, 0, 21)
-		subLbl.Font = Enum.Font.Gotham
-		subLbl.TextScaled = true
-		subLbl.TextXAlignment = Enum.TextXAlignment.Left
-		subLbl.TextColor3 = MUTED
+		local subLbl = newLabel(row, "Sub", UDim2.new(0, 22, 0, 31), UDim2.new(1, -200, 0, 21),
+			Enum.Font.Gotham, MUTED)
 		subLbl.Text = string.format("%s · %s · %d%% · %s, место %d", it.title, tostring(it.pet.r),
 			math.floor(it.pct + 0.5), it.factory, it.slot)
-		subLbl.Parent = row
-		local sellBtn = Instance.new("TextButton")
-		sellBtn.Name = "Sell"
-		sellBtn.AnchorPoint = Vector2.new(1, 0.5)
-		sellBtn.Position = UDim2.new(1, -10, 0.5, 0)
-		sellBtn.Size = UDim2.fromOffset(156, 38)
-		sellBtn.BackgroundColor3 = GOLD
-		sellBtn.BorderSizePixel = 0
-		sellBtn.Font = Enum.Font.GothamBold
-		sellBtn.TextScaled = true
-		sellBtn.TextColor3 = DARK
-		sellBtn.Text = string.format("Продать · %s $", fmt(it.price))
-		sellBtn.Parent = row
-		local bc = Instance.new("UICorner")
-		bc.CornerRadius = UDim.new(0, 9)
-		bc.Parent = sellBtn
+		local sellBtn = newButton(row, "Sell", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(156, 38),
+			Vector2.new(1, 0.5), GOLD, DARK, string.format("Продать · %s $", fmt(it.price)))
 		local factory, slot = it.factory, it.slot
 		sellBtn.Activated:Connect(function()
 			kioskEvent:FireServer("sell", factory, slot)
@@ -1222,13 +1598,12 @@ local function kioskBuildUI()
 					local pet = bySlot[slot] or bySlot[tostring(slot)]
 					if type(pet) == "table" then
 						local patron = findPatron(pet.sp)
-						local rar = PETCFG.Rarities[pet.r] or PETCFG.Rarities.Common
+						local rar = RAR[pet.r] or RAR.Common
 						local order = PETCFG.RarityOrder or { "Common" }
 						local stage = math.clamp(math.floor(tonumber(rar.stage) or 0), 0, math.max(#order - 1, 0))
 						local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
-						local basePct = ((patron and patron.basePct) or 0) + (PETCFG.RarityBonusPct or 10) * stage
 						-- цена — как на сервере: без бонуса исследований
-						local pct = basePct * (1 + (PETCFG.LevelGain or 0.1) * (lvl - 1))
+						local pct = petPct(pet, 0)
 						local price = math.max(math.floor(sale.MinPrice or 0),
 							math.floor((sale.CoinsPerPct or 6) * pct + 0.5))
 						local titleText = (patron and patron.evolve and patron.evolve[stage + 1])
@@ -1257,6 +1632,8 @@ local function kioskBuildUI()
 			sellGui.Enabled = true
 			lastSig = ""
 			refresh()
+		elseif kind == "hatched" then
+			showHatch(payload)
 		end
 	end)
 

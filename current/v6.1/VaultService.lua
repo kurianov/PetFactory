@@ -12,14 +12,14 @@
 	   правой стеной цеха. Детали с порогом RevealAt лежат невидимыми, пока
 	   баланс хранилища не перевалит за этот порог: так хранилище наполняется
 	   ступенями. Скрытые детали не участвуют в физике.
-2) Доход капает от ОТКРЫТЫХ мест питомцев: база фабрики плюс вклад
-   каждого открытого места (закрытые «призрачные» места дохода не дают,
-   пока их не купят). С v6.2 базовый доход умножается на мощность
-   Money-питомцев владельца (PetService.GetIncomeMultiplier, кеп
-   MapConfig.Pets.MaxEffectBonus) — множитель применяется в момент
-   начисления тика, поле vault.income остаётся базовым. Деньги идут
-   и на счёт игрока (leaderstats.Coins), и в баланс хранилища —
-   поэтому копится и то, что видно снаружи.
+2) v8.27: ПИТОМЦЫ — ЕДИНСТВЕННЫЙ ИСТОЧНИК ДОХОДА. Пассивного дохода
+   (база фабрики, вклад открытых мест) больше нет: пустой Money-цех даёт
+   0 монет в секунду. Каждый тик доход = сумма производительностей (%)
+   питомцев Money-цеха владельца × MapConfig.Vault.CoinsPerPctPerSec
+   (PetService.GetCoinsPerSec). Деньги идут и на счёт игрока
+   (leaderstats.Coins), и в баланс хранилища — поэтому копится и то, что
+   видно снаружи. Новый игрок начинает со стартовым капиталом
+   MapConfig.Economy.StartCoins (500 $), чтобы купить первое яйцо.
 3) Створка двери открывается и закрывается промптом «E» у пульта у проёма.
    Створка круглая, вращается вокруг вертикальной петли и уходит внутрь
    аннекса; в зале цеха она не ходит. Угол открывания ЗНАКОВЫЙ
@@ -214,7 +214,7 @@ local function collectVault(plot: Instance): any?
 	vault.lockPrompt = findPrompt(lever)
 
 	vault.openSlots = countOpenSlots(plot)
-	vault.income = V.BaseIncome + vault.openSlots * V.IncomePerSlot
+	vault.income = 0 -- v8.27: доход в секунду считается от питомцев (refreshVault)
 	return vault
 end
 
@@ -323,10 +323,13 @@ local function ensureLeaderstats(player: Player)
 	return coins
 end
 
+-- v8.27: стартовый капитал (пассивного дохода нет — первое яйцо купить не на что).
+local START_COINS = (MapConfig.Economy and MapConfig.Economy.StartCoins) or 0
+
 local function stateFor(player: Player): any
 	local state = playerState[player.UserId]
 	if not state then
-		state = { coins = 0, plotIndex = nil, coinValue = nil }
+		state = { coins = START_COINS, plotIndex = nil, coinValue = nil }
 		playerState[player.UserId] = state
 	end
 	return state
@@ -342,6 +345,7 @@ end
 local function bindPlayer(player: Player)
 	local state = stateFor(player)
 	state.coinValue = ensureLeaderstats(player)
+	state.coinValue.Value = math.floor(state.coins)
 	local index = PlotService.getPlotIndex and PlotService.getPlotIndex(player) or nil
 	state.plotIndex = index
 	if index and vaults[index] then
@@ -419,14 +423,15 @@ end
 --  ЦИКЛ ОБНОВЛЕНИЯ
 -- ═══════════════════════════════════════════════════════════════
 
--- Пересчитать вклад открытых мест: после покупки места доход меняется
--- сразу, а не на следующем тике цикла.
+-- v8.27: доход в секунду = Σ Pct(%) питомцев Money-цеха владельца ×
+-- V.CoinsPerPctPerSec. Считается живой каждый тик (питомцы, ступени, уровни и
+-- бонус исследований меняются на лету); пустой цех = 0 монет в секунду.
 local function refreshVault(vault): number
 	local openSlots = countOpenSlots(vault.plot)
 	if openSlots ~= vault.openSlots then
 		vault.openSlots = openSlots
-		vault.income = V.BaseIncome + openSlots * V.IncomePerSlot
 	end
+	vault.income = if vault.owner then PetService.GetCoinsPerSec(vault.owner) else 0
 	return vault.openSlots
 end
 
@@ -441,18 +446,17 @@ local function update(dt: number)
 			if vault.accrued >= V.IncomeTick then
 				local ticks = math.floor(vault.accrued / V.IncomeTick)
 				vault.accrued -= ticks * V.IncomeTick
-				-- v6.2: Money-питомцы умножают базовый доход (кеп в
-				-- MapConfig.Pets.MaxEffectBonus); множитель живой —
-				-- считается на сервере каждый тик по ростеру владельца.
-				local gain = ticks * V.IncomeTick * vault.income
-					* PetService.GetIncomeMultiplier(vault.owner)
-				vault.balance += gain * V.VaultShare
-				local state = playerState[vault.owner.UserId]
-				if state then
-					state.coins += gain
-					if state.coinValue then
-						local whole = math.floor(state.coins)
-						if state.coinValue.Value ~= whole then state.coinValue.Value = whole end
+				-- v8.27: только питомцы Money-цеха: монет/с = Σ Pct(%) × 0.5.
+				local gain = ticks * V.IncomeTick * PetService.GetCoinsPerSec(vault.owner) * V.VaultShare
+				if gain > 0 then
+					vault.balance += gain
+					local state = playerState[vault.owner.UserId]
+					if state then
+						state.coins += gain
+						if state.coinValue then
+							local whole = math.floor(state.coins)
+							if state.coinValue.Value ~= whole then state.coinValue.Value = whole end
+						end
 					end
 				end
 			end
@@ -536,11 +540,16 @@ function VaultService.start(mapFolder: Instance)
 		bindPlayer(player)
 	end
 
-	-- Цикл: доход, наполнение, анимация створки.
+	-- Цикл: доход, наполнение, анимация створки. v8.27: dt — реальное время
+	-- между шагами (os.clock), чтобы «монет в секунду» совпадали с секундой.
 	task.spawn(function()
+		local last = os.clock()
 		while true do
-			VaultService._step(STEP)
 			task.wait(STEP)
+			local now = os.clock()
+			local dt = math.clamp(now - last, 0, 0.5)
+			last = now
+			VaultService._step(dt)
 		end
 	end)
 end
