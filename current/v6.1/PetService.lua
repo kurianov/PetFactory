@@ -82,6 +82,24 @@ local remotesFolder: Folder? = nil
 local lastAction: { [number]: number } = {}
 local savePets -- forward declaration: определяется ниже, после loadPets
 
+-- v8.34: сезонное яйцо («Season1») — особый ключ в pets.eggs; его питомец
+-- получает ступень Season.Rarity с шансом MythicalChance стать Mythical.
+local SEASON = MapConfig.Season or {}
+local SEASON_KEY = "Season1"
+local function isEggKey(rarity: any): boolean
+	return type(rarity) == "string" and (CFG.Rarities[rarity] ~= nil or rarity == SEASON_KEY)
+end
+local GLOBAL = nil -- v8.34: OrderedDataStore мирового рейтинга (nil в Studio без публикации)
+do
+	local rcfg = MapConfig.Rating
+	if rcfg and rcfg.GlobalStore then
+		local ok, store = pcall(function()
+			return game:GetService("DataStoreService"):GetOrderedDataStore(rcfg.GlobalStore)
+		end)
+		if ok then GLOBAL = store end
+	end
+end
+
 -- DataStore в НЕопубликованном месте (локальный Studio) бросает ошибку —
 -- поэтому инициализация обёрнута в pcall (паттерн SlotService).
 local STORE = nil
@@ -287,16 +305,17 @@ function PetService.GetPctSum(player: Player?, factory: string): number
 	return sumPct(st, factory)
 end
 
+-- v8.34: бонус полноты коллекции (музей) — множитель дохода 1 + bonus.
 function PetService.GetCoinsPerSec(player: Player?): number
-	return PetService.GetPctSum(player, "Money") * ((MapConfig.Vault and MapConfig.Vault.CoinsPerPctPerSec) or 0)
+	return PetService.GetPctSum(player, "Money") * ((MapConfig.Vault and MapConfig.Vault.CoinsPerPctPerSec) or 0) * (1 + PetService.GetCollectionBonus(player))
 end
 
 function PetService.GetResearchPerSec(player: Player?): number
-	return PetService.GetPctSum(player, "Research") * ((MapConfig.Research and MapConfig.Research.PointsPerPctPerSec) or 0)
+	return PetService.GetPctSum(player, "Research") * ((MapConfig.Research and MapConfig.Research.PointsPerPctPerSec) or 0) * (1 + PetService.GetCollectionBonus(player))
 end
 
 function PetService.GetDnaPerSec(player: Player?): number
-	return PetService.GetPctSum(player, "Upgrade") * (CFG.DnaPerPctPerSec or 0)
+	return PetService.GetPctSum(player, "Upgrade") * (CFG.DnaPerPctPerSec or 0) * (1 + PetService.GetCollectionBonus(player))
 end
 
 -- v8.33: суммарная производительность всех питомцев игрока (рейтинг фабрик).
@@ -545,6 +564,11 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 					pet.bonus = nil
 					fixed += 1
 				end
+				-- v8.34: сезонный (лимитированный) питомец: season = номер сезона
+				if pet.season ~= nil and (type(pet.season) ~= "number" or pet.season < 1 or pet.season % 1 ~= 0 or pet.season > 999) then
+					pet.season = nil
+					fixed += 1
+				end
 			end
 		end
 	end
@@ -570,6 +594,47 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 				pets.collection[code] = nil
 				fixed += 1
 			end
+		end
+	end
+
+	-- v8.34: коллекция сезонов (pets.seasonal[N][sp:rarity]), скин цеха, спутник, задания.
+	if type(pets.seasonal) ~= "table" then
+		pets.seasonal = {}
+	else
+		for sk, tbl in pairs(pets.seasonal) do
+			if type(tbl) ~= "table" or not string.match(tostring(sk), "^%d+$") then
+				pets.seasonal[sk] = nil
+				fixed += 1
+			else
+				for code in pairs(tbl) do
+					local sp, r = string.match(tostring(code), "^([%a]+):([%a]+)$")
+					if not (sp and r and CFG.Rarities[r] ~= nil and isSpecies("Money", sp)) then
+						tbl[code] = nil
+						fixed += 1
+					end
+				end
+			end
+		end
+	end
+	if type(pets.skin) ~= "string" or pets.skin == "" then
+		pets.skin = "classic"
+	elseif type(MapConfig.Skins) ~= "table" or type(MapConfig.Skins[pets.skin]) ~= "table" then
+		pets.skin = "classic"
+		fixed += 1
+	end
+	if pets.companion ~= nil and type(pets.companion) ~= "number" then
+		pets.companion = nil
+		fixed += 1
+	end
+	if type(pets.quests) ~= "table" then
+		pets.quests = { day = "", streak = 0, best = 0, progress = {}, done = {}, claimed = {} }
+	else
+		local q = pets.quests
+		if type(q.day) ~= "string" then q.day = "" end
+		if type(q.streak) ~= "number" or q.streak < 0 or q.streak % 1 ~= 0 then q.streak = 0 end
+		if type(q.best) ~= "number" or q.best < 0 or q.best % 1 ~= 0 then q.best = 0 end
+		for _, k in ipairs({ "progress", "done", "claimed" }) do
+			if type(q[k]) ~= "table" then q[k] = {} end
 		end
 	end
 
@@ -599,8 +664,19 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 			p.bonus = nil
 			fixed += 1
 		end
-		if type(p.id) == "number" and type(pets.collection) == "table" then
+		if p.season ~= nil and (type(p.season) ~= "number" or p.season < 1 or p.season % 1 ~= 0 or p.season > 999) then
+			p.season = nil
+			fixed += 1
+		end
+		if type(p.id) == "number" then
+			if type(pets.collection) ~= "table" then pets.collection = {} end
 			pets.collection[p.sp .. ":" .. p.r] = true
+			if p.season then
+				if type(pets.seasonal) ~= "table" then pets.seasonal = {} end
+				local sk = tostring(p.season)
+				if type(pets.seasonal[sk]) ~= "table" then pets.seasonal[sk] = {} end
+				pets.seasonal[sk][p.sp .. ":" .. p.r] = true
+			end
 		end
 		return true
 	end
@@ -633,7 +709,7 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 	local held = pets.held
 	if type(held) == "table" then
 		if held.kind == "egg" then
-			if type(held.rarity) ~= "string" or CFG.Rarities[held.rarity] == nil then
+			if not isEggKey(held.rarity) then
 				pets.held = nil
 				fixed += 1
 			end
@@ -656,6 +732,14 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 	elseif held ~= nil then
 		pets.held = nil
 		fixed += 1
+	end
+	-- v8.34: спутник — только питомец из сумки
+	if pets.companion ~= nil then
+		local okc = false
+		for _, pp in ipairs(pets.bag) do
+			if pp.id == pets.companion then okc = true break end
+		end
+		if not okc then pets.companion = nil end
 	end
 	return fixed, dropped
 end
@@ -849,9 +933,243 @@ function PetService.Publish(player: Player)
 		boosts = PetService.GetBoosts(player),
 		collection = st.pets.collection or {},
 		power = math.floor(totalPct + 0.5),
+		-- v8.34: сезоны, спутник, задания, скин цеха, очки и бонус музея
+		seasonal = st.pets.seasonal or {},
+		companion = st.pets.companion,
+		quests = st.pets.quests,
+		skin = st.pets.skin or "classic",
+		museumPoints = PetService.GetCollectionPoints(player),
+		collectionBonus = PetService.GetCollectionBonus(player),
 	}
 	sv.Value = HttpService:JSONEncode(payload)
 	ensurePowerValue(player, totalPct)
+	-- v8.34: мировой рейтинг (OrderedDataStore) — не чаще UpdateEvery секунд
+	task.spawn(function() PetService.UpdateGlobalPower(player) end)
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.34: МУЗЕЙ (очки, бонус), СКИНЫ ЦЕХОВ, СПУТНИК, СЕЗОНЫ
+-- ═══════════════════════════════════════════════════════════════
+
+-- Очки музея = число открытых видов коллекции (pets.collection, 0…40).
+function PetService.GetCollectionPoints(player: Player?): number
+	local st = player and roster[player.UserId]
+	local col = st and st.pets and st.pets.collection
+	local n = 0
+	if type(col) == "table" then
+		for _, v in pairs(col) do if v then n += 1 end end
+	end
+	return n
+end
+
+-- Бонус полноты коллекции: +BonusPerStep за каждые CollectionStep очков (≤ BonusMax).
+function PetService.GetCollectionBonus(player: Player?): number
+	local cfg = MapConfig.Skins
+	if type(cfg) ~= "table" then return 0 end
+	local points = PetService.GetCollectionPoints(player)
+	local steps = math.floor(points / math.max(1, math.floor(cfg.CollectionStep or 5)))
+	return math.min(cfg.BonusMax or 0, steps * (cfg.BonusPerStep or 0))
+end
+
+function PetService.GetSeasonal(player: Player?): any
+	local out = {}
+	local st = player and roster[player.UserId]
+	local sea = st and st.pets and st.pets.seasonal
+	if type(sea) == "table" then
+		for sk, tbl in pairs(sea) do
+			if type(tbl) == "table" then
+				out[sk] = {}
+				for code, v in pairs(tbl) do if v then out[sk][code] = true end end
+			end
+		end
+	end
+	return out
+end
+
+-- Скин цеха: pets.skin (id из MapConfig.Skins). Возвращает (skin, points).
+function PetService.GetSkin(player: Player?): (string, number)
+	local st = player and roster[player.UserId]
+	local skin = (st and st.pets and st.pets.skin) or "classic"
+	return skin, PetService.GetCollectionPoints(player)
+end
+
+-- Выбрать скин: открыт, если очков музея ≥ Skins[id].points. (ok, reason)
+function PetService.SetSkin(player: Player?, id: any): (boolean, string)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session" end
+	local cfg = type(id) == "string" and type(MapConfig.Skins) == "table" and MapConfig.Skins[id] or nil
+	if type(cfg) ~= "table" then return false, "bad_skin" end
+	local points = PetService.GetCollectionPoints(player)
+	if points < (tonumber(cfg.points) or 0) then return false, "locked" end
+	if st.pets.skin ~= id then
+		st.pets.skin = id
+		savePets(player.UserId)
+		PetService.Publish(player)
+	end
+	return true, "ok"
+end
+
+-- Спутник: id питомца из сумки (или nil — снять). Питомец остаётся в сумке.
+function PetService.GetCompanion(player: Player?): any?
+	local st = player and roster[player.UserId]
+	local id = st and st.pets and st.pets.companion
+	if id == nil then return nil end
+	for _, p in ipairs(PetService.GetBag(player)) do
+		if p.id == id then return p end
+	end
+	return nil
+end
+
+function PetService.SetCompanion(player: Player?, petId: any): (any?, string)
+	local st = player and roster[player.UserId]
+	if not st then return nil, "no_session" end
+	if petId == nil or petId == 0 then
+		st.pets.companion = nil
+		savePets(player.UserId)
+		PetService.Publish(player)
+		return true, "cleared"
+	end
+	if type(petId) ~= "number" then return nil, "bad_pet" end
+	for _, p in ipairs(PetService.GetBag(player)) do
+		if p.id == petId then
+			st.pets.companion = petId
+			savePets(player.UserId)
+			PetService.Publish(player)
+			return p, "ok"
+		end
+	end
+	return nil, "no_pet"
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.34: ЕЖЕДНЕВНЫЕ ЗАДАНИЯ И СТРИК
+-- ═══════════════════════════════════════════════════════════════
+
+local function questDay(offsetDays: number?): string
+	return os.date("!%Y-%m-%d", os.time() + (offsetDays or 0) * 86400)
+end
+
+local function findQuest(id: any): any?
+	local qcfg = MapConfig.Quests
+	for _, q in ipairs((qcfg and qcfg.List) or {}) do
+		if q.id == id then return q end
+	end
+	return nil
+end
+
+-- Смена дня (00:00 UTC): сброс прогресса; стрик растёт, если вчера игрок
+-- тоже был активен (day == вчера), иначе начинается с 1.
+local function rollQuests(st): (any, boolean)
+	local pets = st.pets
+	local q = pets.quests
+	if type(q) ~= "table" then
+		q = { day = "", streak = 0, best = 0, progress = {}, done = {}, claimed = {} }
+		pets.quests = q
+	end
+	local today = questDay(0)
+	if q.day ~= today then
+		local yesterday = questDay(-1)
+		if q.day == yesterday and (q.streak or 0) > 0 then
+			q.streak = q.streak + 1
+		else
+			q.streak = 1
+		end
+		if q.streak > (q.best or 0) then q.best = q.streak end
+		q.day = today
+		q.progress = {}
+		q.done = {}
+		q.claimed = {}
+		return q, true
+	end
+	return q, false
+end
+
+-- Состояние заданий (с учётом смены дня). Возвращает таблицу-копию для клиента/логики.
+function PetService.GetQuests(player: Player?): any?
+	local st = player and roster[player.UserId]
+	if not st then return nil end
+	local q = rollQuests(st)
+	local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
+	return { day = q.day, streak = q.streak or 0, best = q.best or 0,
+		progress = copy(q.progress), done = copy(q.done), claimed = copy(q.claimed) }
+end
+
+-- Засчитать событие id (hatch/place/sell/evolve) в дневное задание.
+function PetService.AddQuestProgress(player: Player?, id: string, n: number?)
+	local st = player and roster[player.UserId]
+	if not st then return end
+	local q = rollQuests(st)
+	local cfg = findQuest(id)
+	if not cfg or q.done[id] or q.claimed[id] then return end
+	local cur = tonumber(q.progress[id]) or 0
+	cur = cur + math.max(1, math.floor(tonumber(n) or 1))
+	q.progress[id] = cur
+	if cur >= (tonumber(cfg.target) or 1) then q.done[id] = true end
+	st.questsDirty = true
+	PetService.Publish(player)
+end
+
+-- Забрать награду за выполненное задание. Возвращает (ok, cfg|reason, streak).
+function PetService.ClaimQuest(player: Player?, id: any): (boolean, any, number)
+	local st = player and roster[player.UserId]
+	if not st then return false, "no_session", 0 end
+	local q = rollQuests(st)
+	local cfg = findQuest(id)
+	if not cfg then return false, "bad_quest", 0 end
+	if not q.done[id] then return false, "not_done", q.streak or 0 end
+	if q.claimed[id] then return false, "already", q.streak or 0 end
+	q.claimed[id] = true
+	savePets(player.UserId)
+	PetService.Publish(player)
+	return true, cfg, q.streak or 1
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.34: ГЛОБАЛЬНЫЙ РЕЙТИНГ (OrderedDataStore)
+-- ═══════════════════════════════════════════════════════════════
+
+local globalCache = { at = 0, list = nil }
+
+function PetService.HasGlobalStore(): boolean
+	return GLOBAL ~= nil
+end
+
+-- Записать Power игрока в мировой рейтинг (ключ "<userId>|<name>"). Троттлинг UpdateEvery с.
+function PetService.UpdateGlobalPower(player: Player?, force: boolean?)
+	if not GLOBAL or not player or not player.Parent then return end
+	local st = roster[player.UserId]
+	if not st then return end
+	local now = os.clock()
+	local every = (MapConfig.Rating and MapConfig.Rating.UpdateEvery) or 25
+	if not force and st.lastGlobal and now - st.lastGlobal < every then return end
+	st.lastGlobal = now
+	local value = math.floor(PetService.GetTotalPct(player) + 0.5)
+	local key = tostring(player.UserId) .. "|" .. player.Name
+	pcall(function() GLOBAL:SetAsync(key, value) end)
+end
+
+-- Мировой топ: { { name, pct }, ... } или nil, если DataStore недоступен.
+function PetService.GetGlobalTop(limit: number?, force: boolean?): { any }?
+	if not GLOBAL then return nil end
+	local now = os.clock()
+	local rcfg = MapConfig.Rating or {}
+	local ttl = rcfg.TopCacheSec or 10
+	if not force and globalCache.list and now - globalCache.at < ttl then return globalCache.list end
+	local lim = math.clamp(math.floor(tonumber(limit) or rcfg.GlobalTop or 50), 1, 100)
+	local ok, pages = pcall(function() return GLOBAL:GetSortedAsync(false, lim) end)
+	if not ok or not pages then return globalCache.list end
+	local ok2, entries = pcall(function() return pages:GetCurrentPage() end)
+	if not ok2 or type(entries) ~= "table" then return globalCache.list end
+	local list = {}
+	for _, e in ipairs(entries) do
+		local name = string.match(tostring(e.key or ""), "^%-?%d+|(.+)$")
+		if name then
+			table.insert(list, { name = name, pct = math.floor(tonumber(e.value) or 0) })
+		end
+	end
+	globalCache.list = list
+	globalCache.at = now
+	return list
 end
 
 -- v8.33: коллекция музея (копия): { ["Cat:Common"] = true, ... }.
@@ -877,7 +1195,7 @@ local function normalizeEggs(pets: any): number
 		pets.eggs = {} -- новый игрок: запас яиц пуст — это норма, не «починка»
 	end
 	for r, n in pairs(pets.eggs) do
-		if type(r) ~= "string" or CFG.Rarities[r] == nil or type(n) ~= "number" or n < 0 or n % 1 ~= 0 then
+		if type(r) ~= "string" or not isEggKey(r) or type(n) ~= "number" or n < 0 or n % 1 ~= 0 then
 			pets.eggs[r] = nil
 			fixed += 1
 		end
@@ -907,7 +1225,7 @@ end
 -- новое количество яиц этой ступени (0 — игрок не инициализирован/ступень битая).
 function PetService.AddEgg(player: Player?, rarity: string, count: number?): number
 	local st = player and roster[player.UserId]
-	if not st or CFG.Rarities[rarity] == nil then return 0 end
+	if not st or not isEggKey(rarity) then return 0 end
 	local add = math.max(1, math.floor(tonumber(count) or 1))
 	st.pets.eggs[rarity] = (tonumber(st.pets.eggs[rarity]) or 0) + add
 	savePets(player.UserId)
@@ -919,7 +1237,7 @@ end
 -- из рук в инвентарь). false — яйца нет.
 function PetService.TakeEgg(player: Player?, rarity: string): boolean
 	local st = player and roster[player.UserId]
-	if not st or CFG.Rarities[rarity] == nil then return false end
+	if not st or not isEggKey(rarity) then return false end
 	local have = tonumber(st.pets.eggs[rarity]) or 0
 	if have <= 0 then return false end
 	st.pets.eggs[rarity] = have - 1
@@ -958,7 +1276,7 @@ end
 local function releaseHeld(st)
 	local held = st.pets.held
 	if type(held) ~= "table" then return false end
-	if held.kind == "egg" and type(held.rarity) == "string" and CFG.Rarities[held.rarity] ~= nil then
+	if held.kind == "egg" and isEggKey(held.rarity) then
 		st.pets.eggs[held.rarity] = (tonumber(st.pets.eggs[held.rarity]) or 0) + 1
 	elseif held.kind == "pet" and type(held.pet) == "table" then
 		table.insert(st.pets.bag, held.pet)
@@ -972,7 +1290,7 @@ end
 function PetService.TakeEggToHand(player: Player?, rarity: string): (boolean, string)
 	local st = player and roster[player.UserId]
 	if not st then return false, "no_session" end
-	if CFG.Rarities[rarity] == nil then return false, "bad_rarity" end
+	if not isEggKey(rarity) then return false, "bad_rarity" end
 	local have = tonumber(st.pets.eggs[rarity]) or 0
 	if have <= 0 then return false, "no_egg" end
 	releaseHeld(st)
@@ -1034,7 +1352,7 @@ local function maxPetId(st): number
 	return maxId
 end
 
-local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: number?): any?
+local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: number?, season: number?): any?
 	local patron = findPatron(spId)
 	if not patron or CFG.Rarities[rarity] == nil then return nil end
 	local bag = st.pets.bag
@@ -1045,11 +1363,19 @@ local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: 
 		lvl = math.clamp(math.floor(tonumber(lvl) or 1), 1, CFG.MaxLevel),
 		name = uniqueName(st.pets),
 		born = os.time(),
+		season = season, -- v8.34: номер сезона для лимитированного питомца (nil — обычный)
 	}
 	table.insert(bag, pet)
 	-- v8.33: коллекция музея — каждый вылупленный вид попадает в альбом
 	if type(st.pets.collection) ~= "table" then st.pets.collection = {} end
 	st.pets.collection[patron.id .. ":" .. rarity] = true
+	-- v8.34: сезонная коллекция (★ в музее)
+	if season then
+		if type(st.pets.seasonal) ~= "table" then st.pets.seasonal = {} end
+		local sk = tostring(season)
+		if type(st.pets.seasonal[sk]) ~= "table" then st.pets.seasonal[sk] = {} end
+		st.pets.seasonal[sk][patron.id .. ":" .. rarity] = true
+	end
 	return pet
 end
 
@@ -1062,11 +1388,24 @@ function PetService.HatchHeldEgg(player: Player?, spId: string): (any?, any)
 	local held = st.pets.held
 	if type(held) ~= "table" or held.kind ~= "egg" then return nil, "no_egg" end
 	local rarity = held.rarity
-	if type(rarity) ~= "string" or CFG.Rarities[rarity] == nil then
+	if not isEggKey(rarity) then
 		st.pets.held = nil
 		return nil, "bad_rarity"
 	end
-	local pet = addBagPet(st, player, spId, rarity, 1)
+	-- v8.34: сезонное яйцо — ступень Season.Rarity, с шансом MythicalChance → Mythical
+	local finalRarity = rarity
+	local season = nil
+	if rarity == SEASON_KEY then
+		season = math.floor(tonumber(SEASON.Number) or 1)
+		local base = SEASON.Rarity or "Legendary"
+		if CFG.Rarities[base] == nil then base = "Legendary" end
+		finalRarity = base
+		local myth = tonumber(SEASON.MythicalChance) or 0
+		if myth > 0 and rng:NextNumber() < myth and CFG.Rarities.Mythical ~= nil then
+			finalRarity = "Mythical"
+		end
+	end
+	local pet = addBagPet(st, player, spId, finalRarity, 1, season)
 	if not pet then return nil, "bad_pet" end
 	st.pets.held = nil
 	savePets(player.UserId)
@@ -1197,7 +1536,10 @@ end
 
 function PetService.ReleasePlayer(player: Player)
 	local st = roster[player.UserId]
-	if st and st.dnaDirty then savePets(player.UserId) end
+	if st then
+		pcall(function() PetService.UpdateGlobalPower(player, true) end)
+	end
+	if st and (st.dnaDirty or st.questsDirty) then savePets(player.UserId) end
 	roster[player.UserId] = nil
 	lastAction[player.UserId] = nil
 	if remotesFolder then
@@ -1284,8 +1626,9 @@ function PetService.start(_mapFolder: Instance?)
 			if saveTimer >= 10 then
 				saveTimer = 0
 				for userId, st in pairs(roster) do
-					if st.dnaDirty and st.player and st.player.Parent then
+					if (st.dnaDirty or st.questsDirty) and st.player and st.player.Parent then
 						st.dnaDirty = false
+						st.questsDirty = false
 						savePets(userId)
 					end
 				end
@@ -1298,6 +1641,12 @@ function PetService.start(_mapFolder: Instance?)
 	for _ in CFG.Rarities do rarityCount += 1 end
 	print(("[PetService] %s: питомцев-покровителей %d · ступеней %d · имён %d · рендер %s — OK")
 		:format(CFG.Version, speciesCount, rarityCount, #CFG.Names, CFG.RenderMode))
+	local seasonNo = tonumber(SEASON.Number) or 0
+	print(string.format("[PetService] v8.34: сезон %d «%s» (до %s) · заданий %d · спутник %d $ + %d ДНК / %d с · скинов %d · мировой рейтинг %s — OK",
+		seasonNo, tostring(SEASON.Name or "—"), os.date("!%d.%m.%Y", (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400),
+		#((MapConfig.Quests and MapConfig.Quests.List) or {}), (MapConfig.Companion and MapConfig.Companion.Coins) or 0,
+		(MapConfig.Companion and MapConfig.Companion.Dna) or 0, (MapConfig.Companion and MapConfig.Companion.Period) or 0,
+		#((MapConfig.Skins and MapConfig.Skins.Order) or {}), if GLOBAL then "подключён" else "локальный (Studio)"))
 end
 
 -- ═══════════════════════════════════════════════════════════════

@@ -56,6 +56,8 @@ local PlotService = require(script.Parent.PlotService)
 local CFG = MapConfig.Pets
 local EGGS = MapConfig.Thresholds.Eggs or {}
 local S = MapConfig.Slots
+local SEASON = MapConfig.Season or {} -- v8.34: сезонное яйцо (индекс #EGGS + 1)
+local SEASON_KEY = "Season1"
 
 local KioskService = {}
 
@@ -74,7 +76,12 @@ local lastBoost: { [number]: number } = {}    -- v8.33: покупки в маг
 local lastTradeAction: { [number]: number } = {}
 local trades: { [string]: any } = {}          -- v8.33: сессии обмена питомцами
 local invites: { [number]: any } = {}         -- v8.33: приглашения на обмен (targetUserId → { from, at })
-local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsUnplaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0 }
+local lastQuest: { [number]: number } = {}     -- v8.34: награды за задания
+local lastCompanion: { [number]: number } = {} -- v8.34: выбор спутника
+local lastSkin: { [number]: number } = {}      -- v8.34: смена скина цехов
+local companionFrac: { [number]: number } = {} -- v8.34: накопитель секунд до «пылинки»
+local stats = { eggsBought = 0, eggsOpened = 0, petsPlaced = 0, petsUnplaced = 0, petsSold = 0, coinsSpent = 0, coinsPaid = 0,
+	questsClaimed = 0, pixies = 0, companions = 0 }
 
 local BUY_COOLDOWN = 0.35   -- сек между покупками яиц одним игроком
 local TAKE_COOLDOWN = 0.25  -- сек между «Взять»/«Убрать»
@@ -86,6 +93,9 @@ local BOOST_COOLDOWN = 0.30  -- v8.33: сек между покупками в �
 local TRADE_RANGE = 45       -- v8.33: студов между игроками для обмена
 local TRADE_NEARBY = 60      -- v8.33: кого показывать в списке «рядом» на бирже
 local INVITE_TTL = 30        -- v8.33: секунд живёт приглашение на обмен
+local QUEST_COOLDOWN = 0.30   -- v8.34: сек между получением наград заданий
+local COMPANION_COOLDOWN = 0.25
+local SKIN_COOLDOWN = 0.25
 local LAB_RU = { Money = "Банк", Research = "Лаборатория", Upgrade = "Башня ДНК" }
 local FACTORIES = { "Money", "Research", "Upgrade" }
 
@@ -110,14 +120,50 @@ local function notify(player: Player, ok: boolean, kind: string, text: string, r
 	end
 end
 
+-- v8.34: сезон активен? (true, дней до конца) — окно Start … Start + Days×86400 (UTC).
+local function seasonWindow(): (boolean, number)
+	local startT = tonumber(SEASON.Start) or 0
+	local days = tonumber(SEASON.Days) or 0
+	local now = os.time()
+	if startT <= 0 or days <= 0 then return false, 0 end
+	local ends = startT + days * 86400
+	if now < startT or now >= ends then return false, 0 end
+	return true, math.max(0, math.ceil((ends - now) / 86400))
+end
+
+-- Сезонное яйцо для продажи (nil, если сезон не активен).
+local function seasonEgg(): any?
+	local active, leftDays = seasonWindow()
+	if not active then return nil end
+	local ends = (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400
+	return {
+		id = SEASON_KEY, name = SEASON.EggName or "Сезонное яйцо", rarity = SEASON_KEY,
+		price = tonumber(SEASON.Price) or 75000, color = SEASON.Color,
+		desc = SEASON.EggDesc or "лимитированный питомец сезона",
+		season = true, seasonNumber = math.floor(tonumber(SEASON.Number) or 1), leftDays = leftDays,
+		monthDay = os.date("!%d.%m", ends),
+	}
+end
+
 local function getEgg(index: any): any?
 	if type(index) ~= "number" or index % 1 ~= 0 then return nil end
-	local egg = EGGS[index]
-	if type(egg) ~= "table" then return nil end
-	return egg
+	if index >= 1 and index <= #EGGS then
+		local egg = EGGS[index]
+		if type(egg) ~= "table" then return nil end
+		return egg
+	end
+	if index == #EGGS + 1 then return seasonEgg() end
+	return nil
 end
 
 local function findEggByRarity(rarity: any): any?
+	if rarity == SEASON_KEY then
+		return seasonEgg() or {
+			id = SEASON_KEY, name = SEASON.EggName or "Сезонное яйцо", rarity = SEASON_KEY,
+			price = tonumber(SEASON.Price) or 0, color = SEASON.Color, desc = "сезон завершён",
+			season = true, seasonNumber = math.floor(tonumber(SEASON.Number) or 1),
+		}
+	end
 	for _, egg in ipairs(EGGS) do
 		if egg.rarity == rarity then return egg end
 	end
@@ -190,9 +236,14 @@ function KioskService.BuyEgg(player: Player, index: number): (any?, string?)
 
 	stats.eggsBought += 1
 	stats.coinsSpent += price
-	notify(player, true, "egg", string.format("Куплено яйцо «%s» (%s)!\nОно в инвентаре: возьмите его и нажмите ЛКМ, чтобы открыть.", egg.name, egg.rarity), egg.rarity)
-	print(string.format("[KioskService] %s купил яйцо «%s» [%s] за %s $ (в инвентаре: %d)",
-		player.Name, egg.name, egg.rarity, fmt(price), have))
+	if egg.season then
+		notify(player, true, "egg", string.format("Куплено «%s» (сезон %d, осталось %d дн.)!\nОно в инвентаре: возьмите его и нажмите ЛКМ, чтобы открыть.", egg.name, egg.seasonNumber or 1, egg.leftDays or 0), "Legendary")
+		print(string.format("[KioskService] %s купил сезонное яйцо «%s» за %s $ (в инвентаре: %d)", player.Name, egg.name, fmt(price), have))
+	else
+		notify(player, true, "egg", string.format("Куплено яйцо «%s» (%s)!\nОно в инвентаре: возьмите его и нажмите ЛКМ, чтобы открыть.", egg.name, egg.rarity), egg.rarity)
+		print(string.format("[KioskService] %s купил яйцо «%s» [%s] за %s $ (в инвентаре: %d)",
+			player.Name, egg.name, egg.rarity, fmt(price), have))
+	end
 	return egg, nil
 end
 
@@ -297,12 +348,13 @@ function KioskService.OpenEgg(player: Player): (any?, string?)
 	if kioskEvent and player.Parent then
 		kioskEvent:FireClient(player, "hatched", {
 			rarity = pet.r, eggName = egg.name, eggId = egg.id,
-			pet = { id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct },
+			pet = { id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct, season = pet.season },
 			bagCount = #PetService.GetBag(player),
 		})
 	end
-	print(string.format("[KioskService] %s открыл яйцо «%s» → %s «%s» [%s] %d%% (в инвентарь, id %s)",
-		player.Name, egg.name, pet.name, title, pet.r, wholePct, tostring(pet.id)))
+	PetService.AddQuestProgress(player, "hatch", 1) -- v8.34: задание «Открой яйца»
+	print(string.format("[KioskService] %s открыл яйцо «%s» → %s «%s» [%s]%s %d%% (в инвентарь, id %s)",
+		player.Name, egg.name, pet.name, title, pet.r, if pet.season then (" сезон " .. tostring(pet.season)) else "", wholePct, tostring(pet.id)))
 	return pet, nil
 end
 
@@ -331,6 +383,7 @@ function KioskService.PlaceHeld(player: Player, factory: any, slot: any): (any?,
 		return nil, why or "failed"
 	end
 	stats.petsPlaced += 1
+	PetService.AddQuestProgress(player, "place", 1) -- v8.34: задание «Поставь питомцев на места»
 	local title = PetService.GetPetTitle(pet)
 	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player))
 	notify(player, true, "place", string.format("%s «%s» [%s] %d%% занял место: %s, %d.\nДоход цеха: %s!",
@@ -407,6 +460,7 @@ function KioskService.SellPet(player: Player, factory: any, slot: any): (boolean
 	VaultService.addCoins(player, price)
 	stats.petsSold += 1
 	stats.coinsPaid += price
+	PetService.AddQuestProgress(player, "sell", 1) -- v8.34: задание «Продай питомцев»
 	local title = PetService.GetPetTitle(removed)
 	notify(player, true, "sell", string.format("Продан %s «%s» → +%s $", title, tostring(removed.name), fmt(price)), removed.r)
 	print(string.format("[KioskService] %s продал %s «%s» [%s] за %s $", player.Name,
@@ -510,6 +564,7 @@ function KioskService.EvolvePet(player: Player, factory: any, slot: any): (boole
 		return false, why or "failed"
 	end
 	local after = PetService.GetPet(player, factory, slot)
+	PetService.AddQuestProgress(player, "evolve", 1) -- v8.34: задание «Эволюционируй питомца»
 	local pct = PetService.GetPetProductivity(after, PetService.GetResearchBonus(player), PetService.GetBoostMult(player))
 	notify(player, true, "bio", string.format("Эволюция! %s «%s» → [%s] «%s» · +10%%, теперь %d%%.",
 		tostring(after.name), PetService.GetPetTitle(after), tostring(after.r), PetService.GetPetTitle(after), math.floor(pct + 0.5)), after.r)
@@ -664,7 +719,15 @@ function KioskService.getRatingInfo(player: Player): any
 		if a.pct ~= b.pct then return a.pct > b.pct end
 		return a.name < b.name
 	end)
-	return { list = list, me = player.Name }
+	-- v8.34: мировой топ (OrderedDataStore; в Studio без публикации — nil + флаг)
+	local rcfg = MapConfig.Rating or {}
+	local showTop = math.floor(tonumber(rcfg.ShowTop) or 20)
+	local globalEnabled = PetService.HasGlobalStore()
+	local global = nil
+	if globalEnabled then
+		global = PetService.GetGlobalTop(math.max(showTop, 20))
+	end
+	return { list = list, me = player.Name, globalEnabled = globalEnabled, global = global, showTop = showTop }
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -884,6 +947,103 @@ local function openFeature(player: Player, kind: string)
 end
 
 -- ═══════════════════════════════════════════════════════════════
+--  v8.34: ЕЖЕДНЕВНЫЕ ЗАДАНИЯ, СПУТНИК, СКИНЫ ЦЕХОВ, VIP-РАКЕТА
+-- ═══════════════════════════════════════════════════════════════
+
+-- Забрать награду за выполненное дневное задание id (см. MapConfig.Quests).
+function KioskService.ClaimQuest(player: Player, id: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "quest", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastQuest, player, QUEST_COOLDOWN) then return false, "too_fast" end
+	local ok, cfgOrWhy, streak = PetService.ClaimQuest(player, id)
+	if not ok then
+		local msg = ({
+			not_done = "Задание ещё не выполнено.",
+			already = "Награда за это задание уже получена — приходите завтра за новыми!",
+			bad_quest = "Неизвестное задание.",
+		})[tostring(cfgOrWhy)] or "Не удалось получить награду."
+		notify(player, false, "quest", msg)
+		return false, tostring(cfgOrWhy)
+	end
+	local cfg = cfgOrWhy
+	local qcfg = MapConfig.Quests or {}
+	local mult = 1 + math.min(qcfg.StreakBonusMax or 1, math.max(0, (streak or 1) - 1) * (qcfg.StreakBonusPerDay or 0.1))
+	local coins = math.floor((tonumber(cfg.rewardCoins) or 0) * mult + 0.5)
+	local dna = math.floor((tonumber(cfg.rewardDna) or 0) * mult + 0.5)
+	if coins > 0 then VaultService.addCoins(player, coins) end
+	if dna > 0 then PetService.AddDna(player, dna) end
+	stats.questsClaimed += 1
+	notify(player, true, "quest", string.format("Задание «%s» выполнено! Награда: +%s $ и +%d ДНК (стрик %d дн., бонус +%d%%).",
+		tostring(cfg.name), fmt(coins), dna, streak or 1, math.floor((mult - 1) * 100 + 0.5)), "Epic")
+	print(string.format("[KioskService] %s забрал награду задания «%s»: +%s $ и +%d ДНК (стрик %d)", player.Name, tostring(cfg.name), fmt(coins), dna, streak or 1))
+	return true, "ok"
+end
+
+-- Спутник: petId из сумки (0/nil — снять). Питомец остаётся в инвентаре и летает рядом.
+function KioskService.SetCompanion(player: Player, petId: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "companion", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastCompanion, player, COMPANION_COOLDOWN) then return false, "too_fast" end
+	local id = tonumber(petId) or 0
+	if id == 0 then
+		PetService.SetCompanion(player, nil)
+		companionFrac[player.UserId] = 0
+		notify(player, false, "companion", "Спутник возвращён в инвентарь.")
+		return true, "ok"
+	end
+	local pet, why = PetService.SetCompanion(player, id)
+	if not pet then
+		notify(player, false, "companion", "Этот питомец не найден в инвентаре — снимите его с места (E) или откройте яйцо.")
+		return false, tostring(why)
+	end
+	local comp = MapConfig.Companion or {}
+	companionFrac[player.UserId] = 0
+	notify(player, true, "companion", string.format("Спутник: %s «%s» [%s] теперь летает рядом и каждые %d с находит пылинку: +%d $ и +%d ДНК.",
+		tostring(pet.name), PetService.GetPetTitle(pet), tostring(pet.r), comp.Period or 8, comp.Coins or 12, comp.Dna or 1), pet.r)
+	return true, "ok"
+end
+
+-- Скин цехов: id из MapConfig.Skins; открывается очками музея (открытые виды коллекции).
+function KioskService.SetSkin(player: Player, id: any): (boolean, string)
+	if not player or not player.Parent then return false, "no_player" end
+	if not PetService.isInitialized(player) then
+		notify(player, false, "skin", "Данные ещё загружаются — попробуйте через секунду.")
+		return false, "not_ready"
+	end
+	if tooFast(lastSkin, player, SKIN_COOLDOWN) then return false, "too_fast" end
+	local cfg = type(id) == "string" and type(MapConfig.Skins) == "table" and MapConfig.Skins[id] or nil
+	if type(cfg) ~= "table" then return false, "bad_skin" end
+	local ok, why = PetService.SetSkin(player, id)
+	if not ok then
+		local points = PetService.GetCollectionPoints(player)
+		local need = math.floor(tonumber(cfg.points) or 0)
+		notify(player, false, "skin", string.format("Скин «%s» откроется, когда в музее будет %d видов (сейчас %d).", tostring(cfg.name), need, points))
+		return false, tostring(why)
+	end
+	notify(player, true, "skin", string.format("Скин цехов: «%s». Неоновые элементы ваших цехов перекрашены (видно только вам).", tostring(cfg.name)), "Epic")
+	return true, "ok"
+end
+
+-- VIP-ракета: сообщить клиенту, владеет ли он Game Pass (для полёта по R).
+function KioskService.SendRocketState(player: Player)
+	if not (kioskEvent and player and player.Parent) then return end
+	local item = KioskService.FindShopItem("VipRocket")
+	local passId = item and math.floor(tonumber(item.passId) or 0) or 0
+	local owned = false
+	if passId > 0 then
+		local okCall, res = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId) end)
+		owned = okCall and res == true
+	end
+	kioskEvent:FireClient(player, "rocketState", { owned = owned, passId = passId })
+end
+
+-- ═══════════════════════════════════════════════════════════════
 --  ПРОМПТЫ: УСТАНОВКА ПИТОМЦА (PlacePrompt) И СКУПКА (SellPrompt)
 -- ═══════════════════════════════════════════════════════════════
 
@@ -983,6 +1143,14 @@ local function onKioskEvent(player: Player, action: any, a: any, b: any)
 		end
 	elseif action == "trade" then    -- v8.33: обмен питомцами (open/request/accept/offer/ready/cancel)
 		onTradeEvent(player, a, b)
+	elseif action == "claimQuest" then     -- v8.34: награда за дневное задание
+		KioskService.ClaimQuest(player, a)
+	elseif action == "setCompanion" then   -- v8.34: питомец-спутник (id из инвентаря, 0 — снять)
+		KioskService.SetCompanion(player, a)
+	elseif action == "setSkin" then        -- v8.34: скин цехов за очки музея
+		KioskService.SetSkin(player, a)
+	elseif action == "checkPass" then      -- v8.34: перепроверить владение VIP-ракетой после покупки
+		KioskService.SendRocketState(player)
 	end
 end
 
@@ -1013,6 +1181,10 @@ function KioskService.start(mapFolder: Instance?)
 		lastEvolve[player.UserId] = nil
 		lastBoost[player.UserId] = nil
 		lastTradeAction[player.UserId] = nil
+		lastQuest[player.UserId] = nil
+		lastCompanion[player.UserId] = nil
+		lastSkin[player.UserId] = nil
+		companionFrac[player.UserId] = nil
 		-- v8.33: игрок вышел — его обмены и приглашения закрываются
 		invites[player.UserId] = nil
 		for uid, inv in pairs(invites) do
@@ -1110,6 +1282,7 @@ function KioskService.start(mapFolder: Instance?)
 			{ name = "HubPoint_Museum", pos = Vector3.new(19, 3.2, 0),   action = "Музей коллекции",    kind = "museum" },
 			{ name = "HubPoint_Rating", pos = Vector3.new(0, 3.2, 19),   action = "Рейтинг фабрик",     kind = "rating" },
 			{ name = "HubPoint_Trade",  pos = Vector3.new(0, 3.2, -19),  action = "Обмен питомцами",    kind = "trade" },
+			{ name = "HubPoint_Quests", pos = Vector3.new(-13.4, 3.2, 13.4), action = "Ежедневные задания", kind = "quests" },
 		}
 		for _, pt in ipairs(pts) do
 			local old = hub:FindFirstChild(pt.name)
@@ -1150,16 +1323,72 @@ function KioskService.start(mapFolder: Instance?)
 		end
 	end)
 
+	-- v8.34: спутник — каждые Companion.Period секунд «пылинка»: +Coins $ и +Dna ДНК
+	task.spawn(function()
+		local comp = MapConfig.Companion or {}
+		local period = math.max(1, tonumber(comp.Period) or 8)
+		local tick = 0.5
+		while true do
+			task.wait(tick)
+			for _, pl in ipairs(Players:GetPlayers()) do
+				if PetService.isInitialized(pl) then
+					local pet = PetService.GetCompanion(pl)
+					if pet then
+						local frac = (companionFrac[pl.UserId] or 0) + tick
+						if frac >= period then
+							frac -= period
+							local coins = math.floor(tonumber(comp.Coins) or 12)
+							local dna = math.floor(tonumber(comp.Dna) or 1)
+							if coins > 0 then VaultService.addCoins(pl, coins) end
+							if dna > 0 then PetService.AddDna(pl, dna) end
+							companionFrac[pl.UserId] = frac
+							stats.pixies += 1
+							if kioskEvent and pl.Parent then
+								kioskEvent:FireClient(pl, "companionPixie", { coins = coins, dna = dna, name = tostring(pet.name) })
+							end
+						else
+							companionFrac[pl.UserId] = frac
+						end
+					elseif companionFrac[pl.UserId] and companionFrac[pl.UserId] ~= 0 then
+						companionFrac[pl.UserId] = 0
+					end
+				end
+			end
+		end
+	end)
+
+	-- v8.34: VIP-ракета — при входе сообщаем клиенту, владеет ли он Game Pass (для полёта по R)
+	local rocketItem = KioskService.FindShopItem("VipRocket")
+	local rocketPassId = rocketItem and math.floor(tonumber(rocketItem.passId) or 0) or 0
+	if rocketPassId > 0 then
+		local function rocketHello(player: Player)
+			task.spawn(function()
+				task.wait(5)
+				KioskService.SendRocketState(player)
+			end)
+		end
+		Players.PlayerAdded:Connect(rocketHello)
+		for _, pl in ipairs(Players:GetPlayers()) do rocketHello(pl) end
+	end
+
 	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d (и столько же «Снять питомца») · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
 		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
-	print(string.format("[KioskService] v8.33 концепция: журнал исследований %d · лаборатория эволюции %d · магазин/музей/рейтинг/обмен %d из 4 · ограбление хранилища — VaultService · OK",
+	local sActive, sLeft = seasonWindow()
+	print(string.format("[KioskService] v8.33 концепция: журнал исследований %d · лаборатория эволюции %d · точки хаба (магазин/музей/рейтинг/обмен/задания) %d из 5 · ограбление хранилища — VaultService · OK",
 		researchPrompts, bioPrompts, hubPrompts))
+	print(string.format("[KioskService] v8.34: сезон %d «%s» — %s · точка заданий %s · спутник %d $ + %d ДНК / %d с · скины цехов %d · VIP-ракета %s — OK",
+		math.floor(tonumber(SEASON.Number) or 0), tostring(SEASON.Name or "—"),
+		if sActive then string.format("активен, ещё %d дн., сезонное яйцо «%s» за %s $", sLeft, tostring(SEASON.EggName), fmt(tonumber(SEASON.Price) or 0)) else "не активен",
+		tostring(hub:FindFirstChild("HubPoint_Quests") ~= nil),
+		(MapConfig.Companion and MapConfig.Companion.Coins) or 12, (MapConfig.Companion and MapConfig.Companion.Dna) or 1, (MapConfig.Companion and MapConfig.Companion.Period) or 8,
+		#((MapConfig.Skins and MapConfig.Skins.Order) or {}),
+		if rocketPassId > 0 then ("Game Pass " .. tostring(rocketPassId)) else "Game Pass не настроен (passId = 0): полёт выключен"))
 	if researchPrompts == 0 or bioPrompts == 0 then
 		warn("[KioskService] не найдены EntryStepOuter у Research/Upgrade лабораторий — промпты журнала/эволюции не созданы")
 	end
-	if hubPrompts < 4 then
-		warn("[KioskService] Hub не найден — точки магазина/музея/рейтинга/обмена не созданы")
+	if hubPrompts < 5 then
+		warn("[KioskService] Hub не найден — точки магазина/музея/рейтинга/обмена/заданий не созданы")
 	end
 	if eggParts < #EGGS then
 		warn(string.format("[KioskService] витрин яиц %d из %d — проверьте EggBuy_XX в Tent_Eggs", eggParts, #EGGS))

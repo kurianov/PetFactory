@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.33-concept-complete"
+MapConfig.Version = "8.34-seasons-quests-rocket-companion-skins"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -841,7 +841,7 @@ MapConfig.Slots = {
 --    Power = Pct × 0.1 (10% = 1.0 — масштаб эффектов цехов), бонус доната — ×.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.33-concept-complete",
+	Version = "v8.34-seasons-quests-rocket-companion-skins",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -967,9 +967,42 @@ MapConfig.Shop = {
 		desc = "+10% производительности питомца в руках навсегда" },
 	VipBoost      = { id = "VipBoost", name = "VIP Буст", price = 100000, hours = 24, mult = 0.20,
 		desc = "+20% ко всем питомцам на 24 часа" },
-	VipRocket     = { id = "VipRocket", name = "VIP-ракета «Комета»", robux = 1200, passId = 0,
+	VipRocket     = { id = "VipRocket", name = "VIP-ракета «Комета»", robux = 1200, passId = 0, flySpeed = 55,
 		desc = "Космическая ракета-ранец с пламенем (Game Pass за Robux)" },
 }
+
+-- v8.34 СЕЗОНЫ: сезонное яйцо (киоск) → питомец Rarity с шансом Mythical; флаг season = звёздный вид, ★ в музее, pets.seasonal[N].
+MapConfig.Season = {
+	Number = 1, Name = "Звёздная кузница",
+	Start = 1798416000, Days = 90, -- 2026-12-28 00:00 UTC + 90 дней
+	EggName = "Звёздное яйцо", EggDesc = "лимитированный питомец сезона, шанс Mythical 25%",
+	Price = 75000, Rarity = "Legendary", MythicalChance = 0.25,
+	Color = Color3.fromHex("#FFD24A"), StarColor = Color3.fromHex("#FFE98A"),
+}
+-- v8.34 ЗАДАНИЯ: сброс в 00:00 UTC; стрик = дни подряд с активностью; награда ×(1 + 0.10×(стрик−1)), ≤ ×2.
+MapConfig.Quests = {
+	StreakBonusPerDay = 0.10, StreakBonusMax = 1.0,
+	List = {
+		{ id = "hatch",  name = "Открой яйца", target = 3, rewardCoins = 150, rewardDna = 20 },
+		{ id = "place",  name = "Поставь питомцев на места", target = 2, rewardCoins = 120, rewardDna = 15 },
+		{ id = "sell",   name = "Продай питомцев", target = 2, rewardCoins = 200, rewardDna = 25 },
+		{ id = "evolve", name = "Эволюционируй питомца", target = 1, rewardCoins = 300, rewardDna = 40 },
+	},
+}
+-- v8.34 СПУТНИК: питомец из bag летает рядом; каждые Period с — «пылинка»: +Coins $ и +Dna ДНК.
+MapConfig.Companion = { Period = 8, Coins = 12, Dna = 1 }
+-- v8.34 СКИНЫ ЦЕХОВ: очки музея = |collection|; скин открывается с points; бонус к доходу +1% за 5 очков (≤ 8%).
+MapConfig.Skins = {
+	Order = { "classic", "gold", "amethyst", "aurora", "star" },
+	BonusPerStep = 0.01, CollectionStep = 5, BonusMax = 0.08,
+	classic  = { id = "classic",  name = "Классика",         points = 0,  color = Color3.fromHex("#FFC642"), accent = Color3.fromHex("#FFE3A8") },
+	gold     = { id = "gold",     name = "Золотой цех",      points = 3,  color = Color3.fromHex("#FFD24A"), accent = Color3.fromHex("#FFF2B8") },
+	amethyst = { id = "amethyst", name = "Аметистовый цех",  points = 8,  color = Color3.fromHex("#B15CFF"), accent = Color3.fromHex("#E2CCFF") },
+	aurora   = { id = "aurora",   name = "Северное сияние",  points = 15, color = Color3.fromHex("#4CF0D0"), accent = Color3.fromHex("#FF8FD8") },
+	star     = { id = "star",     name = "Звёздная кузница", points = 25, color = Color3.fromHex("#FFE98A"), accent = Color3.fromHex("#FFFFFF") },
+}
+-- v8.34 ГЛОБАЛЬНЫЙ РЕЙТИНГ: OrderedDataStore, ключ "<userId>|<name>" → Power; кэш топа TopCacheSec.
+MapConfig.Rating = { GlobalStore = "PetFactory_GlobalPower_v1", GlobalTop = 50, ShowTop = 20, UpdateEvery = 25, TopCacheSec = 10 }
 
 -- v8.29: быстрое меню (hotbar) — 10 слотов на клавишах 1…9, 0: яйца и
 -- питомцы из инвентаря. Нажатие клавиши/клик берёт предмет в руки
