@@ -4028,7 +4028,8 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	-- Состоянием мест управляет сервер (SlotService).
 	local slots = MapBuilder.model("Slots", m)
 	for i, cell in L.slots do
-		local slotModel = MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots, L.key)
+		-- v8.42: место-реактор (cell.reactor) строится без «призрачной» плиты и кристалла-замка
+		local slotModel = MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots, L.key, cell.reactor == true)
 		if slotModel and cell.reactor then
 			-- v8.40: место 1 Башни ДНК — РЕАКТОР: клиент рисует питомца внутри колбы
 			slotModel:SetAttribute("ReactorSlot", true)

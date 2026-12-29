@@ -335,7 +335,7 @@ local function addSlotGlow(adornee: BasePart, name: string, radiusPx: number, se
 	return gui
 end
 
-function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColor: Color3, config, parent: Instance, labKey: string?): Model
+function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColor: Color3, config, parent: Instance, labKey: string?, noLock: boolean?): Model
 	local m = MapBuilder.model(string.format("PetSlot_%02d", index), parent)
 	local levels = config.SurfaceLevels
 	local slot = config.Slots
@@ -387,7 +387,7 @@ function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColo
 	-- «Призрачная» плита и кристалл-замок строятся у ВСЕХ закрытых мест:
 	-- видно только следующее к покупке, остальные скрыты (MapBuilder.setSlotState),
 	-- зато при покупке не нужно ничего достраивать.
-	if index > openCount then
+	if index > openCount and not noLock then
 		local ghostBottom = levels.SlotLockBottom
 		local ghost = MapBuilder.part({
 			pos = cf * CFrame.new(0, ghostBottom + 0.06, 0),
@@ -437,7 +437,9 @@ function MapBuilder.slot(cf: CFrame, index: number, zoneColor: Color3, floorColo
 	m:SetAttribute("SlotPrice", slot.OpenPrice[index] or 0)
 	-- Начальное состояние: открытые места открыты, следующее — «призрачное»,
 	-- остальные скрыты. Дальше состоянием управляет SlotService.
-	local initialState = if index <= openCount then "open" elseif index == openCount + 1 then "next" else "hidden"
+	local initialState = if noLock or index <= openCount then "open"
+		elseif index == openCount + 1 and index <= (slot.PaidCount or slot.Count or 999) then "next"
+		else "hidden"
 	MapBuilder.setSlotState(m, initialState)
 	return m
 end

@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.41-clean-ui-big-inventory-egg"
+MapConfig.Version = "8.42-reactor-and-returned-slot"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -590,10 +590,10 @@ MapConfig.Plots = {
 		accent  = "#A855F7",
 		accent2 = "#6B34B8",
 		wall = "#1A1626",
-		-- v8.40: место 1 — РЕАКТОР ДНК (в центре, у колбы): питомец стоит в реакторе,
-		-- а не на боковом паде; остальные 9 мест — как раньше на боковых стенах.
+		-- v8.42: возвращены ВСЕ 10 прежних мест (место 1 снова на (-10, -11.6)),
+		-- а РЕАКТОР ДНК стал 11-м, всегда открытым местом в центре у колбы.
 		slots = {
-			{ x = 0, z = 11, reactor = true },
+			{ x = -10, z = -11.6 },
 			{ x = -10, z = -5.8 },
 			{ x = -10, z = 0 },
 			{ x = -10, z = 5.8 },
@@ -603,6 +603,7 @@ MapConfig.Plots = {
 			{ x = 10, z = 0 },
 			{ x = 10, z = 5.8 },
 			{ x = 10, z = 11.6 },
+			{ x = 0, z = 11, reactor = true },   -- место 11 — РЕАКТОР ДНК (всегда открыто)
 		},
 		aisle = { x0 = -5, x1 = 5, y0 = 1.32, y1 = 6.4, z0 = -16.12, z1 = 6.8 },
 		props = {
@@ -647,8 +648,6 @@ MapConfig.Plots = {
 		{ name = "PromWing_R_4", group = "floor", kind = "block", pos = Vector3.new(3.3775, 1.33, 7.925), size = Vector3.new(1.245, 0.02, 0.35), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromWing_L_5", group = "floor", kind = "block", pos = Vector3.new(-3.561, 1.33, 8.3), size = Vector3.new(0.878, 0.02, 0.4), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromWing_R_5", group = "floor", kind = "block", pos = Vector3.new(3.561, 1.33, 8.3), size = Vector3.new(0.878, 0.02, 0.4), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
-		{ name = "PromWing_L_6", group = "floor", kind = "block", pos = Vector3.new(-3.732, 1.33, 8.75), size = Vector3.new(0.536, 0.02, 0.5), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
-		{ name = "PromWing_R_6", group = "floor", kind = "block", pos = Vector3.new(3.732, 1.33, 8.75), size = Vector3.new(0.536, 0.02, 0.5), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromHugRing", group = "floor", kind = "cyl", pos = Vector3.new(0, 1.36, 11), size = Vector3.new(9, 9, 0.02), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
 		-- v6.3: вывеска поднята к потолку (y 13.0), чтобы из-под неё из входа
 		-- читалась вращающаяся спираль ДНК над колбой (makeover).
@@ -804,8 +803,10 @@ end
 -- пока их не купят (см. SlotService: цена OpenPrice, состояние живёт в
 -- DataStore, а на карте его рисует сервер).
 MapConfig.Slots = {
-	Count = 10,
+	Count = 11,                  -- v8.42: 10 обычных мест + место-реактор (11) в цехе Upgrade
 	OpenCount = 3,
+	PaidCount = 10,              -- v8.42: покупаются только места 1…10 (OpenPrice)
+	ReactorSlot = 11,            -- v8.42: РЕАКТОР ДНК в цехе Upgrade — всегда открыт и бесплатен
 	PadSize = Vector3.new(4.8, 0.4, 4.8),
 	PadRadius = 2.4,
 	CellHalf = 2.9,              -- полуразмер ячейки аудита (плита + запас)
@@ -831,7 +832,7 @@ MapConfig.Slots = {
 --  уровень +10% за ур. (до 25), исследования +2% за технологию (≤ +20%); см. v8.33–v8.36.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.41-clean-ui-big-inventory-egg",
+	Version = "v8.42-reactor-and-returned-slot",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -1715,11 +1716,16 @@ function MapConfig.validate(): boolean
 	end
 	-- Цены открытия мест: длина по числу мест, первые OpenCount — бесплатно,
 	-- дальше цена не убывает и строго положительна.
-	if #MapConfig.Slots.OpenPrice ~= MapConfig.Slots.Count then
+	-- v8.42: ценники есть только у платных мест 1…PaidCount (место-реактор 11 — бесплатно)
+	local paidCount = MapConfig.Slots.PaidCount or MapConfig.Slots.Count
+	if #MapConfig.Slots.OpenPrice ~= paidCount then
 		table.insert(problems, string.format(
-			"слот: цен %d, а мест %d", #MapConfig.Slots.OpenPrice, MapConfig.Slots.Count))
+			"слот: цен %d, а платных мест %d", #MapConfig.Slots.OpenPrice, paidCount))
 	end
-	for i = 1, MapConfig.Slots.Count do
+	if (MapConfig.Slots.ReactorSlot or 0) == 0 or MapConfig.Slots.ReactorSlot <= paidCount then
+		table.insert(problems, "слот: ReactorSlot должен быть номером бесплатного места-реактора (11)")
+	end
+	for i = 1, paidCount do
 		local price = MapConfig.Slots.OpenPrice[i] or 0
 		if i <= MapConfig.Slots.OpenCount then
 			if price ~= 0 then

@@ -204,17 +204,18 @@ local function applyVisuals(lab)
 			-- Жидкость и мениск живут в цехе Research, поэтому считаем
 			-- заполнение в его локальных координатах.
 			if lab.liquid:GetAttribute("FillAxis") == "S" then
-				-- v8.40: шар-жидкость в круглой колбе растёт от нижней точки шара:
-				-- диаметр d = length × progress, центр поднимается на d/2, мениск
-				-- (тонкий диск) едет по верху шара и сжимается вместе с ним.
-				local d = math.max(length * p, 0.3)
+				-- v8.42: шар-жидкость виден с самого начала изучения: нижняя точка — на
+				-- верху плинта (base + 0.14), диаметр растёт от 0.7 до полного 5.6 по мере
+				-- накопления знаний (p = 0…1), мениск-диск едет по верху шара.
+				local visBase = base + 0.14
+				local d = 0.7 + (length - 0.7) * math.clamp(p, 0, 1)
 				local lx, lz = lab.liquidX or 0, lab.liquidZ or 11
 				lab.liquid.Size = Vector3.new(d, d, d)
-				lab.liquid.Position = (lab.vesselFrame * CFrame.new(lx, base + d / 2, lz)).Position
+				lab.liquid.Position = (lab.vesselFrame * CFrame.new(lx, visBase + d / 2, lz)).Position
 				if lab.meniscus then
-					local md = math.max(d * 0.62, 0.2)
+					local md = math.max(d * 0.62, 0.24)
 					lab.meniscus.Size = Vector3.new(0.14, md, md)
-					lab.meniscus.Position = (lab.vesselFrame * CFrame.new(lab.menX or lx, base + d * 0.9, lab.menZ or lz)).Position
+					lab.meniscus.Position = (lab.vesselFrame * CFrame.new(lab.menX or lx, visBase + d * 0.9, lab.menZ or lz)).Position
 				end
 			else
 				local h = applyFill(lab.liquid, lab.vesselFrame, base, length, p)

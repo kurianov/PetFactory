@@ -392,8 +392,14 @@ function KioskService.PlaceHeld(player: Player, factory: any, slot: any): (any?,
 	PetService.AddQuestProgress(player, "place", 1) -- v8.34: задание «Поставь питомцев на места»
 	local title = PetService.GetPetTitle(pet)
 	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player))
-	notify(player, true, "place", string.format("%s [%s] %d%% занял место: %s, %d.\nДоход цеха: %s!",
-		title, tostring(pet.r), math.floor(pct + 0.5), LAB_RU[factory] or factory, slot, incomeRateText(player, factory)), pet.r)
+	local reactorSlot = (MapConfig.Slots and MapConfig.Slots.ReactorSlot) or 11
+	if factory == "Upgrade" and slot == reactorSlot then
+		-- v8.42: питомец в реакторе не приносит ДНК сам — его улучшают рабочие на местах
+		notify(player, true, "place", string.format("%s [%s] %d%% — в реакторе ДНК!\nЕго улучшают рабочие на остальных местах Башни ДНК: %s.\nE у реактора — уровень / эволюция / забрать.", title, tostring(pet.r), math.floor(pct + 0.5), incomeRateText(player, factory)), pet.r)
+	else
+		notify(player, true, "place", string.format("%s [%s] %d%% занял место: %s, %d.\nДоход цеха: %s!",
+			title, tostring(pet.r), math.floor(pct + 0.5), LAB_RU[factory] or factory, slot, incomeRateText(player, factory)), pet.r)
+	end
 	print(string.format("[KioskService] %s поставил из рук: %s [%s] → %s, место %d (%s)",
 		player.Name, title, tostring(pet.r), factory, slot, incomeRateText(player, factory)))
 	return pet, "ok"
@@ -509,10 +515,15 @@ function KioskService.UpgradePet(player: Player, factory: any, slot: any): (bool
 		notify(player, false, "bio", "Уровень повышается только в Башне ДНК (биолаборатории).")
 		return false, "bad_factory"
 	end
+	-- v8.42: улучшается ТОЛЬКО питомец в реакторе (место 11)
+	if slot ~= ((MapConfig.Slots and MapConfig.Slots.ReactorSlot) or 11) then
+		notify(player, false, "bio", "Улучшать можно только питомца в реакторе ДНК.")
+		return false, "not_reactor"
+	end
 	if tooFast(lastEvolve, player, EVOLVE_COOLDOWN) then return false, "too_fast" end
 	local pet = PetService.GetPet(player, factory, slot)
 	if type(pet) ~= "table" then
-		notify(player, false, "bio", "На этом месте нет питомца.")
+		notify(player, false, "bio", "В реакторе нет питомца.")
 		return false, "empty"
 	end
 	local lvlBefore = math.floor(tonumber(pet.lvl) or 1)
@@ -546,10 +557,15 @@ function KioskService.EvolvePet(player: Player, factory: any, slot: any): (boole
 		notify(player, false, "bio", "Эволюция проходит только в Башне ДНК (биолаборатории).")
 		return false, "bad_factory"
 	end
+	-- v8.42: эволюция — только для питомца в реакторе (место 11)
+	if slot ~= ((MapConfig.Slots and MapConfig.Slots.ReactorSlot) or 11) then
+		notify(player, false, "bio", "Эволюционировать можно только питомца в реакторе ДНК.")
+		return false, "not_reactor"
+	end
 	if tooFast(lastEvolve, player, EVOLVE_COOLDOWN) then return false, "too_fast" end
 	local pet = PetService.GetPet(player, factory, slot)
 	if type(pet) ~= "table" then
-		notify(player, false, "bio", "На этом месте нет питомца.")
+		notify(player, false, "bio", "В реакторе нет питомца.")
 		return false, "empty"
 	end
 	local nxt = PetService.GetNextRarity(pet.r)
@@ -1759,7 +1775,7 @@ function KioskService.start(mapFolder: Instance?)
 		for _, pl in ipairs(Players:GetPlayers()) do rocketHello(pl) end
 	end
 
-	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d (и столько же «Снять питомца») · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
+	print(string.format("[KioskService] %s: яиц %d (витрин %d, меню у прилавка %s) · мест для установки %d (реактор ДНК — отдельное место 11) · скупка питомцев %s · цена продажи %s монет за 1%% — OK",
 		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	local sActive, sLeft = seasonWindow()

@@ -57,6 +57,10 @@ local PetService = require(ServerScriptService.PetService)
 local SlotService = {}
 
 local S = MapConfig.Slots
+-- v8.42: покупаются только места 1…PaidCount (10); место ReactorSlot (11) — бесплатный
+-- реактор в цехе Upgrade, оно всегда открыто и в счётчике openCount не участвует.
+local MAX_PAID = S.PaidCount or S.Count
+local REACTOR_SLOT = S.ReactorSlot or -1
 local LAB_KEYS = { "Money", "Research", "Upgrade" }
 local LAB_KEY_SET = {}
 for _, labKey in ipairs(LAB_KEYS) do
@@ -123,7 +127,7 @@ local function normalize(raw: any): { [string]: { [number]: boolean } }
 			local set = {}
 			local function addIndex(value: any)
 				local index = tonumber(value)
-				if index and index % 1 == 0 and index > S.OpenCount and index <= S.Count then
+				if index and index % 1 == 0 and index > S.OpenCount and index <= MAX_PAID then
 					set[index] = true
 				end
 			end
@@ -136,7 +140,7 @@ local function normalize(raw: any): { [string]: { [number]: boolean } }
 			end
 
 			local normalized = {}
-			for index = S.OpenCount + 1, S.Count do
+			for index = S.OpenCount + 1, MAX_PAID do
 				if not set[index] then break end
 				normalized[index] = true
 			end
@@ -151,7 +155,7 @@ end
 local function ownedOpenCount(set: { [number]: boolean }?): number
 	local count = S.OpenCount
 	if not set then return count end
-	for index = S.OpenCount + 1, S.Count do
+	for index = S.OpenCount + 1, MAX_PAID do
 		if not set[index] then break end
 		count = index
 	end
@@ -224,11 +228,18 @@ end
 -- Промпт покупки горит только у следующего места И только пока у
 -- участка есть владелец: гостю показывать кнопку «купить» незачем.
 local function applyLabState(lab, ownerActive: boolean)
+	-- v8.42: в цехе Upgrade место-реактор (ReactorSlot = 11) всегда открыто
+	local reactorIndex = if lab.key == "Upgrade" then REACTOR_SLOT else -1
 	for i, slot in ipairs(lab.slots) do
 		local index = i
-		local state = if index <= lab.openCount then "open"
-			elseif index == lab.openCount + 1 then "next"
-			else "hidden"
+		local state
+		if index == reactorIndex or index <= lab.openCount then
+			state = "open"
+		elseif index == lab.openCount + 1 and index <= MAX_PAID then
+			state = "next"
+		else
+			state = "hidden"
+		end
 		MapBuilder.setSlotState(slot, state)
 		local ctx = slotContext[slot]
 		if ctx and ctx.prompt then
@@ -335,7 +346,7 @@ function SlotService.buySlot(player: Player, labKey: string, index: number): (bo
 	if not lab then
 		return false, "Цех не найден"
 	end
-	if index ~= lab.openCount + 1 then
+	if index ~= lab.openCount + 1 or index > MAX_PAID then
 		return false, "Открыть можно только следующее место"
 	end
 	local price = S.OpenPrice[index] or 0

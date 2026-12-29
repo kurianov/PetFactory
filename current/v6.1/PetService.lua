@@ -73,6 +73,16 @@ local PetService = {}
 
 local FACTORIES = { "Money", "Research", "Upgrade" }
 local S = MapConfig.Slots
+
+-- v8.42: место-реактор (11) в цехе Upgrade — всегда открытое и бесплатное,
+-- но в счётчик купленных мест openCount не входит. Улучшается ТОЛЬКО питомец
+-- в реакторе; питомцы на остальных местах Башни ДНК — «рабочие»: они дают ДНК.
+local REACTOR_SLOT = S.ReactorSlot or -1
+local function slotAllowed(factory: string, slot: any, open: number): boolean
+	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > S.Count then return false end
+	if slot <= open then return true end
+	return factory == "Upgrade" and slot == REACTOR_SLOT
+end
 local rng = Random.new()
 
 -- roster[userId] = { player = Player, pets = { [цех] = { [слот] = pet } } }
@@ -293,7 +303,16 @@ function PetService.GetResearchPerSec(player: Player?): number
 end
 
 function PetService.GetDnaPerSec(player: Player?): number
-	return PetService.GetPctSum(player, "Upgrade") * (CFG.DnaPerPctPerSec or 0) * (1 + PetService.GetCollectionBonus(player))
+	-- v8.42: питомец В РЕАКТОРЕ не приносит ДНК — его улучшают «рабочие» питомцы
+	-- на остальных местах Башни ДНК (цех Upgrade): их сумма % и даёт ДНК/с.
+	local st = player and roster[player.UserId]
+	if not st then return 0 end
+	local total = PetService.GetPctSum(player, "Upgrade")
+	local reactor = st.pets and st.pets.Upgrade and st.pets.Upgrade[REACTOR_SLOT]
+	if type(reactor) == "table" then
+		total -= PetService.GetPetProductivity(reactor, st.researchBonus or 0, PetService.GetBoostMult(player))
+	end
+	return math.max(0, total) * (CFG.DnaPerPctPerSec or 0) * (1 + PetService.GetCollectionBonus(player))
 end
 
 -- v8.33: суммарная производительность всех питомцев игрока (рейтинг фабрик).
@@ -408,6 +427,7 @@ end
 
 -- Прокачка уровня за ДНК: +1 уровень (+10% производительности), до MaxLevel.
 function PetService.UpgradePet(player: Player, factory: string, slot: number): (boolean, string)
+	if factory ~= "Upgrade" or slot ~= REACTOR_SLOT then return false, "not_reactor" end
 	local pet, why = getPet(player, factory, slot)
 	if not pet then return false, why end
 	local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, CFG.MaxLevel)
@@ -424,6 +444,7 @@ end
 
 -- Эволюция за ДНК: следующая ступень редкости (+10% и новый вид/название).
 function PetService.EvolvePet(player: Player, factory: string, slot: number): (boolean, string)
+	if factory ~= "Upgrade" or slot ~= REACTOR_SLOT then return false, "not_reactor" end
 	local pet, why = getPet(player, factory, slot)
 	if not pet then return false, why end
 	local nxt = PetService.GetNextRarity(pet.r)
@@ -508,7 +529,7 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 		local open = math.clamp(tonumber(openCounts[f]) or S.OpenCount, 0, S.Count)
 		for slot, pet in pairs(pets[f]) do
 			local slotOk = type(slot) == "number" and slot % 1 == 0
-				and slot >= 1 and slot <= open
+				and slot >= 1 and (slot <= open or (f == "Upgrade" and slot == REACTOR_SLOT))
 			-- v8.25: старые редкости (Uncommon) переводим в ближайшую ступень концепции.
 			if type(pet) == "table" and type(pet.r) == "string" and CFG.Rarities[pet.r] == nil then
 				local legacy = LEGACY_RARITY[pet.r]
@@ -775,7 +796,7 @@ function PetService.ReconcileSlots(player: Player, factory: string, openCount: n
 	end
 	local pruned = 0
 	for slot in pairs(pets) do
-		if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > openCount then
+		if not slotAllowed(factory, slot, openCount) then
 			pets[slot] = nil
 			pruned += 1
 		end
@@ -819,7 +840,7 @@ function PetService.CanPlacePet(player: Player, factory: any, slot: any): (boole
 		return false, "bad_slot"
 	end
 	local open = (st.openCounts and st.openCounts[factory]) or 0
-	if slot > open then return false, "slot_locked" end
+	if not slotAllowed(factory, slot, open) then return false, "slot_locked" end
 	if st.pets[factory][slot] ~= nil then return false, "occupied" end
 	return true, "ok"
 end
@@ -924,8 +945,19 @@ function PetService.Publish(player: Player)
 		if rolled then st.questsDirty = true end
 	end
 	local totalPct = PetService.GetTotalPct(player)
+	-- v8.42: слоты в JSON — плотный массив длины S.Count (пустые = false):
+	-- иначе Roblox JSONEncode терял «дырявые» числовые ключи (место-реактор 11).
+	local function rosterSlots(src: any): { any }
+		local out = {}
+		if type(src) ~= "table" then return out end
+		for s = 1, S.Count do
+			local slotPet = src[s]
+			out[s] = if type(slotPet) == "table" then slotPet else false
+		end
+		return out
+	end
 	local payload = {
-		Money = st.pets.Money, Research = st.pets.Research, Upgrade = st.pets.Upgrade,
+		Money = rosterSlots(st.pets.Money), Research = rosterSlots(st.pets.Research), Upgrade = rosterSlots(st.pets.Upgrade),
 		dna = PetService.GetDna(player), bonus = st.researchBonus or 0,
 		eggs = st.pets.eggs or {},
 		bag = st.pets.bag or {},
