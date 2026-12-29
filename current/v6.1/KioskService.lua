@@ -944,8 +944,6 @@ local function openFeature(player: Player, kind: string)
 	local payload: any = { kind = kind }
 	if kind == "research" then
 		payload.info = KioskService.getResearchInfo(player)
-	elseif kind == "rating" then
-		payload.info = KioskService.getRatingInfo(player)
 	end
 	kioskEvent:FireClient(player, "openFeature", payload)
 end
@@ -1442,14 +1440,6 @@ local function onKioskEvent(player: Player, action: any, a: any, b: any)
 		if kioskEvent and player and player.Parent then
 			kioskEvent:FireClient(player, "researchInfo", KioskService.getResearchInfo(player))
 		end
-	elseif action == "ratingInfo" then
-		if kioskEvent and player and player.Parent then
-			kioskEvent:FireClient(player, "ratingInfo", KioskService.getRatingInfo(player))
-		end
-	elseif action == "trade" then    -- v8.33: обмен питомцами (open/request/accept/offer/ready/cancel)
-		onTradeEvent(player, a, b)
-	elseif action == "claimQuest" then     -- v8.34: награда за дневное задание
-		KioskService.ClaimQuest(player, a)
 	elseif action == "setCompanion" then   -- v8.34: питомец-спутник (id из инвентаря, 0 — снять)
 		KioskService.SetCompanion(player, a)
 	elseif action == "setSkin" then        -- v8.34: скин цехов за очки музея
@@ -1595,35 +1585,12 @@ function KioskService.start(mapFolder: Instance?)
 	local researchPrompts = labPrompt("Research", "ResearchPrompt", "Журнал исследований", "Лаборатория знаний", "research")
 	local bioPrompts = labPrompt("Upgrade", "BioPrompt", "Лаборатория эволюции", "Башня ДНК", "bio")
 
-	-- v8.36: 4 точки по диагоналям между четырьмя палатками (крест на осях занят палатками)
-	local hubPrompts = 0
+	-- v8.39: парящие точки-промпты на углах площади убраны вместе с функциями музея,
+	-- рейтинга, обмена и заданий; старые HubPoint_* (если остались) удаляются.
 	if hub then
-		local legacy = hub:FindFirstChild("HubPoint_Shop") -- v8.33–v8.35: магазин был парящей точкой на западе
-		if legacy then legacy:Destroy() end
-		local pts = {
-			{ name = "HubPoint_Museum", pos = Vector3.new(13.4, 3.2, -13.4),  action = "Музей коллекции",    kind = "museum" },
-			{ name = "HubPoint_Rating", pos = Vector3.new(13.4, 3.2, 13.4),   action = "Рейтинг фабрик",     kind = "rating" },
-			{ name = "HubPoint_Trade",  pos = Vector3.new(-13.4, 3.2, -13.4), action = "Обмен питомцами",    kind = "trade" },
-			{ name = "HubPoint_Quests", pos = Vector3.new(-13.4, 3.2, 13.4),  action = "Ежедневные задания", kind = "quests" },
-		}
-		for _, pt in ipairs(pts) do
-			local old = hub:FindFirstChild(pt.name)
+		for _, nm in ipairs({ "HubPoint_Shop", "HubPoint_Museum", "HubPoint_Rating", "HubPoint_Trade", "HubPoint_Quests" }) do
+			local old = hub:FindFirstChild(nm)
 			if old then old:Destroy() end
-			local p = Instance.new("Part")
-			p.Name = pt.name
-			p.Anchored = true
-			p.CanCollide = false
-			p.CanQuery = false
-			p.CanTouch = false
-			p.CastShadow = false
-			p.Transparency = 1
-			p.Size = Vector3.new(1, 1, 1)
-			p.CFrame = CFrame.new(pt.pos)
-			p.Parent = hub
-			addPrompt(p, "FeaturePrompt", pt.action, "Торговая площадь", 0.1, 9, true, function(player: Player)
-				openFeature(player, pt.kind)
-			end)
-			hubPrompts += 1
 		end
 	end
 
@@ -1780,20 +1747,16 @@ function KioskService.start(mapFolder: Instance?)
 		CFG.Version, #EGGS, eggParts, menuPromptOk and "по E" or "НЕТ",
 		placePrompts, sellPromptOk and "подключена" or "НЕТ", tostring((CFG.Sale and CFG.Sale.CoinsPerPct) or 6)))
 	local sActive, sLeft = seasonWindow()
-	print(string.format("[KioskService] концепция: журнал исследований %d · лаборатория эволюции %d · точки хаба (музей/рейтинг/обмен/задания) %d из 4 · ограбление хранилища — VaultService · OK",
-		researchPrompts, bioPrompts, hubPrompts))
-	print(string.format("[KioskService] фичи: сезон %d «%s» — %s · точка заданий %s · спутник %d $ + %d ДНК / %d с · скины цехов %d · VIP-ракета %s — OK",
+	print(string.format("[KioskService] v8.39: на площади только 4 палатки (яйца, питомцы, улучшения, оружие); парящих точек-промптов нет — OK"))
+	print(string.format("[KioskService] концепция: журнал исследований %d · лаборатория эволюции %d · ограбление хранилища — VaultService · OK",
+		researchPrompts, bioPrompts))
+	print(string.format("[KioskService] фичи: сезон %d «%s» — %s · спутник %d $ + %d ДНК / %d с · VIP-ракета %s — OK",
 		math.floor(tonumber(SEASON.Number) or 0), tostring(SEASON.Name or "—"),
 		if sActive then string.format("активен, ещё %d дн., сезонное яйцо «%s» за %s $", sLeft, tostring(SEASON.EggName), fmt(tonumber(SEASON.Price) or 0)) else "не активен",
-		tostring(hub:FindFirstChild("HubPoint_Quests") ~= nil),
 		(MapConfig.Companion and MapConfig.Companion.Coins) or 12, (MapConfig.Companion and MapConfig.Companion.Dna) or 1, (MapConfig.Companion and MapConfig.Companion.Period) or 8,
-		#((MapConfig.Skins and MapConfig.Skins.Order) or {}),
 		if rocketPassId > 0 then ("Game Pass " .. tostring(rocketPassId)) else "Game Pass не настроен (passId = 0): полёт выключен"))
 	if researchPrompts == 0 or bioPrompts == 0 then
 		warn("[KioskService] не найдены EntryStepOuter у Research/Upgrade лабораторий — промпты журнала/эволюции не созданы")
-	end
-	if hubPrompts < 4 then
-		warn("[KioskService] Hub не найден — точки музея/рейтинга/обмена/заданий не созданы")
 	end
 	print(string.format("[KioskService] v8.36: палатки — улучшения %s (север), игрушечное оружие %s (юг) · оружий %d (бита/рука/кожура/молоток) · бой: HP %d, нокаут %s с, реген +%d/с через %s с — OK",
 		shopTentOk and "по E" or "НЕТ", weaponTentOk and "по E" or "НЕТ", #(WEAPON_CFG.Order or {}), MAX_HP,

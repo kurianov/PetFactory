@@ -970,8 +970,7 @@ function PetService.Publish(player: Player)
 	}
 	sv.Value = HttpService:JSONEncode(payload)
 	ensurePowerValue(player, totalPct)
-	-- v8.34: мировой рейтинг (OrderedDataStore) — не чаще UpdateEvery секунд
-	task.spawn(function() PetService.UpdateGlobalPower(player) end)
+	-- v8.39: мировой рейтинг (OrderedDataStore) убран вместе с окном рейтинга — запись не ведётся
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1730,11 +1729,11 @@ function PetService.start(_mapFolder: Instance?)
 	print(("[PetService] %s: питомцев-покровителей %d · ступеней %d · имён %d · рендер %s — OK")
 		:format(CFG.Version, speciesCount, rarityCount, #CFG.Names, CFG.RenderMode))
 	local seasonNo = tonumber(SEASON.Number) or 0
-	print(string.format("[PetService] фичи: сезон %d «%s» (до %s) · заданий %d · спутник %d $ + %d ДНК / %d с · скинов %d · мировой рейтинг %s — OK",
+	print(string.format("[PetService] фичи: сезон %d «%s» (до %s) · спутник %d $ + %d ДНК / %d с · скинов %d — OK",
 		seasonNo, tostring(SEASON.Name or "—"), os.date("!%d.%m.%Y", (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400),
-		#((MapConfig.Quests and MapConfig.Quests.List) or {}), (MapConfig.Companion and MapConfig.Companion.Coins) or 0,
+		(MapConfig.Companion and MapConfig.Companion.Coins) or 0,
 		(MapConfig.Companion and MapConfig.Companion.Dna) or 0, (MapConfig.Companion and MapConfig.Companion.Period) or 0,
-		#((MapConfig.Skins and MapConfig.Skins.Order) or {}), if GLOBAL then "подключён" else "локальный (Studio)"))
+		#((MapConfig.Skins and MapConfig.Skins.Order) or {})))
 end
 
 -- ═══════════════════════════════════════════════════════════════

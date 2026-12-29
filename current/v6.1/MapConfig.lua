@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.38-beautiful-bases-and-paths"
+MapConfig.Version = "8.39-four-tents-and-plaza"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -824,7 +824,7 @@ MapConfig.Slots = {
 --  уровень +10% за ур. (до 25), исследования +2% за технологию (≤ +20%); см. v8.33–v8.36.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.38-beautiful-bases-and-paths",
+	Version = "v8.39-four-tents-and-plaza",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
