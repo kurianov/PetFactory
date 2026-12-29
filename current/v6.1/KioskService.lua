@@ -23,6 +23,8 @@
 	                  (PetService.TakePetToHand). В руках — один предмет:
 	                  прежний возвращается в инвентарь.
 	     "putBack"  → KioskService.PutBack: убрать предмет из рук.
+"unplacePet" (factory, slot) → KioskService.UnplacePet: снять питомца с места
+(в т.ч. из реактора ДНК) в инвентарь — кнопка «Забрать» в окне Башни ДНК.
 	   Автоматической установки питомцев нет.
 	3) Установка питомца из рук: на паде каждого места (SlotPad) в
 	   KioskService.start создаётся ProximityPrompt «PlacePrompt» (по умолчанию
@@ -1393,17 +1395,29 @@ local function createPlacePrompts(mapFolder: Instance?): number
 							local slotModel = slots:FindFirstChild(string.format("PetSlot_%02d", i))
 							local pad = slotModel and slotModel:FindFirstChild("SlotPad")
 							if pad and pad:IsA("BasePart") then
-								addPrompt(pad, "PlacePrompt", "Поставить питомца",
-									string.format("%s · место %d", LAB_RU[labKey] or labKey, i), 0.15, 8, false,
+								-- v8.40: место-реактор (PetSlot_01 Башни ДНК) — питомец ставится в реактор
+								local isReactor = slotModel:GetAttribute("ReactorSlot") == true
+								local objText = if isReactor then "Реактор ДНК" else string.format("%s · место %d", LAB_RU[labKey] or labKey, i)
+								addPrompt(pad, "PlacePrompt", "Поставить питомца", objText, 0.15, 8, false,
 									function(player: Player)
 										KioskService.PlaceHeld(player, labKey, i)
 									end)
-								-- v8.30: обратное действие — снять питомца с места в инвентарь
-								addPrompt(pad, "TakePrompt", "Снять питомца",
-									string.format("%s · место %d", LAB_RU[labKey] or labKey, i), 0.15, 8, false,
-									function(player: Player)
-										KioskService.UnplacePet(player, labKey, i)
-									end)
+								if isReactor then
+									-- v8.40: у реактора нет отдельного «Снять»: E (без питомца в руках
+									-- или когда место занято) открывает окно «Лаборатория эволюции» —
+									-- улучшить, эволюционировать или забрать питомца из реактора.
+									addPrompt(pad, "ReactorPrompt", "Реактор ДНК", "Улучшить питомца", 0.1, 10, false,
+										function(player: Player)
+											openFeature(player, "bio")
+										end)
+								else
+									-- v8.30: обратное действие — снять питомца с места в инвентарь
+									addPrompt(pad, "TakePrompt", "Снять питомца",
+										string.format("%s · место %d", LAB_RU[labKey] or labKey, i), 0.15, 8, false,
+										function(player: Player)
+											KioskService.UnplacePet(player, labKey, i)
+										end)
+								end
 								count += 1
 							end
 						end
@@ -1428,6 +1442,8 @@ local function onKioskEvent(player: Player, action: any, a: any, b: any)
 		KioskService.TakePet(player, a)
 	elseif action == "putBack" then
 		KioskService.PutBack(player)
+	elseif action == "unplacePet" then    -- v8.40: «Забрать» из окна Башни ДНК (реактор и места)
+		KioskService.UnplacePet(player, a, b)
 	elseif action == "sell" then
 		KioskService.SellPet(player, a, b)
 	elseif action == "upgradePet" then -- v8.33: биолаборатория — уровень за ДНК

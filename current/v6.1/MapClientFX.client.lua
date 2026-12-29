@@ -576,14 +576,19 @@ local function findSpecies(factory: string, spId: any)
 end
 
 -- Якорь — пад слота: участок (OwnerUserId) → цех (LabKey) →
--- PetSlot_XX → SlotPad. Дополнительных атрибутов не нужно.
+-- PetSlot_XX → SlotPad. v8.40: у места-реактора (ReactorSlot) якорь —
+-- колба UpgradeFlaskBody: питомец плавает внутри реактора Башни ДНК.
 local function anchorFor(userId: number, factory: string, slot: number)
-	for _, plot in plots do
+	for _, plot in ipairs(plots) do
 		if plot:IsA("Model") and plot:GetAttribute("OwnerUserId") == userId then
 			for _, child in plot:GetChildren() do
 				if child:IsA("Model") and child:GetAttribute("LabKey") == factory then
 					local slots = child:FindFirstChild("Slots")
 					local slotModel = slots and slots:FindFirstChild(string.format("PetSlot_%02d", slot))
+					if slotModel and slotModel:GetAttribute("ReactorSlot") == true then
+						local flask = child:FindFirstChild("UpgradeFlaskBody")
+						if flask and flask:IsA("BasePart") then return flask, plot, true end
+					end
 					local pad = slotModel and slotModel:FindFirstChild("SlotPad")
 					if pad then return pad, plot end
 				end
@@ -693,7 +698,7 @@ local function boostMultOf(pets: any): number
 end
 
 local function buildPetModel(ownerUserId: number, factory: string, slot: number,
-	pet: any, pad: BasePart, plot: Model, bonusPct: number?, boostMult: number?)
+	pet: any, pad: BasePart, plot: Model, bonusPct: number?, boostMult: number?, inReactor: boolean?)
 	local spDef = findSpecies(factory, pet.sp)
 	if not spDef then return nil end
 	local rar = PETCFG.Rarities[pet.r] or PETCFG.Rarities.Common
@@ -708,7 +713,13 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 
 	-- Сначала базовая поза над падом: все детали строятся ОТ body.CFrame,
 	-- иначе они остались бы стоять на нуле, пока тело переезжает.
-	local baseCF = pad.CFrame * CFrame.new(0, pad.Size.Y * 0.5 + 1.4, 0)
+	-- v8.40: питомец в реакторе плавает внутри колбы (чуть ниже её центра).
+	local baseCF
+	if inReactor then
+		baseCF = CFrame.new(pad.Position + Vector3.new(0, -0.55, 0)) * pad.CFrame.Rotation
+	else
+		baseCF = pad.CFrame * CFrame.new(0, pad.Size.Y * 0.5 + 1.4, 0)
+	end
 
 	local model = Instance.new("Model")
 	model.Name = string.format("Pet_%s_%02d", factory, slot)
@@ -818,6 +829,7 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 	model.PrimaryPart = body
 	model:SetAttribute("IsPet", true)
 	model:SetAttribute("Phase", math.random() * math.pi * 2)
+	if inReactor then model:SetAttribute("InReactor", true) end
 	model.Parent = plot -- под LOD участка: сводка/выгрузка гасит BillboardGui
 	petModels[model] = baseCF
 
@@ -848,7 +860,10 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 	return model
 end
 
+local lastRoster = {}  -- [userId] = последний roster-таблица (для реактора ДНК)
+
 local function removeRosterModels(userId: number)
+	lastRoster[userId] = nil
 	local prefix = tostring(userId) .. "|"
 	for key, model in builtByKey do
 		if key:sub(1, #prefix) == prefix then
@@ -864,6 +879,7 @@ local function applyRoster(userId: number, json: any)
 	if type(json) ~= "string" or json == "" then return end
 	local ok, pets = pcall(function() return PetHttpService:JSONDecode(json) end)
 	if not ok or type(pets) ~= "table" then return end
+	lastRoster[userId] = pets
 	local bonus = tonumber(pets.bonus) or 0
 	local mult = boostMultOf(pets)
 	for _, factory in ipairs(PET_FACTORIES) do
@@ -886,9 +902,9 @@ local function applyRoster(userId: number, json: any)
 					existing:Destroy()
 					builtByKey[key] = nil
 				end
-				local pad, plot = anchorFor(userId, factory, slot)
+				local pad, plot, inReactor = anchorFor(userId, factory, slot)
 				if pad and plot then
-					local model = buildPetModel(userId, factory, slot, pet, pad, plot, bonus, mult)
+					local model = buildPetModel(userId, factory, slot, pet, pad, plot, bonus, mult, inReactor)
 					if model then
 						builtByKey[key] = model
 						builtSig[key] = sig
@@ -901,6 +917,134 @@ local function applyRoster(userId: number, json: any)
 				builtSig[key] = nil
 			end
 		end
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════
+--  v8.40: РЕАКТОР ДНК (Башня ДНК, цех Upgrade, место 1)
+--  Питомец в реакторе рисуется внутри колбы (anchorFor → UpgradeFlaskBody),
+--  жидкость колбы показывает прогресс ДНК до следующего уровня питомца,
+--  а у основания реактора висит табличка с подсказкой и балансом ДНК.
+-- ═══════════════════════════════════════════════════════════════
+local reactorVisuals = {}   -- [plot] = { liquid, meniscus, frame, body, label, sigText, sigProg }
+
+local function findUpgradeLab(plot: Model): Model?
+	for _, child in ipairs(plot:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute("LabKey") == "Upgrade" then return child end
+	end
+	return nil
+end
+
+local function reactorFor(plot: Model)
+	local rv = reactorVisuals[plot]
+	if rv and rv.body and rv.body.Parent then return rv end
+	local lab = findUpgradeLab(plot)
+	if not lab then return nil end
+	local body = lab:FindFirstChild("UpgradeFlaskBody")
+	local plinth = lab:FindFirstChild("UpgradeFlaskPlinth")
+	local dome = lab:FindFirstChild("UpgradeFlaskDome")
+	local liquid = lab:FindFirstChild("UpgradeFlaskLiquid")
+	local meniscus = lab:FindFirstChild("UpgradeFlaskMeniscus")
+	local fv = lab:FindFirstChild("InteriorReferenceFrame")
+	if not (body and body:IsA("BasePart") and fv and fv:IsA("CFrameValue")) then return nil end
+	-- Табличка-статус у основания реактора (BillboardGui — не BasePart, бюджет не растёт).
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "ReactorStatusGui"
+	bb.Size = UDim2.fromOffset(300, 84)
+	-- Купол (Ball) не повёрнут: (0, −3.9, −4.6) от его центра (0, 7.95, 11) —
+	-- это (0, 4.05, 6.4) в осях цеха: перед колбой, над плинтом.
+	bb.StudsOffset = Vector3.new(0, -3.9, -4.6)
+	-- Всегда поверх геометрии: табличка-подсказка у реактора не должна
+	-- пропадать за стеклом колбы или фигурой игрока.
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 95
+	local tl = Instance.new("TextLabel")
+	tl.Name = "Text"
+	tl.Size = UDim2.fromScale(1, 1)
+	tl.BackgroundTransparency = 1
+	tl.Font = Enum.Font.GothamBold
+	tl.TextScaled = true
+	tl.TextWrapped = true
+	tl.TextStrokeTransparency = 0.25
+	tl.TextStrokeColor3 = Color3.fromHex("#120B20")
+	tl.TextColor3 = Color3.fromHex("#E3CBFF")
+	tl.Text = "РЕАКТОР ДНК\nПусто — возьмите питомца (I)\nи нажмите E у реактора"
+	tl.Parent = bb
+	bb.Parent = dome or body
+	local lod = plot:GetAttribute("LOD")
+	if lod == "summary" or lod == "hidden" then bb.Enabled = false end
+	rv = { body = body, liquid = liquid, meniscus = meniscus, frame = fv.Value, label = tl, sigText = "", sigProg = -1 }
+	reactorVisuals[plot] = rv
+	return rv
+end
+
+local function updateReactor(plot: Model)
+	local owner = plot:GetAttribute("OwnerUserId")
+	local pets = owner and lastRoster[owner] or nil
+	local pet, dna = nil, 0
+	if pets then
+		local up = type(pets.Upgrade) == "table" and pets.Upgrade or {}
+		local p = up[1] or up["1"]
+		if type(p) == "table" then pet = p end
+		local plr = Players:GetPlayerByUserId(owner)
+		local stats = plr and plr:FindFirstChild("leaderstats")
+		local dv = stats and stats:FindFirstChild("DNA")
+		dna = (dv and tonumber(dv.Value)) or tonumber(pets.dna) or 0
+	end
+	local prog, line2, line3, col = 0, "Пусто — возьмите питомца (I)", "и нажмите E у реактора", Color3.fromHex("#C9B8E8")
+	if pet then
+		local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
+		line2 = string.format("%s · Ур.%d", tostring(pet.name), lvl)
+		if lvl >= PETCFG.MaxLevel then
+			prog = 1
+			line3 = "Максимальный уровень"
+			col = Color3.fromHex("#FFD24A")
+		else
+			local cost = math.max(math.floor((PETCFG.DnaLevelBase or 40) * ((PETCFG.DnaLevelGrowth or 1.35) ^ (lvl - 1)) + 0.5), 1)
+			prog = math.clamp(dna / cost, 0, 1)
+			if dna >= cost then
+				line3 = string.format("ДНК %d / %d · готов к улучшению!", math.floor(dna), cost)
+				col = Color3.fromHex("#7CFFB2")
+			else
+				line3 = string.format("ДНК %d / %d · %d%%", math.floor(dna), cost, math.floor(prog * 100 + 0.5))
+				col = Color3.fromHex("#E3CBFF")
+			end
+		end
+	end
+	local text = "РЕАКТОР ДНК\n" .. line2 .. "\n" .. line3
+	local rv = reactorFor(plot)
+	if not rv then return end
+	if rv.sigText ~= text then
+		rv.sigText = text
+		rv.label.Text = text
+		rv.label.TextColor3 = col
+	end
+	if math.abs((rv.sigProg or -1) - prog) >= 0.002 or (prog == 0 and rv.sigProg ~= 0) then
+		rv.sigProg = prog
+		local liquid = rv.liquid
+		if liquid and liquid.Parent then
+			local base = liquid:GetAttribute("FillBase")
+			local length = liquid:GetAttribute("FillLength")
+			if base and length then
+				local h = math.max(length * prog, 0.05)
+				local sz = liquid.Size
+				local lp = rv.frame:ToObjectSpace(liquid.CFrame).Position
+				liquid.Size = Vector3.new(h, sz.Y, sz.Z)
+				liquid.Position = (rv.frame * CFrame.new(lp.X, base + h / 2, lp.Z)).Position
+				local m = rv.meniscus
+				if m and m.Parent then
+					local msz = m.Size
+					local mp = rv.frame:ToObjectSpace(m.CFrame).Position
+					m.Position = (rv.frame * CFrame.new(mp.X, base + h + msz.X / 2, mp.Z)).Position
+				end
+			end
+		end
+	end
+end
+
+local function updateReactors()
+	for _, plot in ipairs(plots) do
+		if plot:IsA("Model") and plot.Parent then updateReactor(plot) end
 	end
 end
 
@@ -927,6 +1071,7 @@ local function syncRosters()
 			end
 		end
 	end
+	updateReactors()
 end
 
 -- Движение питомцев: покачивание, лёгкий поворот и моргание —
@@ -944,9 +1089,16 @@ RunService.Heartbeat:Connect(function(dt)
 		if model.Parent then
 			local phase = model:GetAttribute("Phase") or 0
 			local tt = now * 1.6 + phase
-			model:PivotTo(baseCF
-				* CFrame.new(0, math.sin(tt) * 0.15, 0)
-				* CFrame.Angles(0, math.sin(tt * 0.5) * 0.1, 0))
+			if model:GetAttribute("InReactor") == true then
+				-- v8.40: в реакторе питомец медленно покачивается и поворачивается
+				model:PivotTo(baseCF
+					* CFrame.new(0, math.sin(tt) * 0.13, 0)
+					* CFrame.Angles(0, now * 0.9 + phase, 0))
+			else
+				model:PivotTo(baseCF
+					* CFrame.new(0, math.sin(tt) * 0.15, 0)
+					* CFrame.Angles(0, math.sin(tt * 0.5) * 0.1, 0))
+			end
 			local blink = (tt % 3.7) < 0.12
 			for _, ch in model:GetChildren() do
 				if ch.Name == "EyeL" or ch.Name == "EyeR" then
@@ -2804,17 +2956,24 @@ local function kioskBuildUI()
 	end
 
 	-- ── ЛАБОРАТОРИЯ ЭВОЛЮЦИИ (Башня ДНК): уровень и эволюция за ДНК ──
-	local bioGui, bioPanel = makeWindow("KioskBioGui", "ЛАБОРАТОРИЯ ЭВОЛЮЦИИ", 830, 620, Color3.fromHex("#8FE0FF"))
+	--    v8.40: питомец ставится в РЕАКТОР (место 1), окно открывается по E у реактора;
+	--    у каждой строки — кнопка «Забрать» (питомец возвращается в инвентарь).
+	local bioGui, bioPanel = makeWindow("KioskBioGui", "ЛАБОРАТОРИЯ ЭВОЛЮЦИИ", 990, 620, Color3.fromHex("#8FE0FF"))
 	local bioInfo = newLabel(bioPanel, "Info", UDim2.new(0, 24, 0, 52), UDim2.new(1, -48, 0, 26), Enum.Font.GothamBold, GOLD)
 	local bioSub = newLabel(bioPanel, "Sub", UDim2.new(0, 24, 0, 80), UDim2.new(1, -48, 0, 22), Enum.Font.Gotham, MUTED)
-	bioSub.Text = "Питомцы Башни ДНК (цех Upgrade): уровень +10% за ДНК · эволюция — новая ступень, имя и вид (+10%)"
+	bioSub.Text = "Питомцы Башни ДНК (цех Upgrade): реактор и места · уровень +10% за ДНК · эволюция — новая ступень, имя и вид (+10%)"
 	local bioScroll = newScroll(bioPanel, "List", UDim2.new(0, 18, 0, 108), UDim2.new(1, -36, 1, -122), Color3.fromHex("#8FE0FF"))
 	local bioEmpty = newLabel(bioPanel, "Empty", UDim2.new(0, 30, 0, 150), UDim2.new(1, -60, 0, 100), Enum.Font.GothamBold, MUTED, Enum.TextXAlignment.Center)
-	bioEmpty.Text = "В Башне ДНК нет питомцев.\nВозьмите питомца в инвентаре и нажмите E у свободного места в цехе Upgrade — здесь его можно прокачивать и развивать."
+	bioEmpty.Text = "В реакторе нет питомца.\nВозьмите питомца в инвентаре (клавиша I → «Взять») и нажмите E у реактора в центре Башни ДНК — он встанет в реактор, и здесь его можно прокачивать и развивать."
 	local bioSig = ""
 
 	local function refreshBio(rosterTbl: any)
 		local dna = tonumber(rosterTbl.dna) or 0
+		-- v8.40: живой баланс ДНК из leaderstats (ростер публикуется только по событиям,
+		-- а ДНК капает каждую секунду): кнопки «Ур. +1» / «Эволюция» загораются сразу.
+		local stats = player and player:FindFirstChild("leaderstats")
+		local dv = stats and stats:FindFirstChild("DNA")
+		if dv then dna = tonumber(dv.Value) or dna end
 		local bonus = tonumber(rosterTbl.bonus) or 0
 		local mult = rosterMult(rosterTbl)
 		local up = type(rosterTbl.Upgrade) == "table" and rosterTbl.Upgrade or {}
@@ -2852,25 +3011,30 @@ local function kioskBuildUI()
 				addCorner(row, 12)
 				newStripe(row, rar.color)
 				makePreview("pet", pet, 72, row, UDim2.new(0, 16, 0, 12))
-				-- текстовая колонка заканчивается ДО кнопок (кнопки занимают 412 px справа)
-				local nm = newLabel(row, "Name", UDim2.new(0, 98, 0, 8), UDim2.new(1, -526, 0, 28), Enum.Font.FredokaOne, rar.color)
-				nm.Text = string.format("%s · Ур.%d · место %d", tostring(pet.name), lvl, slot)
-				local ti = newLabel(row, "Title", UDim2.new(0, 98, 0, 36), UDim2.new(1, -526, 0, 24), Enum.Font.GothamBold, CREAM)
+				-- текстовая колонка заканчивается ДО кнопок (три кнопки занимают ~536 px справа)
+				local nm = newLabel(row, "Name", UDim2.new(0, 98, 0, 8), UDim2.new(1, -646, 0, 28), Enum.Font.FredokaOne, rar.color)
+				nm.Text = string.format("%s · Ур.%d · %s", tostring(pet.name), lvl, if slot == 1 then "реактор" else ("место " .. slot))
+				local ti = newLabel(row, "Title", UDim2.new(0, 98, 0, 36), UDim2.new(1, -646, 0, 24), Enum.Font.GothamBold, CREAM)
 				ti.Text = string.format("«%s» [%s]", petTitle(pet), tostring(pet.r))
-				local inf = newLabel(row, "Info", UDim2.new(0, 98, 0, 62), UDim2.new(1, -526, 0, 26), Enum.Font.Gotham, MUTED)
+				local inf = newLabel(row, "Info", UDim2.new(0, 98, 0, 62), UDim2.new(1, -646, 0, 26), Enum.Font.Gotham, MUTED)
 				inf.Text = string.format("%d%% · ур. %d/%d · ДНК-бонус +%d%%", math.floor(petPct(pet, bonus, mult) + 0.5), lvl, PETCFG.MaxLevel, math.floor(tonumber(pet.bonus) or 0))
 				local canLvl = lvlCost > 0 and dna >= lvlCost
-				local lvlBtn = newButton(row, "LevelUp", UDim2.new(1, -412, 0, 24), UDim2.fromOffset(198, 48), Vector2.new(0, 0),
+				local lvlBtn = newButton(row, "LevelUp", UDim2.new(1, -536, 0, 24), UDim2.fromOffset(170, 48), Vector2.new(0, 0),
 					if canLvl then GREEN else GREY, if canLvl then DARK else CREAM,
 					if lvlCost > 0 then string.format("Ур. +1 · %s ДНК", fmt(lvlCost)) else "Макс. уровень")
 				lvlBtn.Active = canLvl
 				lvlBtn.Activated:Connect(function() kioskEvent:FireServer("upgradePet", "Upgrade", slot) end)
 				local canEvo = evoCost > 0 and dna >= evoCost
-				local evoBtn = newButton(row, "Evolve", UDim2.new(1, -206, 0, 24), UDim2.fromOffset(198, 48), Vector2.new(0, 0),
+				local evoBtn = newButton(row, "Evolve", UDim2.new(1, -358, 0, 24), UDim2.fromOffset(170, 48), Vector2.new(0, 0),
 					if canEvo then Color3.fromHex("#C08BFF") else GREY, if canEvo then DARK else CREAM,
 					if evoCost > 0 then string.format("Эволюция · %s ДНК", fmt(evoCost)) else "Высшая ступень")
 				evoBtn.Active = canEvo
 				evoBtn.Activated:Connect(function() kioskEvent:FireServer("evolvePet", "Upgrade", slot) end)
+				-- v8.40: «Забрать» — снять питомца с места/из реактора в инвентарь
+				local takeBtn = newButton(row, "TakeOut", UDim2.new(1, -180, 0, 24), UDim2.fromOffset(170, 48), Vector2.new(0, 0),
+					Color3.fromHex("#FFD24A"), DARK, "Забрать")
+				takeBtn.Active = true
+				takeBtn.Activated:Connect(function() kioskEvent:FireServer("unplacePet", "Upgrade", slot) end)
 			end
 		end
 		bioEmpty.Visible = rows == 0
@@ -2907,9 +3071,9 @@ local function kioskBuildUI()
 		local maxBonus = tonumber(d.maxBonus) or 20
 		local techs = math.floor(tonumber(d.techs) or 0)
 		local bonus = math.floor((tonumber(d.bonus) or 0) + 0.5)
-		resInfo.Text = string.format("Открыто технологий: %d · бонус ко всем питомцам: +%d%% из +%d%% · +%.1f знаний/с", techs, bonus, maxBonus, tonumber(d.rate) or 0)
+		resInfo.Text = string.format("Открыто технологий: %d · бонус ко всем питомцам: +%d%% из +%d%% · +%.2f знаний/с", techs, bonus, maxBonus, tonumber(d.rate) or 0)
 		if d.owned then
-			resSub.Text = "Каждое открытие = +2% к производительности всех ваших питомцев. Колба знаний в цехе Research наполняется от питомцев-исследователей."
+			resSub.Text = "Каждое открытие = +2% к производительности всех ваших питомцев. Колба знаний в синей лаборатории Research наполняется от её питомцев: один питомец 10% — примерно 15 минут на технологию."
 		else
 			resSub.Text = "У вас пока нет участка — исследования идут в вашей лаборатории Research на участке после его получения."
 		end
@@ -2936,8 +3100,14 @@ local function kioskBuildUI()
 		local perTech = tonumber(d.perTech) or 120
 		local cur = math.floor((tonumber(d.points) or 0) % perTech + 0.5)
 		if cur >= perTech then cur = 0 end
-		resFoot.Text = string.format("Колба знаний: %d%% · накоплено %s из %s очков до следующей технологии",
-			math.floor(prog * 100 + 0.5), fmt(cur), fmt(perTech))
+		local eta = ""
+		local rate = tonumber(d.rate) or 0
+		if rate > 0.0001 then
+			local mins = math.max(1, math.ceil(math.max(perTech - cur, 0) / rate / 60))
+			eta = string.format(" · ещё ~%d мин", mins)
+		end
+		resFoot.Text = string.format("Колба знаний: %d%% · накоплено %s из %s очков%s",
+			math.floor(prog * 100 + 0.5), fmt(cur), fmt(perTech), eta)
 	end
 
 	-- ── ОГРАБЛЕНИЕ ХРАНИЛИЩА (v8.33): клиент показывает «Украсть деньги» ЧУЖИМ
@@ -3401,9 +3571,12 @@ local function kioskBuildUI()
 								local pad = sm and sm:FindFirstChild("SlotPad")
 								local placePr = pad and pad:FindFirstChild("PlacePrompt")
 								local takePr = pad and pad:FindFirstChild("TakePrompt")
-								if (placePr and placePr:IsA("ProximityPrompt")) or (takePr and takePr:IsA("ProximityPrompt")) then
+								-- v8.40: у места-реактора (PetSlot_01 Башни ДНК) вместо TakePrompt — ReactorPrompt
+								local reactorPr = pad and pad:FindFirstChild("ReactorPrompt")
+								if (placePr and placePr:IsA("ProximityPrompt")) or (takePr and takePr:IsA("ProximityPrompt"))
+									or (reactorPr and reactorPr:IsA("ProximityPrompt")) then
 									table.insert(placePrompts, {
-										place = placePr, take = takePr,
+										place = placePr, take = takePr, reactor = reactorPr,
 										slotModel = sm, factory = factory, slot = slot, plot = plot,
 									})
 								end
@@ -3438,6 +3611,13 @@ local function kioskBuildUI()
 			end
 			if it.take and it.take.Parent and it.take.Enabled ~= wantTake then
 				it.take.Enabled = wantTake
+			end
+			-- v8.40: «Реактор ДНК» — E у реактора открывает окно Башни ДНК (улучшить /
+			-- эволюционировать / забрать). Прячем его только когда в руках питомец и
+			-- реактор пуст — тогда E ставит питомца в реактор (PlacePrompt).
+			if it.reactor and it.reactor.Parent then
+				local wantReactor = mine and not (holdingPet and open and not occupied)
+				if it.reactor.Enabled ~= wantReactor then it.reactor.Enabled = wantReactor end
 			end
 		end
 	end

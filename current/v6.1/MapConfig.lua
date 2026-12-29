@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.39-four-tents-and-plaza"
+MapConfig.Version = "8.40-dna-reactor-and-slow-research"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -511,7 +511,12 @@ MapConfig.Plots = {
 		{ name = "ResearchFlaskSocketPlate", group = "socket", kind = "cyl", pos = Vector3.new(0, 1.35, 11), size = Vector3.new(7.2, 7.2, 0.06), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal },
 		{ name = "ResearchFlaskPlinth", group = "flask", kind = "cyl", pos = Vector3.new(0, 1.7, 11), size = Vector3.new(7, 7, 0.6), axis = "Y", color = Color3.fromHex("#20293C"), material = Enum.Material.Metal, collide = true, shadow = true },
 		{ name = "ResearchFlaskPlinthRing", group = "flask", kind = "cyl", pos = Vector3.new(0, 2.1, 11), size = Vector3.new(6, 6, 0.2), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
-		{ name = "ResearchFlaskGlass", group = "flask", kind = "ball", pos = Vector3.new(0, 4.7, 11), size = Vector3.new(6.4, 6.4, 6.4), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.55 },
+		{ name = "ResearchFlaskGlass", group = "flask", kind = "ball", pos = Vector3.new(0, 4.7, 11), size = Vector3.new(6.4, 6.4, 6.4), color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.72 },
+		-- v8.40: колба знаний наполняется в СВОЕЙ (синей) лаборатории Research —
+		-- шар-жидкость растёт от нижней точки стеклянной колбы, мениск едет по верху.
+		-- transparency = 0: полупрозрачный Neon внутри Glass-колбы Roblox не рисует; 0 — видно всегда.
+		{ name = "ResearchFlaskLiquid", group = "flask", kind = "ball", pos = Vector3.new(0, 4.7, 11), size = Vector3.new(5.6, 5.6, 5.6), color = Color3.fromHex("#6FE4FF"), material = Enum.Material.Neon, transparency = 0, dynamic = true, fill = "S" },
+		{ name = "ResearchFlaskMeniscus", group = "flask", kind = "cyl", pos = Vector3.new(0, 4.7, 11), size = Vector3.new(5.0, 5.0, 0.12), axis = "Y", color = Color3.fromHex("#E8FBFF"), material = Enum.Material.Neon, transparency = 0, dynamic = true },
 		{ name = "ResearchFlaskNeck", group = "flask", kind = "cyl", pos = Vector3.new(0, 8.6, 11), size = Vector3.new(2.4, 2.4, 1.4), axis = "Y", color = Color3.fromHex("#CFE9F5"), material = Enum.Material.Glass, transparency = 0.4 },
 		{ name = "ResearchFlaskCollar", group = "flask", kind = "cyl", pos = Vector3.new(0, 9.5, 11), size = Vector3.new(3.2, 3.2, 0.4), axis = "Y", color = Color3.fromHex("#8E99A8"), material = Enum.Material.Metal, shadow = true },
 		{ name = "ResearchFlaskCap", group = "flask", kind = "cyl", pos = Vector3.new(0, 10, 11), size = Vector3.new(2, 2, 0.6), axis = "Y", color = Color3.fromHex("#35C9F2"), material = Enum.Material.Neon },
@@ -585,8 +590,10 @@ MapConfig.Plots = {
 		accent  = "#A855F7",
 		accent2 = "#6B34B8",
 		wall = "#1A1626",
+		-- v8.40: место 1 — РЕАКТОР ДНК (в центре, у колбы): питомец стоит в реакторе,
+		-- а не на боковом паде; остальные 9 мест — как раньше на боковых стенах.
 		slots = {
-			{ x = -10, z = -11.6 },
+			{ x = 0, z = 11, reactor = true },
 			{ x = -10, z = -5.8 },
 			{ x = -10, z = 0 },
 			{ x = -10, z = 5.8 },
@@ -615,7 +622,9 @@ MapConfig.Plots = {
 		{ name = "UpgradeFlaskBandGlow_4", group = "flask", kind = "cyl", pos = Vector3.new(-3.25, 7.58, 8.75), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
 		{ name = "UpgradeFlaskBandGlow_5", group = "flask", kind = "cyl", pos = Vector3.new(1.25, 7.58, 7.25), size = Vector3.new(0.3, 0.3, 0.12), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon },
 		{ name = "UpgradeFlaskTick_1", group = "flask", kind = "block", pos = Vector3.new(4, 3.825, 11), size = Vector3.new(0.55, 0.14, 0.55), color = Color3.fromHex("#E3CBFF"), material = Enum.Material.Neon },
-		{ name = "UpgradeFlaskLiquid", group = "flask", kind = "cyl", pos = Vector3.new(0, 5.15, 11), size = Vector3.new(6.2, 6.2, 5.3), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, transparency = 0.15, dynamic = true, fill = "Y" },
+		-- v8.40: жидкость реактора — индикатор ДНК питомца в реакторе (заполняет клиент
+		-- по ростерам: 0 % — нет питомца, 100 % — хватает ДНК на следующий уровень).
+		{ name = "UpgradeFlaskLiquid", group = "flask", kind = "cyl", pos = Vector3.new(0, 5.15, 11), size = Vector3.new(6.2, 6.2, 5.3), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, transparency = 0.42, dynamic = true, fill = "Y" },
 		{ name = "UpgradeFlaskMeniscus", group = "flask", kind = "cyl", pos = Vector3.new(0, 5.15, 11), size = Vector3.new(6.6, 6.6, 0.16), axis = "Y", color = Color3.fromHex("#E3CBFF"), material = Enum.Material.Neon, dynamic = true },
 		{ name = "PromBase", group = "floor", kind = "block", pos = Vector3.new(0, 1.33, -4.55), size = Vector3.new(7.2, 0.02, 23.1), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromRail_L", group = "floor", kind = "block", pos = Vector3.new(-3.75, 1.365, -4.55), size = Vector3.new(0.5, 0.05, 23.1), color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
@@ -640,8 +649,6 @@ MapConfig.Plots = {
 		{ name = "PromWing_R_5", group = "floor", kind = "block", pos = Vector3.new(3.561, 1.33, 8.3), size = Vector3.new(0.878, 0.02, 0.4), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromWing_L_6", group = "floor", kind = "block", pos = Vector3.new(-3.732, 1.33, 8.75), size = Vector3.new(0.536, 0.02, 0.5), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromWing_R_6", group = "floor", kind = "block", pos = Vector3.new(3.732, 1.33, 8.75), size = Vector3.new(0.536, 0.02, 0.5), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
-		{ name = "PromWing_L_7", group = "floor", kind = "block", pos = Vector3.new(-3.874, 1.33, 9.3), size = Vector3.new(0.252, 0.02, 0.6), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
-		{ name = "PromWing_R_7", group = "floor", kind = "block", pos = Vector3.new(3.874, 1.33, 9.3), size = Vector3.new(0.252, 0.02, 0.6), color = Color3.fromHex("#241638"), material = Enum.Material.Marble, allowDoor = true },
 		{ name = "PromHugRing", group = "floor", kind = "cyl", pos = Vector3.new(0, 1.36, 11), size = Vector3.new(9, 9, 0.02), axis = "Y", color = Color3.fromHex("#A855F7"), material = Enum.Material.Neon, allowDoor = true },
 		-- v6.3: вывеска поднята к потолку (y 13.0), чтобы из-под неё из входа
 		-- читалась вращающаяся спираль ДНК над колбой (makeover).
@@ -824,7 +831,7 @@ MapConfig.Slots = {
 --  уровень +10% за ур. (до 25), исследования +2% за технологию (≤ +20%); см. v8.33–v8.36.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.39-four-tents-and-plaza",
+	Version = "v8.40-dna-reactor-and-slow-research",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 
@@ -1110,8 +1117,10 @@ MapConfig.Vault = {
 MapConfig.Research = {
 	-- v8.27: знания тоже приносят ТОЛЬКО питомцы Research-цеха:
 	-- очков знаний в секунду = сумма их производительностей (%) × PointsPerPctPerSec.
-	-- Пустая лаборатория даёт 0; Котёнок 10% → 2.5 очка/с (технология за 48 с).
-	PointsPerPctPerSec = 0.25, -- очков знаний в секунду за 1% производительности питомца Research-цеха
+	-- Пустая лаборатория даёт 0. v8.40: темп снижен в ~19 раз — один обычный
+	-- питомец 10% даёт 0.1333 очка/с и наполняет колбу (120 очков) за 15 минут
+	-- (Собачка 12% — ~12.5 мин, Попугай 8% — ~19 мин; больше питомцев — быстрее).
+	PointsPerPctPerSec = 0.01333, -- очков знаний в секунду за 1% производительности питомца Research-цеха
 	PointsPerTech = 120,      -- очков знаний на одну технологию (100 % колбы)
 	-- v8.33: журнал исследований — имена технологий по порядку открытия
 	-- (каждое открытие = ResearchStepPct = +2% ко всем питомцам, максимум +20%).
@@ -1505,6 +1514,7 @@ function MapConfig.validate(): boolean
 				x0 = cell.x - cellHalf, x1 = cell.x + cellHalf,
 				y0 = cellY0, y1 = cellY1,
 				z0 = cell.z - cellHalf, z1 = cell.z + cellHalf,
+				reactor = cell.reactor == true, -- v8.40: место-реактор стоит вплотную к колбе (группа flask)
 			}
 			c.name = string.format("%s: ячейка слота %d", key, i)
 			table.insert(cells, c)
@@ -1539,7 +1549,10 @@ function MapConfig.validate(): boolean
 				chk(name .. " × проход", penBox3(b, aisle))
 			end
 			for _, cell in cells do
-				chk(name .. " × " .. cell.name, penBox3(b, cell))
+				-- v8.40: ячейка-реактор намеренно охватывает основание колбы (группа flask).
+				if not (cell.reactor and prop.group == "flask") then
+					chk(name .. " × " .. cell.name, penBox3(b, cell))
+				end
 			end
 		end
 		for i = 1, #boxes do

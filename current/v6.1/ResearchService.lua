@@ -10,17 +10,22 @@
 	----------------
 1) v8.27: знания приносят ТОЛЬКО питомцы Research-цеха (пассивных знаний
    нет). Скорость = сумма производительностей (%) этих питомцев ×
-   MapConfig.Research.PointsPerPctPerSec (0.25): пустая лаборатория даёт
-   0 очков в секунду, Котёнок 10% → 2.5 очка/с. Скорость живая —
+   MapConfig.Research.PointsPerPctPerSec (v8.40: 0.01333 — в ~19 раз
+   медленнее, чем было 0.25): пустая лаборатория даёт 0 очков в секунду,
+   Котёнок 10% → 0.1333 очка/с, колба знаний (120 очков) наполняется
+   примерно за 15 минут. Скорость живая —
    PetService.GetResearchPerSec пересчитывается каждый тик (ступень,
    уровень, бонус исследований). Закрытые места без питомцев ничего не дают.
    ResearchService.refreshOpenSlots по-прежнему обновляет счётчик открытых
    мест (его зовёт SlotService), но на скорость он больше не влияет.
-	2) Колба знаний стоит в цехе Upgrade (широкая круглая биолабораторная
-	   колба) и наполняется снизу вверх: сервер тянет высоту столбика
-	   жидкости (fill = "Y"), а по поверхности едет мениск. Заполнение идёт
-	   от 0 % до 100 %; когда шкала дошла до конца, открывается очередная
+	2) v8.40: колба знаний стоит в СВОЕЙ синей лаборатории Research (раньше
+	   жидкость по ошибке наполнялась в фиолетовой Башне ДНК). Круглая
+	   колба наполняется снизу вверх: шар-жидкость (fill = "S") растёт от
+	   нижней точки стекла, по её верху едет мениск. Заполнение идёт от
+	   0 % до 100 %; когда шкала дошла до конца, открывается очередная
 	   технология, счётчик технологий растёт, и заполнение начинается заново.
+	   В Башне ДНК (цех Upgrade) жидкостью колбы-реактора управляет клиент
+	   (MapClientFX): она показывает прогресс ДНК питомца, стоящего в реакторе.
 	3) Та же доля показана полосой на стене лаборатории Research
 	   (fill = "X") и числом на экране: «ЗНАНИЙ 1234 · ПРОГРЕСС 42 %».
 	4) Знания копятся, пока за участком стоит владелец: без питомцев колба
@@ -117,14 +122,11 @@ local function collectLab(plot: Instance): any?
 
 	-- Колба знаний стоит в цехе Upgrade: наполнять её нужно в системе
 	-- координат этого цеха, иначе столбик жидкости встанет не туда.
-	local vesselLab = findLab(plot, "Upgrade")
-	local vesselFrame = nil
-	if vesselLab then
-		local vesselFrameValue = vesselLab:FindFirstChild("InteriorReferenceFrame")
-		if vesselFrameValue and vesselFrameValue:IsA("CFrameValue") then
-			vesselFrame = vesselFrameValue.Value
-		end
-	end
+	-- v8.40: колба знаний — в самой лаборатории Research (шар-жидкость
+	-- ResearchFlaskLiquid + мениск ResearchFlaskMeniscus), поэтому сосуд
+	-- считается в системе координат Research-цеха.
+	local vesselLab = lab
+	local vesselFrame = frameValue.Value
 
 	-- Табло на стене: SurfaceGui внутри экрана.
 	local board = nil
@@ -134,16 +136,30 @@ local function collectLab(plot: Instance): any?
 		board = gui and gui:FindFirstChild("ResearchScreenText") or nil
 	end
 
+	-- Локальные X/Z жидкости и мениска (для заполнения-шара они не меняются).
+	local liquid = vesselLab:FindFirstChild("ResearchFlaskLiquid")
+	local meniscus = vesselLab:FindFirstChild("ResearchFlaskMeniscus")
+	local liquidX, liquidZ, menX, menZ = 0, 11, 0, 11
+	if liquid and liquid:IsA("BasePart") then
+		local lp = vesselFrame:ToObjectSpace(liquid.CFrame).Position
+		liquidX, liquidZ = lp.X, lp.Z
+	end
+	if meniscus and meniscus:IsA("BasePart") then
+		local mp = vesselFrame:ToObjectSpace(meniscus.CFrame).Position
+		menX, menZ = mp.X, mp.Z
+	end
+
 	return {
 		index = plot:GetAttribute("PlotIndex") or 0,
 		plot = plot,
 		lab = lab,
 		frame = frameValue.Value,
-		-- Сосуд с жидкостью — в цехе Upgrade.
+		-- Сосуд с жидкостью — в самой лаборатории Research (v8.40).
 		vesselLab = vesselLab,
-		vesselFrame = vesselFrame or frameValue.Value,
-		liquid = vesselLab and vesselLab:FindFirstChild("UpgradeFlaskLiquid") or nil,
-		meniscus = vesselLab and vesselLab:FindFirstChild("UpgradeFlaskMeniscus") or nil,
+		vesselFrame = vesselFrame,
+		liquid = liquid,
+		meniscus = meniscus,
+		liquidX = liquidX, liquidZ = liquidZ, menX = menX, menZ = menZ,
 		bar = lab:FindFirstChild("ResearchProgress"),
 		board = board,
 		points = 0,
@@ -185,11 +201,26 @@ local function applyVisuals(lab)
 		local base = lab.liquid:GetAttribute("FillBase")
 		local length = lab.liquid:GetAttribute("FillLength")
 		if base and length then
-			-- Жидкость и мениск живут в цехе Upgrade, поэтому считаем
+			-- Жидкость и мениск живут в цехе Research, поэтому считаем
 			-- заполнение в его локальных координатах.
-			local h = applyFill(lab.liquid, lab.vesselFrame, base, length, p)
-			if lab.meniscus then
-				applyMeniscus(lab.meniscus, lab.vesselFrame, base + h)
+			if lab.liquid:GetAttribute("FillAxis") == "S" then
+				-- v8.40: шар-жидкость в круглой колбе растёт от нижней точки шара:
+				-- диаметр d = length × progress, центр поднимается на d/2, мениск
+				-- (тонкий диск) едет по верху шара и сжимается вместе с ним.
+				local d = math.max(length * p, 0.3)
+				local lx, lz = lab.liquidX or 0, lab.liquidZ or 11
+				lab.liquid.Size = Vector3.new(d, d, d)
+				lab.liquid.Position = (lab.vesselFrame * CFrame.new(lx, base + d / 2, lz)).Position
+				if lab.meniscus then
+					local md = math.max(d * 0.62, 0.2)
+					lab.meniscus.Size = Vector3.new(0.14, md, md)
+					lab.meniscus.Position = (lab.vesselFrame * CFrame.new(lab.menX or lx, base + d * 0.9, lab.menZ or lz)).Position
+				end
+			else
+				local h = applyFill(lab.liquid, lab.vesselFrame, base, length, p)
+				if lab.meniscus then
+					applyMeniscus(lab.meniscus, lab.vesselFrame, base + h)
+				end
 			end
 		end
 	end
@@ -269,7 +300,7 @@ local function update(dt: number)
 	for _, lab in pairs(labs) do
 		refreshLab(lab)
 		if lab.owner then
-			-- v8.27: знания/с = Σ Pct(%) питомцев Research-цеха × 0.25.
+			-- v8.27: знания/с = Σ Pct(%) питомцев Research-цеха × PointsPerPctPerSec (v8.40: 0.01333).
 			-- Пустая лаборатория (или без питомцев) — 0, пассивного дохода нет.
 			lab.rate = PetService.GetResearchPerSec(lab.owner)
 			if lab.rate > 0 then

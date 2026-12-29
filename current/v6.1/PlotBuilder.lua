@@ -2184,6 +2184,12 @@ local function buildInterior(m: Model, cf: CFrame, L, config)
 					p:SetAttribute("FillAxis", "X")
 					p:SetAttribute("FillBase", base.X - size.X / 2)
 					p:SetAttribute("FillLength", size.X)
+				elseif prop.fill == "S" then
+					-- v8.40: шар-жидкость в круглой колбе (синяя лаборатория):
+					-- диаметр растёт от нижней точки шара до полного диаметра колбы
+					p:SetAttribute("FillAxis", "S")
+					p:SetAttribute("FillBase", base.Y - size.Y / 2)
+					p:SetAttribute("FillLength", size.Y)
 				end
 			end
 			if prop.text then
@@ -3486,6 +3492,7 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 						x0 = cell.x - config.Slots.CellHalf, x1 = cell.x + config.Slots.CellHalf,
 						y0 = config.SurfaceLevels.SlotPadBottom, y1 = config.SurfaceLevels.SlotLockTop,
 						z0 = cell.z - config.Slots.CellHalf, z1 = cell.z + config.Slots.CellHalf,
+						reactor = cell.reactor == true, -- v8.40: место-реактор стоит у колбы (группа flask)
 					})
 				end
 
@@ -3625,7 +3632,10 @@ function PlotBuilder.validateInteriors(plotModels: { Model }, config): boolean
 							chk(name .. " × проход", overlap(b, aisle))
 						end
 						for _, cell in cells do
-							chk(name .. " × ячейка слота " .. cell.index, overlap(b, cell))
+							-- v8.40: ячейка-реактор намеренно охватывает основание колбы (группа flask).
+							if not (cell.reactor and item:GetAttribute("InteriorGroup") == "flask") then
+								chk(name .. " × ячейка слота " .. cell.index, overlap(b, cell))
+							end
 						end
 					end
 				end
@@ -4018,7 +4028,11 @@ function PlotBuilder.buildLab(labFrame: CFrame, L, config, plotIndex: number): M
 	-- Состоянием мест управляет сервер (SlotService).
 	local slots = MapBuilder.model("Slots", m)
 	for i, cell in L.slots do
-		MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots, L.key)
+		local slotModel = MapBuilder.slot(labFrame * CFrame.new(cell.x, 0, cell.z), i, accent, floorColor, config, slots, L.key)
+		if slotModel and cell.reactor then
+			-- v8.40: место 1 Башни ДНК — РЕАКТОР: клиент рисует питомца внутри колбы
+			slotModel:SetAttribute("ReactorSlot", true)
+		end
 	end
 
 	local frameReference = Instance.new("CFrameValue")
