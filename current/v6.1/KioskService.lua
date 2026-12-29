@@ -353,7 +353,9 @@ function KioskService.OpenEgg(player: Player): (any?, string?)
 	local wholePct = math.floor(pct + 0.5)
 	if kioskEvent and player.Parent then
 		kioskEvent:FireClient(player, "hatched", {
-			rarity = pet.r, eggName = egg.name, eggId = egg.id,
+			-- v8.45: eggRarity — вид самого яйца (напр. Season1), чтобы анимация
+			-- открытия рисовала ту же модель яйца, что была в руках
+			rarity = pet.r, eggRarity = egg.rarity, eggName = egg.name, eggId = egg.id,
 			pet = { id = pet.id, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct, season = pet.season },
 			bagCount = #PetService.GetBag(player),
 		})

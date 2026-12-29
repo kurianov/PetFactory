@@ -1358,7 +1358,7 @@ local function kioskBuildUI()
 			p.TopSurface = Enum.SurfaceType.Smooth
 			p.BottomSurface = Enum.SurfaceType.Smooth
 			local rot = opts.rot or CFrame.new()
-			-- v8.43: оболочка яйца уже как куриное (2.70×1.98, отношение 1.36),
+			-- v8.45: оболочка яйца — классическое куриное (2.60×1.98, отношение 1.31),
 			-- поэтому сжатие не нужно (SQUASH = 1) — в руках, превью и анимации
 			-- яйцо той же формы, что и на витрине
 			local SQUASH = 1.0
@@ -1508,9 +1508,9 @@ local function kioskBuildUI()
 				cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.75, -7.8), Vector3.new(0, 0.55, 0))
 			end
 		else
-			-- v8.34: сезонное яйцо (Season1) рисуем золотым яйцом ступени VIP
-			buildEggModel(if data == "Season1" then "Vip" else data, "full", false, world)
-			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.55, -6.4), Vector3.new(0, 1.4, 0))
+			-- v8.45: у сезонного яйца свой дизайн «Звёздное яйцо» (kind Season1)
+			buildEggModel(if data == "Season1" then "Season1" else data, "full", false, world)
+			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.45, -6.25), Vector3.new(0, 1.3, 0))
 		end
 		return vp
 	end
@@ -2279,8 +2279,11 @@ local function kioskBuildUI()
 		local pet = type(payload.pet) == "table" and payload.pet or {}
 		local rarity = tostring(payload.rarity or pet.r or "Common")
 		local rar = RAR[rarity] or RAR.Common
-		local eggInfo = findEggByRarity(rarity)
-		local eggColor = (eggInfo and eggInfo.color) or rar.color
+		-- v8.45: модель яйца в анимации — по виду яйца (payload.eggRarity):
+		-- сезонное «Звёздное яйцо» раскрывается звёздным яйцом, а не яйцом ступени питомца
+		local eggKind = tostring(payload.eggRarity or rarity)
+		local eggInfo = findEggByRarity(eggKind) or findEggByRarity(rarity)
+		local eggColor = if eggKind == "Season1" then Color3.fromHex("#9FB8FF") else ((eggInfo and eggInfo.color) or rar.color)
 		local eggLight = eggColor:Lerp(Color3.new(1, 1, 1), 0.45)
 		local white = Color3.new(1, 1, 1)
 		local gold = Color3.fromHex("#FFD24A")
@@ -2314,8 +2317,8 @@ local function kioskBuildUI()
 		local container = Instance.new("Model")
 		container.Name = "HatchEggAnim"
 		container.Parent = cam
-		local topHalf = buildEggModel(rarity, "top", true, container, true)
-		local bottomHalf = buildEggModel(rarity, "bottom", true, container, true)
+		local topHalf = buildEggModel(eggKind, "top", true, container, true)
+		local bottomHalf = buildEggModel(eggKind, "bottom", true, container, true)
 		local cracks = { {}, {}, {}, {} }
 		local shellParts = {}
 		for _, p in ipairs(container:GetDescendants()) do
@@ -2360,14 +2363,14 @@ local function kioskBuildUI()
 		local heatRing = mkFx(container, "HeatRing", Enum.PartType.Cylinder, Vector3.new(0.08, 2.3, 2.3), eggLight, Enum.Material.Neon, 0.4)
 		heatRing.CFrame = CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90))
 		-- неоновая оболочка-свечение (проявляется к трещинам)
-		local glowShell = mkFx(container, "GlowShell", Enum.PartType.Ball, Vector3.new(3.4, 3.5, 3.4), eggLight, Enum.Material.Neon, 1)
-		glowShell.CFrame = CFrame.new(0, 1.5, 0)
+		local glowShell = mkFx(container, "GlowShell", Enum.PartType.Ball, Vector3.new(3.3, 3.3, 3.3), eggLight, Enum.Material.Neon, 1)
+		glowShell.CFrame = CFrame.new(0, 1.3, 0)
 		-- вспышка в месте трещины
 		local crackGlow = mkFx(container, "CrackGlow", Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
-		crackGlow.CFrame = CFrame.new(0, 1.5, -0.9)
+		crackGlow.CFrame = CFrame.new(0, 1.3, -0.8)
 		-- ядро-свет, лучи, ударная волна, вспышка
 		local core = mkFx(container, "Core", Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
-		core.CFrame = CFrame.new(0, 1.5, 0)
+		core.CFrame = CFrame.new(0, 1.3, 0)
 		local rays = {}
 		for i = 1, 12 do
 			local ray = mkFx(container, "Ray", Enum.PartType.Block, Vector3.new(0.12, 0.12, 1.7), if i % 2 == 0 then eggLight else white, Enum.Material.Neon, 1)
@@ -2376,14 +2379,14 @@ local function kioskBuildUI()
 		local shock = mkFx(container, "Shockwave", Enum.PartType.Cylinder, Vector3.new(0.06, 0.8, 0.8), eggLight, Enum.Material.Neon, 1)
 		shock.CFrame = CFrame.new(0, 1.15, 0) * CFrame.Angles(0, 0, math.rad(90))
 		local flash = mkFx(container, "Flash", Enum.PartType.Ball, Vector3.new(0.6, 0.6, 0.6), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
-		flash.CFrame = CFrame.new(0, 1.5, 0)
+		flash.CFrame = CFrame.new(0, 1.3, 0)
 		-- осколки скорлупы (24) и цветные частицы узора (14)
 		local shards = {}
 		for i = 1, 24 do
 			local a = i * 2.399963
 			local yy = ((i * 0.37) % 1.0) * 1.75 - 0.875
 			local rr = math.sqrt(math.max(0, 1 - (yy * yy) / 1.0))
-			local off = Vector3.new(math.cos(a) * rr * 0.98, 1.4 + yy, math.sin(a) * rr * 0.98)
+			local off = Vector3.new(math.cos(a) * rr * 0.98, 1.3 + yy, math.sin(a) * rr * 0.98)
 			local dir = Vector3.new(math.cos(a) * (0.6 + (i % 5) * 0.18), 0.35 + (i % 4) * 0.22, math.sin(a) * (0.6 + (i % 3) * 0.2)).Unit
 			local sh = mkFx(container, "Shard", Enum.PartType.Block,
 				Vector3.new(0.16 + (i % 3) * 0.08, 0.12 + (i % 2) * 0.07, 0.08 + (i % 4) * 0.02),
@@ -2398,14 +2401,14 @@ local function kioskBuildUI()
 			local yy = ((i * 0.53) % 1.0) * 1.45 - 0.725
 			local dir = Vector3.new(math.cos(a), 0.55 + (i % 3) * 0.3, math.sin(a)).Unit
 			local gm = mkFx(container, "Gem", Enum.PartType.Ball, Vector3.new(0.16, 0.16, 0.16), gemCols[(i - 1) % #gemCols + 1], Enum.Material.Neon, 1)
-			gm.CFrame = CFrame.new(math.cos(a) * 0.6, 1.4 + yy, math.sin(a) * 0.6)
+			gm.CFrame = CFrame.new(math.cos(a) * 0.6, 1.3 + yy, math.sin(a) * 0.6)
 			table.insert(gems, { part = gm, off = Vector3.new(math.cos(a) * 0.6, yy, math.sin(a) * 0.6), dir = dir, dist = 3.2 + (i % 3) * 0.7 })
 		end
 		-- пыль из трещин
 		local dust = {}
 		for i = 1, 20 do
 			local d = mkFx(container, "Dust", Enum.PartType.Ball, Vector3.new(0.09, 0.09, 0.09), eggLight, Enum.Material.Neon, 1)
-			d.CFrame = CFrame.new(0, 1.5, 0)
+			d.CFrame = CFrame.new(0, 1.3, 0)
 			table.insert(dust, { part = d, active = false, pos = Vector3.new(), vel = Vector3.new(), life = 0 })
 		end
 		hatchAnim = { container = container, cracks = cracks, top = topHalf, bottom = bottomHalf }
@@ -2487,9 +2490,9 @@ local function kioskBuildUI()
 			local CRACK_TIMES = { 0.25, 0.75, 1.25, 1.7 }
 			local CRACK_HINTS = { "Появилась первая трещина…", "Скорлупа трескается…", "Трещины всё шире!", "Сейчас лопнет!" }
 			-- позиции трещин относительно центра яйца (передняя грань, −Z)
-			-- v8.44: позиции трещин на передней грани яйца с широким низом (2.80×1.98,
-			-- центр 1.40; координаты — относительно pivot y = 1.5)
-			local CRACK_POS = { Vector3.new(-0.3, 0.2, -0.73), Vector3.new(0.32, 0.52, -0.55), Vector3.new(0.0, -0.4, -0.95), Vector3.new(-0.06, 0.84, -0.45) }
+			-- v8.45: позиции трещин на передней грани классического яйца (2.60×1.98,
+			-- центр 1.30; координаты — относительно pivot y = 1.5)
+			local CRACK_POS = { Vector3.new(-0.3, 0.2, -0.74), Vector3.new(0.32, 0.52, -0.55), Vector3.new(0.0, -0.4, -0.96), Vector3.new(-0.06, 0.84, -0.40) }
 			local t2 = os.clock()
 			local D2 = 1.95
 			local shown = { false, false, false, false }
@@ -3492,7 +3495,7 @@ local function kioskBuildUI()
 		model.Name = "HeldItem"
 		if held.kind == "egg" then
 			-- v8.29: в руках — та же проработанная модель яйца (рецепт), масштаб 0.34
-			buildEggModel(if held.rarity == "Season1" then "Vip" else held.rarity, "full", false, model)
+			buildEggModel(if held.rarity == "Season1" then "Season1" else held.rarity, "full", false, model)
 			model.WorldPivot = CFrame.new(0, 1.5, 0)
 			model:ScaleTo(0.34)
 			heldVisualIsEgg = true

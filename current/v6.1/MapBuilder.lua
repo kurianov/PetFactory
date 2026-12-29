@@ -645,17 +645,34 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 	local neon = Enum.Material.Neon
 	local metal = Enum.Material.Metal
 	local glass = Enum.Material.Glass
-	local SPLIT = 1.4
+	local SPLIT = 1.3
 	-- цвета совпадают с MapConfig.Thresholds.Eggs (Common/Rare/Epic/Legendary/Mythical)
 	local BASE_COLORS = {
 		Common = Color3.fromHex("#EDE7D9"), Rare = Color3.fromHex("#3FA9F5"), Premium = Color3.fromHex("#B15CFF"),
-		Legendary = Color3.fromHex("#FF8C42"), Vip = Color3.fromHex("#FFC93C"),
+		Legendary = Color3.fromHex("#FF8C42"), Vip = Color3.fromHex("#FFC93C"), Season1 = Color3.fromHex("#4A2BC2"),
 	}
 	local base = BASE_COLORS[kind] or BASE_COLORS.Common
 	local white = Color3.fromRGB(255, 248, 236)
 	local gold = Color3.fromHex("#FFD24A")
 	local darkCrack = Color3.fromRGB(38, 26, 16)
 	local function light(k: number): Color3 return base:Lerp(Color3.new(1, 1, 1), k) end
+	-- v8.45: у каждого вида яйца свой градиент скорлупы (низ → середина → верх):
+	-- «луговое» кремовое, «морское» синее, «звёздно-кристальное» фиолетово-розовое,
+	-- «огненное» багрово-оранжево-золотое, «королевское» золотое, сезонное «звёздное» ночное.
+	local SHELL_GRADIENT = {
+		Common    = { Color3.fromHex("#E6D8BE"), Color3.fromHex("#F4EBDB"), Color3.fromHex("#FFFAF0") },
+		Rare      = { Color3.fromHex("#1C6FD1"), Color3.fromHex("#35B8F2"), Color3.fromHex("#BDF0FF") },
+		Premium   = { Color3.fromHex("#4B21A8"), Color3.fromHex("#8A3FE0"), Color3.fromHex("#F08BFF") },
+		Legendary = { Color3.fromHex("#7E0F1F"), Color3.fromHex("#FF5A1F"), Color3.fromHex("#FFD84A") },
+		Vip       = { Color3.fromHex("#B87A12"), Color3.fromHex("#FFC93C"), Color3.fromHex("#FFF3B0") },
+		Season1   = { Color3.fromHex("#141A54"), Color3.fromHex("#4A2BC2"), Color3.fromHex("#B9A8FF") },
+	}
+	local grad = SHELL_GRADIENT[kind] or SHELL_GRADIENT.Common
+	local function shellColor(t: number): Color3
+		t = math.clamp(t, 0, 1)
+		if t < 0.5 then return grad[1]:Lerp(grad[2], t * 2) end
+		return grad[2]:Lerp(grad[3], (t - 0.5) * 2)
+	end
 	local function inHalf(y: number): boolean
 		if half == "top" then return y >= SPLIT end
 		if half == "bottom" then return y < SPLIT end
@@ -668,14 +685,14 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		if not inHalf(pos.Y) then return end
 		add(shape, name, pos, size, color, material, opts)
 	end
-	-- v8.44: яйцо с ШИРОКИМ НИЗОМ и вытягиванием к верху: высота 2.80, ширина 1.98
-	-- (отношение 1.41), самое широкое НИЗКО — на 32 % высоты (y ≈ 0.89), низ
-	-- полный и округлый (R(0.30) = 0.775), к макушке плавно сужается
-	-- (R(1.50) = 0.866, R(2.05) = 0.612, R(2.55) = 0.302; k = 0.50).
+	-- v8.45: форма яйца — как на референсе (классическое куриное яйцо): высота 2.60,
+	-- ширина 1.98 (отношение 1.31), широкий округлый низ, макушка округлая и уже;
+	-- максимум радиуса — на 36 % высоты (y ≈ 0.92): R(0.30) = 0.762, R(0.50) = 0.900,
+	-- R(0.90) = 0.990, R(1.50) = 0.878, R(2.05) = 0.612, R(2.40) = 0.352.
 	-- Радиус оболочки на высоте y: R(y) = R0·sin(u)·(1 + k·cos(u)), cos(u) = (yc − y)/ry.
 	-- Скорлупа собирается из 14 перекрывающихся эллипсоидов-срезов (EggSlice),
 	-- которые дают гладкий силуэт; те же срезы — у половинок при расколе.
-	local EGG_YC, EGG_RY, EGG_R0, EGG_K = 1.4, 1.4, 0.90, 0.50
+	local EGG_YC, EGG_RY, EGG_R0, EGG_K = 1.3, 1.3, 0.939, 0.35
 	local EGG_N = 14
 	local function eggRAt(y: number): number
 		local c = (EGG_YC - y) / EGG_RY
@@ -746,22 +763,22 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 	if half == "full" then
 		for i, sl in ipairs(eggSlices) do
 			local nm = if i == eggBodyIdx then "EggBody" else ("EggSlice" .. i)
-			P("ball", nm, Vector3.new(0, sl[1], 0), Vector3.new(2 * sl[2], 2 * sl[3], 2 * sl[2]), light(0.02 + 0.016 * i), plastic, { shadow = true })
+			P("ball", nm, Vector3.new(0, sl[1], 0), Vector3.new(2 * sl[2], 2 * sl[3], 2 * sl[2]), shellColor((i - 1) / (EGG_N - 1)), plastic, { shadow = true })
 		end
 	else
 		for i, sl in ipairs(eggSlices) do
 			local y, r, h = sl[1], sl[2], sl[3]
 			if (half == "top" and y >= SPLIT) or (half == "bottom" and y < SPLIT) then
-				P("ball", "EggSlice" .. i, Vector3.new(0, y, 0), Vector3.new(2 * r, 2 * h, 2 * r), light(0.02 + 0.016 * i), plastic, { shadow = true })
+				P("ball", "EggSlice" .. i, Vector3.new(0, y, 0), Vector3.new(2 * r, 2 * h, 2 * r), shellColor((i - 1) / (EGG_N - 1)), plastic, { shadow = true })
 			end
 		end
 		local rSplit = eggRAt(SPLIT)
 		local ty = if half == "top" then SPLIT + 0.05 else SPLIT - 0.07
 		for i = 0, 6 do
 			local a = math.rad(i * 360 / 7 + (if half == "top" then 0 else 24))
-			P("ball", "EggTooth", Vector3.new(math.cos(a) * rSplit * 0.92, ty, math.sin(a) * rSplit * 0.92), Vector3.new(0.3, 0.3, 0.3), light(0.12), plastic, {})
+			P("ball", "EggTooth", Vector3.new(math.cos(a) * rSplit * 0.92, ty, math.sin(a) * rSplit * 0.92), Vector3.new(0.3, 0.3, 0.3), shellColor(0.5), plastic, {})
 		end
-		P("ball", "EggTooth", Vector3.new(0, ty, 0), Vector3.new(0.46, 0.32, 0.46), light(0.1), plastic, {})
+		P("ball", "EggTooth", Vector3.new(0, ty, 0), Vector3.new(0.46, 0.32, 0.46), shellColor(0.5), plastic, {})
 	end
 
 	-- 2) УЗОР И УКРАШЕНИЯ СВОЕГО ТИПА
@@ -777,8 +794,12 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 			P("ball", "EggSpot", surf(s[1], s[2], 0.965), Vector3.new(s[3] * 2, s[3] * 1.9, s[3] * 1.5), cols[(i - 1) % 4 + 1], plastic, {})
 		end
 		ring("EggBead", 0.56, 0.94, 14, 0.17, white, plastic, nil, 8)
-		ring("EggBead", 2.58, 0.30, 8, 0.11, white, plastic, {}, 20)
-		ring("EggScallop", 2.68, 0.21, 6, 0.1, light(0.5), plastic, {}, 10)
+		ring("EggBead", 2.40, 0.36, 8, 0.11, white, plastic, {}, 20)
+		ring("EggScallop", 2.50, 0.25, 6, 0.1, light(0.5), plastic, {}, 10)
+		-- v8.45: росток на макушке («луговое» яйцо)
+		P("ball", "EggSproutStem", Vector3.new(0, 2.56, 0), Vector3.new(0.09, 0.16, 0.09), Color3.fromHex("#3F9B4A"), plastic, {})
+		P("ball", "EggSproutLeaf", Vector3.new(-0.17, 2.61, 0), Vector3.new(0.32, 0.11, 0.16), Color3.fromHex("#5BC462"), plastic, { rot = CFrame.Angles(0, 0, math.rad(28)) })
+		P("ball", "EggSproutLeaf", Vector3.new(0.17, 2.61, 0), Vector3.new(0.32, 0.11, 0.16), Color3.fromHex("#48AE52"), plastic, { rot = CFrame.Angles(0, 0, math.rad(-28)) })
 		gloss(-0.38, 2.08, -0.52, 0.34, 0.62, 0.45)
 		gloss(-0.52, 1.64, -0.6, 0.16, 0.28, 0.5)
 		for _, s in ipairs({ { -26, 30 }, { 28, -28 }, { 4, 112 }, { -30, -104 }, { 44, 70 } }) do spark(s[1], s[2], 0.13, white) end
@@ -788,9 +809,9 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		local wave = Color3.fromHex("#FFF3DC")
 		local silver = Color3.fromHex("#D5DDEA")
 		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.12, 2.12), silver, metal, { shadow = true })
-		P("cyl", "EggBand", Vector3.new(0, 1.80, 0), Vector3.new(0.16, 1.54, 1.54), silver, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 1.75, 0), Vector3.new(0.16, 1.62, 1.62), silver, metal, { shadow = true })
 		ring("EggBead", 0.7, 1.07, 16, 0.12, white, plastic, nil, 0)
-		ring("EggBead", 1.80, 0.78, 12, 0.1, white, plastic, nil, 15)
+		ring("EggBead", 1.75, 0.82, 12, 0.1, white, plastic, nil, 15)
 		for _, side in ipairs({ -1, 1 }) do
 			for row = 0, 1 do
 				for i = 0, 8 do
@@ -805,7 +826,7 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		for _, b in ipairs({ { 28, 0, 0.16 }, { -22, 26, 0.13 }, { 34, -50, 0.12 }, { -18, -28, 0.11 }, { 10, 62, 0.12 }, { -10, -66, 0.1 }, { 44, 20, 0.09 }, { 50, -16, 0.08 } }) do
 			P("ball", "EggBubble", surf(b[1], b[2], 0.97), Vector3.new(b[3] * 2, b[3] * 2, b[3] * 1.4), light(0.6), glass, { transparency = 0.15 })
 		end
-		P("ball", "EggTipGem", Vector3.new(0, 2.66, 0), Vector3.new(0.3, 0.26, 0.3), white, metal, {})
+		P("ball", "EggTipGem", Vector3.new(0, 2.46, 0), Vector3.new(0.3, 0.26, 0.3), white, metal, {})
 		gem(8, 180, 0.34, light(0.4), neon, "EggGem", 1.02)
 		gloss(-0.38, 2.12, -0.5, 0.32, 0.6, 0.45)
 		gloss(-0.52, 1.68, -0.58, 0.15, 0.26, 0.5)
@@ -817,9 +838,9 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		local cyan = Color3.fromHex("#7AF0FF")
 		local lemon = Color3.fromHex("#FFF3A8")
 		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.14, 2.14), gold, metal, { shadow = true })
-		P("cyl", "EggBand", Vector3.new(0, 1.80, 0), Vector3.new(0.18, 1.54, 1.54), gold, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 1.75, 0), Vector3.new(0.18, 1.62, 1.62), gold, metal, { shadow = true })
 		ring("EggBead", 0.7, 1.07, 18, 0.11, white, plastic, nil, 0)
-		ring("EggBead", 1.80, 0.78, 12, 0.1, lemon, neon, nil, 15)
+		ring("EggBead", 1.75, 0.82, 12, 0.1, lemon, neon, nil, 15)
 		for _, side in ipairs({ -1, 1 }) do
 			for i = 0, 5 do
 				local lat = -16 + i * 11
@@ -836,8 +857,12 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		gem(-24, 180, 0.34, cyan, neon, "EggGem")
 		gem(44, 30, 0.22, pink, neon, "EggGem")
 		gem(44, -30, 0.22, cyan, neon, "EggGem")
-		P("ball", "EggTipGem", Vector3.new(0, 2.64, 0), Vector3.new(0.3, 0.26, 0.3), gold, neon, {})
-		ring("EggTipBead", 2.60, 0.28, 6, 0.12, pink, neon, nil, 30)
+		P("ball", "EggTipGem", Vector3.new(0, 2.44, 0), Vector3.new(0.3, 0.26, 0.3), gold, neon, {})
+		ring("EggTipBead", 2.42, 0.33, 6, 0.12, pink, neon, nil, 30)
+		-- v8.45: звёздная пыль («звёздно-кристальное» яйцо)
+		for _, st in ipairs({ { 34, 18 }, { 30, 76 }, { 38, -68 }, { 44, 128 }, { 46, -128 }, { 52, 44 } }) do
+			gem(st[1], st[2], 0.16, lemon, neon, "EggStar", 1.05)
+		end
 		gloss(-0.38, 2.14, -0.48, 0.3, 0.56, 0.5)
 		for _, s in ipairs({ { -30, 36 }, { 30, -30 }, { 4, 112 }, { -36, -108 }, { 52, 60 }, { -48, 116 } }) do spark(s[1], s[2], 0.15, lemon) end
 	elseif kind == "Legendary" then
@@ -846,10 +871,10 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		local fire = Color3.fromHex("#FF5A2A")
 		local lemon = Color3.fromHex("#FFE45C")
 		local ruby = Color3.fromHex("#E8264F")
-		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.13, 2.13), ruby, metal, { shadow = true })
-		P("cyl", "EggBand", Vector3.new(0, 1.80, 0), Vector3.new(0.18, 1.54, 1.54), gold, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.14, 2.14), ruby, metal, { shadow = true })
+		P("cyl", "EggBand", Vector3.new(0, 1.75, 0), Vector3.new(0.18, 1.62, 1.62), ruby, metal, { shadow = true })
 		ring("EggBead", 0.7, 1.07, 16, 0.12, lemon, neon, nil, 0)
-		ring("EggBead", 1.80, 0.78, 12, 0.1, gold, metal, nil, 15)
+		ring("EggBead", 1.75, 0.82, 12, 0.1, gold, metal, nil, 15)
 		for _, bt in ipairs({ { -0.03, 1.72, 24, 0.34, 0.6 }, { 0.05, 1.38, -32, 0.34, 0.64 }, { -0.02, 1.04, 24, 0.32, 0.56 }, { 0.03, 0.74, -20, 0.26, 0.4 } }) do
 			P("block", "EggBolt", Vector3.new(bt[1], bt[2], frontZ(bt[1], bt[2]) - 0.04), Vector3.new(bt[4], bt[5], 0.14), lemon, neon,
 				{ rot = CFrame.Angles(0, 0, math.rad(bt[3])) })
@@ -864,9 +889,9 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 			P("block", "EggFin", Vector3.new(sx * 1.16, 1.5, 0.1), Vector3.new(0.66, 0.36, 0.5), fire, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 32)), transparency = 0.1 })
 			P("block", "EggFin", Vector3.new(sx * 1.34, 1.0, 0.14), Vector3.new(0.5, 0.28, 0.42), lemon, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 40)), transparency = 0.2 })
 		end
-		P("ball", "EggFlame", Vector3.new(0, 2.72, 0), Vector3.new(0.46, 0.8, 0.46), fire, neon, {})
-		P("ball", "EggFlame", Vector3.new(0.2, 2.58, 0), Vector3.new(0.28, 0.5, 0.28), lemon, neon, {})
-		P("ball", "EggFlame", Vector3.new(-0.2, 2.54, 0), Vector3.new(0.26, 0.46, 0.26), fire, neon, {})
+		P("ball", "EggFlame", Vector3.new(0, 2.52, 0), Vector3.new(0.46, 0.8, 0.46), fire, neon, {})
+		P("ball", "EggFlame", Vector3.new(0.2, 2.38, 0), Vector3.new(0.28, 0.5, 0.28), lemon, neon, {})
+		P("ball", "EggFlame", Vector3.new(-0.2, 2.34, 0), Vector3.new(0.26, 0.46, 0.26), fire, neon, {})
 		gloss(-0.38, 2.14, -0.5, 0.3, 0.56, 0.5)
 		for _, s in ipairs({ { -34, 30 }, { 34, -28 }, { 6, 112 }, { -36, -110 }, { 52, 64 }, { -54, 72 }, { 2, 150 }, { 40, 120 } }) do spark(s[1], s[2], 0.18, lemon) end
 	elseif kind == "Vip" then
@@ -878,12 +903,12 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		local lemon = Color3.fromHex("#FFF0B0")
 		if half == "full" then
 			-- неоновая аура вокруг VIP-яйца (только целое яйцо; в анимации её заменяет вспышка)
-			P("ball", "EggAura", Vector3.new(0, 1.42, 0), Vector3.new(3.05, 3.35, 3.05), Color3.fromHex("#FFE066"), neon, { transparency = 0.84 })
+			P("ball", "EggAura", Vector3.new(0, 1.32, 0), Vector3.new(3.05, 3.2, 3.05), Color3.fromHex("#FFE066"), neon, { transparency = 0.84 })
 		end
-		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.14, 2.14), lemon, neon, {})
-		P("cyl", "EggBand", Vector3.new(0, 1.80, 0), Vector3.new(0.18, 1.54, 1.54), lemon, neon, {})
+		P("cyl", "EggBand", Vector3.new(0, 0.7, 0), Vector3.new(0.22, 2.14, 2.14), white, neon, {})
+		P("cyl", "EggBand", Vector3.new(0, 1.75, 0), Vector3.new(0.18, 1.62, 1.62), white, neon, {})
 		ring("EggBead", 0.7, 1.07, 18, 0.11, white, neon, nil, 0)
-		ring("EggBead", 1.80, 0.77, 12, 0.1, cyan, neon, nil, 15)
+		ring("EggBead", 1.75, 0.82, 12, 0.1, cyan, neon, nil, 15)
 		gem(-16, 0, 0.7, ruby, neon, "EggRuby")
 		gem(16, 46, 0.4, white, neon, "EggGem")
 		gem(16, -46, 0.4, white, neon, "EggGem")
@@ -899,19 +924,43 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 			P("block", "EggWing", Vector3.new(sx * 1.02, 1.90, 0.14), Vector3.new(0.66, 0.34, 0.5), cyan, neon, { rot = CFrame.Angles(0, 0, math.rad(sx * 12)), transparency = 0.25 })
 		end
 		-- гало из бусин вокруг макушки
-		ring("EggHaloBead", 2.66, 0.46, 12, 0.13, lemon, neon, nil, 0)
-		-- корона (под высоту яйца 2.8)
-		P("cyl", "EggCrown", Vector3.new(0, 2.92, 0), Vector3.new(0.2, 0.92, 0.92), gold, metal, { shadow = true })
+		ring("EggHaloBead", 2.46, 0.36, 12, 0.13, lemon, neon, nil, 0)
+		-- корона (под высоту яйца 2.6)
+		P("cyl", "EggCrown", Vector3.new(0, 2.72, 0), Vector3.new(0.2, 0.92, 0.92), gold, metal, { shadow = true })
 		for _, a in ipairs({ 0, 72, 144, 216, 288 }) do
 			local ra = math.rad(a)
-			P("ball", "EggCrownSpike", Vector3.new(math.sin(ra) * 0.36, 3.16, -math.cos(ra) * 0.36), Vector3.new(0.24, 0.24, 0.24), gold, neon, {})
+			P("ball", "EggCrownSpike", Vector3.new(math.sin(ra) * 0.36, 2.96, -math.cos(ra) * 0.36), Vector3.new(0.24, 0.24, 0.24), gold, neon, {})
 		end
-		P("ball", "EggCrownSpike", Vector3.new(0, 3.30, 0), Vector3.new(0.36, 0.36, 0.36), gold, neon, {})
-		P("ball", "EggCrownGem", Vector3.new(0, 2.94, -0.46), Vector3.new(0.22, 0.22, 0.22), ruby, neon, {})
+		P("ball", "EggCrownSpike", Vector3.new(0, 3.10, 0), Vector3.new(0.36, 0.36, 0.36), gold, neon, {})
+		P("ball", "EggCrownGem", Vector3.new(0, 2.74, -0.46), Vector3.new(0.22, 0.22, 0.22), ruby, neon, {})
 		gloss(-0.4, 2.16, -0.5, 0.3, 0.56, 0.5)
 		for _, s in ipairs({ { -32, 34 }, { 32, -30 }, { 6, 112 }, { -34, -110 }, { 50, 62 }, { -52, 70 }, { -4, 150 }, { 48, 124 }, { -46, 96 }, { 20, 78 } }) do
 			spark(s[1], s[2], 0.2, white)
 		end
+	elseif kind == "Season1" then
+		-- v8.45: СЕЗОННОЕ «Звёздное яйцо» — ночное небо: градиент индиго→фиолет→лаванда,
+		-- золотой месяц-серп, созвездие из звёзд-ромбов, искры и комета
+		local goldC = Color3.fromHex("#FFD24A")
+		local paleC = Color3.fromHex("#FFF3C4")
+		local cyanC = Color3.fromHex("#8FE9FF")
+		-- месяц-серп в верхней части переда (золотой диск + вырез цветом скорлупы)
+		P("ball", "EggMoon", surf(34, 0, 1.035), Vector3.new(0.46, 0.52, 0.16), goldC, neon, {})
+		P("ball", "EggMoonCut", surf(34, 0, 1.06) + Vector3.new(0.12, 0.03, 0), Vector3.new(0.36, 0.42, 0.14), Color3.fromHex("#8E7CE0"), neon, {})
+		-- звёзды-ромбы (созвездие)
+		for _, st in ipairs({ { 12, 44, 0.24 }, { 22, -36, 0.2 }, { -14, 30, 0.22 }, { -22, -44, 0.18 }, { 4, 96, 0.2 }, { 28, 150, 0.22 }, { -10, 180, 0.24 }, { -28, 100, 0.16 }, { 44, 60, 0.18 }, { 40, -110, 0.18 }, { -34, 160, 0.16 }, { 8, -96, 0.18 } }) do
+			gem(st[1], st[2], st[3], if st[1] > 30 then cyanC else paleC, neon, "EggStar", 1.05)
+		end
+		-- мелкие искры-звёзды
+		for _, s in ipairs({ { 0, 0 }, { 18, 68 }, { -20, 60 }, { 36, -140 }, { -6, -150 }, { 48, 10 }, { -40, -20 }, { 14, 120 }, { -26, 130 }, { 30, 20 }, { -12, -70 }, { 52, 90 }, { 6, 160 }, { -46, 70 } }) do
+			spark(s[1], s[2], 0.12, paleC)
+		end
+		-- комета: ядро и хвост из трёх шариков
+		P("ball", "EggCometHead", surf(-8, 46, 1.04), Vector3.new(0.26, 0.26, 0.14), goldC, neon, {})
+		P("ball", "EggCometTail", surf(-13, 52, 1.035), Vector3.new(0.2, 0.2, 0.12), paleC, neon, {})
+		P("ball", "EggCometTail", surf(-18, 58, 1.03), Vector3.new(0.15, 0.15, 0.1), paleC, neon, {})
+		P("ball", "EggCometTail", surf(-23, 64, 1.025), Vector3.new(0.1, 0.1, 0.1), cyanC, neon, {})
+		gloss(-0.38, 1.9, -0.5, 0.3, 0.56, 0.5)
+		P("ball", "EggTipGem", Vector3.new(0, 2.46, 0), Vector3.new(0.28, 0.24, 0.28), paleC, neon, {})
 	end
 
 	-- 3) ТРЕЩИНЫ (4 группы, по очереди в анимации открытия): крест-накрест
