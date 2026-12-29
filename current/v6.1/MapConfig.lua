@@ -24,7 +24,7 @@
 
 local MapConfig = {}
 
-MapConfig.Version = "8.40-dna-reactor-and-slow-research"
+MapConfig.Version = "8.41-clean-ui-big-inventory-egg"
 MapConfig.Seed = 20261219
 
 -- ═══════════════════════════════════════════════════════════════
@@ -831,7 +831,7 @@ MapConfig.Slots = {
 --  уровень +10% за ур. (до 25), исследования +2% за технологию (≤ +20%); см. v8.33–v8.36.
 -- ═══════════════════════════════════════════════════════════════
 MapConfig.Pets = {
-	Version = "v8.40-dna-reactor-and-slow-research",
+	Version = "v8.41-clean-ui-big-inventory-egg",
 	RenderMode = "client",       -- "client" (модели строит MapClientFX)
 	StoreName = "PetFactory_Pets_v1",
 

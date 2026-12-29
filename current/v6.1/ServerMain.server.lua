@@ -700,6 +700,7 @@ do
 		end
 		k.box(0, FY + 0.14, 2.53, 20.7, 0.2, 0.1, accent, plastic, "EggRiserKick")
 
+		-- v8.41: подписи-цены над яйцами убраны (BillboardGui не создаются).
 		-- v8.27: пять яиц-витрин — по одному на каждую ступень редкости
 		-- (Обычное/Common, Редкое/Rare, Премиум/Epic, Легендарное/Legendary,
 		-- VIP/Mythical): цвета, названия и цены — из MapConfig.Thresholds.Eggs;
@@ -710,10 +711,6 @@ do
 			k.cyl(xp, 2.47, 3.5, 2.6, 0.4, deep, plastic, "EggPedestalBase", { shadow = true })
 			k.cyl(xp, 2.895, 3.5, 2.2, 0.45, lighten(egg.color, 0.05), plastic, "EggPedestalCup", { shadow = true })
 			buildPetEgg(k, xp, egg, i)
-			-- Подпись над яйцом: невидимая деталь + BillboardGui (смещение 1.6 вверх).
-			local tall = egg.id == "Vip" or egg.id == "Legendary"
-			local labelPart = k.box(xp, if tall then 5.6 else 5.05, 3.5, 0.4, 0.4, 0.4, eggCream, plastic, "EggLabel", { transparency = 1 })
-			MapBuilder.billboard(labelPart, string.format("%s\n%s $", string.upper(egg.name), fmtPrice(egg.price)), egg.color, 70)
 		end
 		-- v8.27: точка меню киоска — у прилавка с яйцами (перед кассой). Клиент
 		-- (MapClientFX) сам открывает меню покупки, когда игрок подходит к ней.
@@ -820,8 +817,6 @@ do
 			k.ball(x, y0 + 1.95, 2.48, Vector3.new(0.62, 0.44, 0.3), fur, plastic, "CatMuzzle")
 			k.ball(x, y0 + 2.02, 2.33, 0.16, pink, plastic, "CatNose")
 			k.ball(x + 1.05, y0 + 0.72, 3.85, 0.62, ginger, plastic, "CatTail")
-			local lbl = k.box(x, 4.75, 3.5, 0.4, 0.4, 0.4, fur, plastic, "PetLabel", { transparency = 1 })
-			MapBuilder.billboard(lbl, "КОТИК\nЖДЁТ ХОЗЯИНА", Color3.fromHex("#FFB36B"), 70)
 		end
 
 		-- ЩЕНОК (золотистый, в центре)
@@ -839,8 +834,6 @@ do
 			end
 			k.cyl(x, y0 + 1.42, 3.28, 1.79, 0.28, accent, plastic, "DogCollar")
 			k.ball(x + 0.95, y0 + 1.45, 3.9, Vector3.new(0.5, 0.62, 0.5), tan, plastic, "DogTail")
-			local lbl = k.box(x, 4.75, 3.5, 0.4, 0.4, 0.4, fur, plastic, "PetLabel", { transparency = 1 })
-			MapBuilder.billboard(lbl, "ЩЕНОК\nЖДЁТ ХОЗЯИНА", Color3.fromHex("#FFD36E"), 70)
 		end
 
 		-- ПОПУГАЙ (бирюзовый, справа)
@@ -865,8 +858,6 @@ do
 			for i, col in tailCols do
 				k.box(x - 0.3 + (i - 1) * 0.3, y0 + 0.55, 4.18, 0.3, 1.5, 0.12, col, plastic, "ParrotTail", { rot = CFrame.Angles(math.rad(-25), 0, 0) })
 			end
-			local lbl = k.box(x, 4.75, 3.5, 0.4, 0.4, 0.4, fur, plastic, "PetLabel", { transparency = 1 })
-			MapBuilder.billboard(lbl, "ПОПУГАЙ\nЖДЁТ ХОЗЯИНА", Color3.fromHex("#5EEAD4"), 70)
 		end
 
 		-- прилавок: переноска для питомца
@@ -893,9 +884,6 @@ do
 			-- Невидимая деталь на передней грани сундука; KioskService вешает
 			-- на неё ProximityPrompt и открывает клиенту витрину продажи.
 			k.box(cx, CT + 0.95, -5.42, 0.5, 0.5, 0.2, accent, plastic, "PetSellPoint", { transparency = 1 })
-			local sellLbl = k.box(cx, 5.35, -5.3, 0.4, 0.4, 0.4, fur, plastic, "PetSellLabel", { transparency = 1 })
-			local sellBb = MapBuilder.billboard(sellLbl, "СКУПКА ПИТОМЦЕВ\nПродать · +монеты", Color3.fromHex("#FFD36E"), 70)
-			sellBb.StudsOffset = Vector3.new(0, 0, 0)
 		end
 		-- весы
 		do
@@ -990,18 +978,6 @@ do
 		for i = 1, 4 do
 			k.cyl(xs[i], 2.2, 3.5, 3.4, 0.44, deep, plastic, "UpgPedestalBase", { shadow = true })
 			k.cyl(xs[i], 2.5, 3.5, 2.7, 0.18, accent, plastic, "UpgPedestalTop", { shadow = true })
-		end
-		local labels = {
-			{ "БУСТ +5%\n1 000 $", cyanC },
-			{ "ДНК +10%\n2 500 $", greenC },
-			{ "VIP +20%\n100 000 $", goldC },
-			{ "РАКЕТА\n1 200 ₽", pinkC },
-		}
-		for i = 1, 4 do
-			local lp = k.box(xs[i], 4.45, 2.0, 0.4, 0.4, 0.4, cream, plastic, "UpgLabel", { transparency = 1 })
-			local bb = MapBuilder.billboard(lp, labels[i][1], labels[i][2], 70)
-			bb.Size = UDim2.fromOffset(128, 60)
-			bb.StudsOffset = Vector3.new(0, 0.9, 0)
 		end
 
 		-- 1) Буст исследования: колба с голубой жидкостью и пузырями
@@ -1099,18 +1075,6 @@ do
 		for i = 1, 4 do
 			k.cyl(xs[i], 2.2, 3.5, 3.4, 0.44, deep, plastic, "WpnPedestalBase", { shadow = true })
 			k.cyl(xs[i], 2.5, 3.5, 2.7, 0.18, accent, plastic, "WpnPedestalTop", { shadow = true })
-		end
-		local labels = {
-			{ "БИТА\n500 $", batC },
-			{ "РУКА\n750 $", handC },
-			{ "БАНАН\n400 $", peelC },
-			{ "МОЛОТОК\n1 000 $", mintC },
-		}
-		for i = 1, 4 do
-			local lp = k.box(xs[i], 4.45, 2.0, 0.4, 0.4, 0.4, cream, plastic, "WpnLabel", { transparency = 1 })
-			local bb = MapBuilder.billboard(lp, labels[i][1], labels[i][2], 70)
-			bb.Size = UDim2.fromOffset(128, 60)
-			bb.StudsOffset = Vector3.new(0, 0.9, 0)
 		end
 
 		-- 1) Надувная бита: рукоять-цилиндр и толстый дутый ствол с шариком-кончиком, наискось

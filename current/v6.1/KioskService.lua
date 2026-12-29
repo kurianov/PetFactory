@@ -295,7 +295,7 @@ function KioskService.TakePet(player: Player, petId: any): (boolean, string)
 	local held = PetService.GetHeld(player)
 	local pet = type(held) == "table" and held.pet or nil
 	if pet then
-		notify(player, true, "place", string.format("В руках: %s «%s» [%s].\nПодойдите к свободному месту и нажмите E.", tostring(pet.name), PetService.GetPetTitle(pet), tostring(pet.r)), pet.r)
+		notify(player, true, "place", string.format("В руках: %s [%s].\nПодойдите к свободному месту и нажмите E.", PetService.GetPetTitle(pet), tostring(pet.r)), pet.r)
 	end
 	return true, "ok"
 end
@@ -354,13 +354,13 @@ function KioskService.OpenEgg(player: Player): (any?, string?)
 	if kioskEvent and player.Parent then
 		kioskEvent:FireClient(player, "hatched", {
 			rarity = pet.r, eggName = egg.name, eggId = egg.id,
-			pet = { id = pet.id, name = pet.name, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct, season = pet.season },
+			pet = { id = pet.id, sp = pet.sp, r = pet.r, lvl = pet.lvl, title = title, pct = wholePct, season = pet.season },
 			bagCount = #PetService.GetBag(player),
 		})
 	end
 	PetService.AddQuestProgress(player, "hatch", 1) -- v8.34: задание «Открой яйца»
-	print(string.format("[KioskService] %s открыл яйцо «%s» → %s «%s» [%s]%s %d%% (в инвентарь, id %s)",
-		player.Name, egg.name, pet.name, title, pet.r, if pet.season then (" сезон " .. tostring(pet.season)) else "", wholePct, tostring(pet.id)))
+	print(string.format("[KioskService] %s открыл яйцо «%s» → %s [%s]%s %d%% (в инвентарь, id %s)",
+		player.Name, egg.name, title, pet.r, if pet.season then (" сезон " .. tostring(pet.season)) else "", wholePct, tostring(pet.id)))
 	return pet, nil
 end
 
@@ -392,10 +392,10 @@ function KioskService.PlaceHeld(player: Player, factory: any, slot: any): (any?,
 	PetService.AddQuestProgress(player, "place", 1) -- v8.34: задание «Поставь питомцев на места»
 	local title = PetService.GetPetTitle(pet)
 	local pct = PetService.GetPetProductivity(pet, PetService.GetResearchBonus(player))
-	notify(player, true, "place", string.format("%s «%s» [%s] %d%% занял место: %s, %d.\nДоход цеха: %s!",
-		tostring(pet.name), title, tostring(pet.r), math.floor(pct + 0.5), LAB_RU[factory] or factory, slot, incomeRateText(player, factory)), pet.r)
-	print(string.format("[KioskService] %s поставил из рук: %s «%s» [%s] → %s, место %d (%s)",
-		player.Name, tostring(pet.name), title, tostring(pet.r), factory, slot, incomeRateText(player, factory)))
+	notify(player, true, "place", string.format("%s [%s] %d%% занял место: %s, %d.\nДоход цеха: %s!",
+		title, tostring(pet.r), math.floor(pct + 0.5), LAB_RU[factory] or factory, slot, incomeRateText(player, factory)), pet.r)
+	print(string.format("[KioskService] %s поставил из рук: %s [%s] → %s, место %d (%s)",
+		player.Name, title, tostring(pet.r), factory, slot, incomeRateText(player, factory)))
 	return pet, "ok"
 end
 
@@ -430,10 +430,10 @@ function KioskService.UnplacePet(player: Player, factory: any, slot: any): (any?
 	if type(held) == "table" and held.kind == "pet" then
 		tail = "возвращён в инвентарь; в руках остался прежний питомец."
 	end
-	notify(player, true, "place", string.format("%s «%s» [%s] снят с места (%s, %d) и %s",
-		tostring(pet.name), title, tostring(pet.r), LAB_RU[factory] or factory, slot, tail), pet.r)
-	print(string.format("[KioskService] %s снял с места: %s «%s» [%s] ← %s, место %d (в инвентарь, id %s)",
-		player.Name, tostring(pet.name), title, tostring(pet.r), factory, slot, tostring(pet.id)))
+	notify(player, true, "place", string.format("%s [%s] снят с места (%s, %d) и %s",
+		title, tostring(pet.r), LAB_RU[factory] or factory, slot, tail), pet.r)
+	print(string.format("[KioskService] %s снял с места: %s [%s] ← %s, место %d (в инвентарь, id %s)",
+		player.Name, title, tostring(pet.r), factory, slot, tostring(pet.id)))
 	return pet, "ok"
 end
 
@@ -468,9 +468,9 @@ function KioskService.SellPet(player: Player, factory: any, slot: any): (boolean
 	stats.coinsPaid += price
 	PetService.AddQuestProgress(player, "sell", 1) -- v8.34: задание «Продай питомцев»
 	local title = PetService.GetPetTitle(removed)
-	notify(player, true, "sell", string.format("Продан %s «%s» → +%s $", title, tostring(removed.name), fmt(price)), removed.r)
-	print(string.format("[KioskService] %s продал %s «%s» [%s] за %s $", player.Name,
-		tostring(removed.name), title, tostring(removed.r), fmt(price)))
+	notify(player, true, "sell", string.format("Продан %s [%s] → +%s $", title, tostring(removed.r), fmt(price)), removed.r)
+	print(string.format("[KioskService] %s продал %s [%s] за %s $", player.Name,
+		title, tostring(removed.r), fmt(price)))
 	return true, "ok", price
 end
 
@@ -530,8 +530,8 @@ function KioskService.UpgradePet(player: Player, factory: any, slot: any): (bool
 	end
 	local after = PetService.GetPet(player, factory, slot)
 	local pct = PetService.GetPetProductivity(after, PetService.GetResearchBonus(player), PetService.GetBoostMult(player))
-	notify(player, true, "bio", string.format("%s «%s» — уровень %d! +10%% к производительности, теперь %d%%.",
-		tostring(after.name), PetService.GetPetTitle(after), after.lvl, math.floor(pct + 0.5)), after.r)
+	notify(player, true, "bio", string.format("%s — уровень %d! +10%% к производительности, теперь %d%%.",
+		PetService.GetPetTitle(after), after.lvl, math.floor(pct + 0.5)), after.r)
 	return true, "ok"
 end
 
@@ -572,8 +572,8 @@ function KioskService.EvolvePet(player: Player, factory: any, slot: any): (boole
 	local after = PetService.GetPet(player, factory, slot)
 	PetService.AddQuestProgress(player, "evolve", 1) -- v8.34: задание «Эволюционируй питомца»
 	local pct = PetService.GetPetProductivity(after, PetService.GetResearchBonus(player), PetService.GetBoostMult(player))
-	notify(player, true, "bio", string.format("Эволюция! %s «%s» → [%s] «%s» · +10%%, теперь %d%%.",
-		tostring(after.name), PetService.GetPetTitle(after), tostring(after.r), PetService.GetPetTitle(after), math.floor(pct + 0.5)), after.r)
+	notify(player, true, "bio", string.format("Эволюция! %s → [%s] %s · +10%%, теперь %d%%.",
+		PetService.GetPetTitle(pet), tostring(after.r), PetService.GetPetTitle(after), math.floor(pct + 0.5)), after.r)
 	return true, "ok"
 end
 
@@ -660,10 +660,10 @@ function KioskService.BuyBoost(player: Player, id: any): (boolean, string)
 			return false, tostring(why)
 		end
 		stats.coinsSpent += price
-		notify(player, true, "shop", string.format("ДНК-улучшение: %s «%s» получил +%d%% к производительности навсегда!",
-			tostring(pet.name), PetService.GetPetTitle(pet), CFG.DnaUpgradeBonusPct or 10), pet.r)
-		print(string.format("[KioskService] %s купил ДНК-улучшение: %s «%s» [%s] за %s $", player.Name,
-			tostring(pet.name), PetService.GetPetTitle(pet), tostring(pet.r), fmt(price)))
+		notify(player, true, "shop", string.format("ДНК-улучшение: %s получил +%d%% к производительности навсегда!",
+			PetService.GetPetTitle(pet), CFG.DnaUpgradeBonusPct or 10), pet.r)
+		print(string.format("[KioskService] %s купил ДНК-улучшение: %s [%s] за %s $", player.Name,
+			PetService.GetPetTitle(pet), tostring(pet.r), fmt(price)))
 		return true, "ok"
 	end
 
@@ -1309,8 +1309,8 @@ function KioskService.SetCompanion(player: Player, petId: any): (boolean, string
 	end
 	local comp = MapConfig.Companion or {}
 	companionFrac[player.UserId] = 0
-	notify(player, true, "companion", string.format("Спутник: %s «%s» [%s] теперь летает рядом и каждые %d с находит пылинку: +%d $ и +%d ДНК.",
-		tostring(pet.name), PetService.GetPetTitle(pet), tostring(pet.r), comp.Period or 8, comp.Coins or 12, comp.Dna or 1), pet.r)
+	notify(player, true, "companion", string.format("Спутник: %s [%s] теперь летает рядом и каждые %d с находит пылинку: +%d $ и +%d ДНК.",
+		PetService.GetPetTitle(pet), tostring(pet.r), comp.Period or 8, comp.Coins or 12, comp.Dna or 1), pet.r)
 	return true, "ok"
 end
 
@@ -1732,7 +1732,7 @@ function KioskService.start(mapFolder: Instance?)
 							companionFrac[pl.UserId] = frac
 							stats.pixies += 1
 							if kioskEvent and pl.Parent then
-								kioskEvent:FireClient(pl, "companionPixie", { coins = coins, dna = dna, name = tostring(pet.name) })
+								kioskEvent:FireClient(pl, "companionPixie", { coins = coins, dna = dna, name = PetService.GetPetTitle(pet) })
 							end
 						else
 							companionFrac[pl.UserId] = frac

@@ -714,9 +714,11 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 	-- Сначала базовая поза над падом: все детали строятся ОТ body.CFrame,
 	-- иначе они остались бы стоять на нуле, пока тело переезжает.
 	-- v8.40: питомец в реакторе плавает внутри колбы (чуть ниже её центра).
+	-- v8.41: baseCF без поворота детали-колбы (цилиндр повёрнут — питомец лежал
+	-- на боку); теперь питомец стоит вертикально и медленно поворачивается вокруг оси Y.
 	local baseCF
 	if inReactor then
-		baseCF = CFrame.new(pad.Position + Vector3.new(0, -0.55, 0)) * pad.CFrame.Rotation
+		baseCF = CFrame.new(pad.Position + Vector3.new(0, -0.55, 0))
 	else
 		baseCF = pad.CFrame * CFrame.new(0, pad.Size.Y * 0.5 + 1.4, 0)
 	end
@@ -808,24 +810,6 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 		end
 	end
 
-	-- Имя, уровень, название ступени эволюции и производительность % — BillboardGui.
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "PetNameGui"
-	bb.Size = UDim2.fromOffset(170, 56)
-	bb.StudsOffset = Vector3.new(0, 2.3 + 0.3 * stage, 0)
-	bb.AlwaysOnTop = false
-	bb.MaxDistance = SETTINGS.BillboardFarDistance
-	local tl = Instance.new("TextLabel")
-	tl.Size = UDim2.fromScale(1, 1)
-	tl.BackgroundTransparency = 1
-	tl.TextScaled = true
-	tl.Font = Enum.Font.Gotham
-	tl.TextColor3 = rar.color
-	tl.TextStrokeTransparency = 0.4
-	tl.Text = string.format("%s · Ур.%d\n%s · %d%%", tostring(pet.name), lvl, title, math.floor(pct + 0.5))
-	tl.Parent = bb
-	bb.Parent = body
-
 	model.PrimaryPart = body
 	model:SetAttribute("IsPet", true)
 	model:SetAttribute("Phase", math.random() * math.pi * 2)
@@ -833,22 +817,9 @@ local function buildPetModel(ownerUserId: number, factory: string, slot: number,
 	model.Parent = plot -- под LOD участка: сводка/выгрузка гасит BillboardGui
 	petModels[model] = baseCF
 
-	-- Переименование — только СВОИМ питомцем и только пресет (сервер
-	-- проверяет владельца и rate-limit; свободного текста нет).
-	if ownerUserId == player.UserId then
-		local cd = Instance.new("ClickDetector")
-		cd.MaxActivationDistance = 10
-		cd.Parent = body
-		cd.MouseClick:Connect(function()
-			local remotes = PetReplicatedStorage:FindFirstChild("PetFactoryRemotes")
-			local ev = remotes and remotes:FindFirstChild("PetEvent")
-			if ev then ev:FireServer("rerollName", factory, slot) end
-		end)
-	end
-
 	-- Pop-in: маленький шарик вырастает до полного размера (ступень эволюции
-	-- задаёт итоговый масштаб: 0.94 … 1.34).
-	local finalScale = 0.94 + 0.10 * stage
+	-- задаёт итоговый масштаб; v8.41: питомцы крупнее — 1.22 … 1.54).
+	local finalScale = 1.22 + 0.08 * stage
 	model:ScaleTo(0.05)
 	task.spawn(function()
 		for i = 1, 10 do
@@ -893,8 +864,8 @@ local function applyRoster(userId: number, json: any)
 			end
 			local key = petKey(userId, factory, slot)
 			local existing = builtByKey[key]
-			local sig = pet and string.format("%s|%s|%s|%s|%s|%s|%s|%s",
-				tostring(pet.name), tostring(pet.sp), tostring(pet.r), tostring(pet.lvl), tostring(bonus),
+			local sig = pet and string.format("%s|%s|%s|%s|%s|%s|%s",
+				tostring(pet.sp), tostring(pet.r), tostring(pet.lvl), tostring(bonus),
 				tostring(pet.bonus), tostring(mult), tostring(pet.r)) or ""
 			if pet and (not existing or builtSig[key] ~= sig) then
 				if existing then
@@ -941,39 +912,12 @@ local function reactorFor(plot: Model)
 	local lab = findUpgradeLab(plot)
 	if not lab then return nil end
 	local body = lab:FindFirstChild("UpgradeFlaskBody")
-	local plinth = lab:FindFirstChild("UpgradeFlaskPlinth")
-	local dome = lab:FindFirstChild("UpgradeFlaskDome")
 	local liquid = lab:FindFirstChild("UpgradeFlaskLiquid")
 	local meniscus = lab:FindFirstChild("UpgradeFlaskMeniscus")
 	local fv = lab:FindFirstChild("InteriorReferenceFrame")
 	if not (body and body:IsA("BasePart") and fv and fv:IsA("CFrameValue")) then return nil end
-	-- Табличка-статус у основания реактора (BillboardGui — не BasePart, бюджет не растёт).
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "ReactorStatusGui"
-	bb.Size = UDim2.fromOffset(300, 84)
-	-- Купол (Ball) не повёрнут: (0, −3.9, −4.6) от его центра (0, 7.95, 11) —
-	-- это (0, 4.05, 6.4) в осях цеха: перед колбой, над плинтом.
-	bb.StudsOffset = Vector3.new(0, -3.9, -4.6)
-	-- Всегда поверх геометрии: табличка-подсказка у реактора не должна
-	-- пропадать за стеклом колбы или фигурой игрока.
-	bb.AlwaysOnTop = true
-	bb.MaxDistance = 95
-	local tl = Instance.new("TextLabel")
-	tl.Name = "Text"
-	tl.Size = UDim2.fromScale(1, 1)
-	tl.BackgroundTransparency = 1
-	tl.Font = Enum.Font.GothamBold
-	tl.TextScaled = true
-	tl.TextWrapped = true
-	tl.TextStrokeTransparency = 0.25
-	tl.TextStrokeColor3 = Color3.fromHex("#120B20")
-	tl.TextColor3 = Color3.fromHex("#E3CBFF")
-	tl.Text = "РЕАКТОР ДНК\nПусто — возьмите питомца (I)\nи нажмите E у реактора"
-	tl.Parent = bb
-	bb.Parent = dome or body
-	local lod = plot:GetAttribute("LOD")
-	if lod == "summary" or lod == "hidden" then bb.Enabled = false end
-	rv = { body = body, liquid = liquid, meniscus = meniscus, frame = fv.Value, label = tl, sigText = "", sigProg = -1 }
+	-- v8.41: табличка-статус у реактора убрана — остаётся только жидкость-прогресс
+	rv = { body = body, liquid = liquid, meniscus = meniscus, frame = fv.Value, sigProg = -1 }
 	reactorVisuals[plot] = rv
 	return rv
 end
@@ -981,7 +925,7 @@ end
 local function updateReactor(plot: Model)
 	local owner = plot:GetAttribute("OwnerUserId")
 	local pets = owner and lastRoster[owner] or nil
-	local pet, dna = nil, 0
+	local pet, dna, prog = nil, 0, 0
 	if pets then
 		local up = type(pets.Upgrade) == "table" and pets.Upgrade or {}
 		local p = up[1] or up["1"]
@@ -991,34 +935,17 @@ local function updateReactor(plot: Model)
 		local dv = stats and stats:FindFirstChild("DNA")
 		dna = (dv and tonumber(dv.Value)) or tonumber(pets.dna) or 0
 	end
-	local prog, line2, line3, col = 0, "Пусто — возьмите питомца (I)", "и нажмите E у реактора", Color3.fromHex("#C9B8E8")
 	if pet then
 		local lvl = math.clamp(math.floor(tonumber(pet.lvl) or 1), 1, PETCFG.MaxLevel)
-		line2 = string.format("%s · Ур.%d", tostring(pet.name), lvl)
 		if lvl >= PETCFG.MaxLevel then
 			prog = 1
-			line3 = "Максимальный уровень"
-			col = Color3.fromHex("#FFD24A")
 		else
 			local cost = math.max(math.floor((PETCFG.DnaLevelBase or 40) * ((PETCFG.DnaLevelGrowth or 1.35) ^ (lvl - 1)) + 0.5), 1)
 			prog = math.clamp(dna / cost, 0, 1)
-			if dna >= cost then
-				line3 = string.format("ДНК %d / %d · готов к улучшению!", math.floor(dna), cost)
-				col = Color3.fromHex("#7CFFB2")
-			else
-				line3 = string.format("ДНК %d / %d · %d%%", math.floor(dna), cost, math.floor(prog * 100 + 0.5))
-				col = Color3.fromHex("#E3CBFF")
-			end
 		end
 	end
-	local text = "РЕАКТОР ДНК\n" .. line2 .. "\n" .. line3
 	local rv = reactorFor(plot)
 	if not rv then return end
-	if rv.sigText ~= text then
-		rv.sigText = text
-		rv.label.Text = text
-		rv.label.TextColor3 = col
-	end
 	if math.abs((rv.sigProg or -1) - prog) >= 0.002 or (prog == 0 and rv.sigProg ~= 0) then
 		rv.sigProg = prog
 		local liquid = rv.liquid
@@ -1248,6 +1175,17 @@ local function kioskBuildUI()
 		return (patron and patron.evolve and patron.evolve[stage + 1]) or (patron and patron.ru) or "Питомец"
 	end
 
+	-- v8.41: обрезка строки по символам UTF-8 (string.sub(…, 1, 7) резал кириллицу
+	-- посреди байта — в подписи слота попадали «битые» символы)
+	local function clipUtf8(s: string, maxChars: number): string
+		local okLen, n = pcall(utf8.len, s)
+		if okLen and n and n > maxChars then
+			local cut = utf8.offset(s, maxChars + 1)
+			if cut then return string.sub(s, 1, cut - 1) end
+		end
+		return s
+	end
+
 	local function findEggByRarity(rarity: any): any?
 		for _, e in ipairs(EGGS) do
 			if e.rarity == rarity then return e end
@@ -1351,7 +1289,7 @@ local function kioskBuildUI()
 	local function listHeader(parent: Instance, order: number, text: string)
 		local h = Instance.new("Frame")
 		h.Name = "Header"
-		h.Size = UDim2.new(1, -8, 0, 24)
+		h.Size = UDim2.new(1, -8, 0, 26)
 		h.BackgroundTransparency = 1
 		h.LayoutOrder = order
 		h.Parent = parent
@@ -1383,9 +1321,9 @@ local function kioskBuildUI()
 			p.TopSurface = Enum.SurfaceType.Smooth
 			p.BottomSurface = Enum.SurfaceType.Smooth
 			local rot = opts.rot or CFrame.new()
-			-- v8.32: яйцо менее вытянутое — высота сжата к центру (y=1.5) в 0.8 раза
-			-- (высота/ширина ≈ 1.24 вместо 1.56); центр и линия раскола не сдвигаются
-			local SQUASH = 0.8
+			-- v8.41: оболочка яйца — гладкий овал 3.0×1.92; сжатие к центру (y=1.5)
+			-- в 0.9 раза даёт пропорции настоящего яйца (высота/ширина ≈ 1.41)
+			local SQUASH = 0.9
 			local py = 1.5 + (pos.Y - 1.5) * SQUASH
 			if shape == "ball" then
 				p.Shape = Enum.PartType.Ball
@@ -1534,7 +1472,7 @@ local function kioskBuildUI()
 		else
 			-- v8.34: сезонное яйцо (Season1) рисуем золотым яйцом ступени VIP
 			buildEggModel(if data == "Season1" then "Vip" else data, "full", false, world)
-			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.65, -5.4), Vector3.new(0, 1.55, 0))
+			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.65, -6.2), Vector3.new(0, 1.55, 0))
 		end
 		return vp
 	end
@@ -1759,7 +1697,7 @@ local function kioskBuildUI()
 	bagPanel.Name = "Panel"
 	bagPanel.AnchorPoint = Vector2.new(0, 0.5)
 	bagPanel.Position = UDim2.new(0, 14, 0.5, 0)
-	bagPanel.Size = UDim2.fromOffset(480, 640)
+	bagPanel.Size = UDim2.fromOffset(700, 840)   -- v8.41: инвентарь больше (было 480×640)
 	bagPanel.BackgroundColor3 = PANEL
 	bagPanel.BackgroundTransparency = 0.03
 	bagPanel.BorderSizePixel = 0
@@ -1768,19 +1706,19 @@ local function kioskBuildUI()
 	addCorner(bagPanel, 18)
 	addStroke(bagPanel, GOLD, 2.5, 0.2)
 
-	local bagTitle = newLabel(bagPanel, "Title", UDim2.new(0, 22, 0, 12), UDim2.new(1, -86, 0, 36),
+	local bagTitle = newLabel(bagPanel, "Title", UDim2.new(0, 26, 0, 14), UDim2.new(1, -96, 0, 42),
 		Enum.Font.FredokaOne, Color3.fromHex("#FFE2A0"))
 	bagTitle.Text = "ИНВЕНТАРЬ"
-	local bagClose = newButton(bagPanel, "Close", UDim2.new(1, -12, 0, 10), UDim2.fromOffset(40, 40),
+	local bagClose = newButton(bagPanel, "Close", UDim2.new(1, -16, 0, 14), UDim2.fromOffset(44, 44),
 		Vector2.new(1, 0), GOLD, DARK, "X")
-	local bagHintTop = newLabel(bagPanel, "HintTop", UDim2.new(0, 22, 0, 50), UDim2.new(1, -44, 0, 24),
+	local bagHintTop = newLabel(bagPanel, "HintTop", UDim2.new(0, 26, 0, 60), UDim2.new(1, -52, 0, 26),
 		Enum.Font.Gotham, MUTED)
-	bagHintTop.Text = "Яйцо: «Взять» → ЛКМ откроет в руках · Питомец: «Взять» → E у свободного места · «Спутник» — летает рядом · клавиши 1…0"
+	bagHintTop.Text = "Яйцо: «Взять» → ЛКМ · Питомец: «Взять» → E у места · «Спутник» · клавиши 1…0"
 
 	local bagScroll = Instance.new("ScrollingFrame")
 	bagScroll.Name = "List"
-	bagScroll.Position = UDim2.new(0, 14, 0, 82)
-	bagScroll.Size = UDim2.new(1, -28, 1, -96)
+	bagScroll.Position = UDim2.new(0, 18, 0, 96)
+	bagScroll.Size = UDim2.new(1, -36, 1, -112)
 	bagScroll.BackgroundTransparency = 1
 	bagScroll.BorderSizePixel = 0
 	bagScroll.ScrollBarThickness = 6
@@ -1789,7 +1727,7 @@ local function kioskBuildUI()
 	bagScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	bagScroll.Parent = bagPanel
 	local bagLayout = Instance.new("UIListLayout")
-	bagLayout.Padding = UDim.new(0, 6)
+	bagLayout.Padding = UDim.new(0, 8)
 	bagLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	bagLayout.Parent = bagScroll
 
@@ -1816,7 +1754,7 @@ local function kioskBuildUI()
 		listHeader(bagScroll, 0, "В РУКАХ")
 		local hRow = Instance.new("Frame")
 		hRow.Name = "HeldRow"
-		hRow.Size = UDim2.new(1, -8, 0, 60)
+		hRow.Size = UDim2.new(1, -8, 0, 76)
 		hRow.LayoutOrder = 1
 		hRow.BackgroundColor3 = Color3.fromHex("#2B3657")
 		hRow.BackgroundTransparency = 0.08
@@ -1833,25 +1771,25 @@ local function kioskBuildUI()
 			local p = held.pet
 			local rar = RAR[p.r] or RAR.Common
 			heldColor = rar.color
-			heldName = string.format("%s · Ур.%d", tostring(p.name), math.floor(tonumber(p.lvl) or 1))
-			heldSub = string.format("«%s» · %s · %d%% · подойдите к свободному месту и нажмите E",
-				petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
+			heldName = string.format("%s · Ур.%d", petTitle(p), math.floor(tonumber(p.lvl) or 1))
+			heldSub = string.format("%s · %d%% · подойдите к свободному месту и нажмите E",
+				tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 		end
 		newStripe(hRow, heldColor)
 		-- v8.32: внешний вид предмета в руках (питомец или яйцо)
 		if type(held) == "table" then
 			if held.kind == "pet" and type(held.pet) == "table" then
-				makePreview("pet", held.pet, 50, hRow, UDim2.new(0, 15, 0, 5))
+				makePreview("pet", held.pet, 64, hRow, UDim2.new(0, 17, 0, 6))
 			elseif held.kind == "egg" then
-				makePreview("egg", held.rarity, 50, hRow, UDim2.new(0, 15, 0, 5))
+				makePreview("egg", held.rarity, 64, hRow, UDim2.new(0, 17, 0, 6))
 			end
 		end
-		local hName = newLabel(hRow, "Name", UDim2.new(0, 74, 0, 5), UDim2.new(1, -204, 0, 26), Enum.Font.FredokaOne, heldColor)
+		local hName = newLabel(hRow, "Name", UDim2.new(0, 90, 0, 8), UDim2.new(1, -240, 0, 32), Enum.Font.FredokaOne, heldColor)
 		hName.Text = heldName
-		local hSub = newLabel(hRow, "Sub", UDim2.new(0, 74, 0, 32), UDim2.new(1, -204, 0, 22), Enum.Font.Gotham, MUTED)
+		local hSub = newLabel(hRow, "Sub", UDim2.new(0, 90, 0, 42), UDim2.new(1, -240, 0, 26), Enum.Font.Gotham, MUTED)
 		hSub.Text = heldSub
 		if type(held) == "table" then
-			local putBtn = newButton(hRow, "Put", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(108, 38),
+			local putBtn = newButton(hRow, "Put", UDim2.new(1, -12, 0.5, 0), UDim2.fromOffset(120, 46),
 				Vector2.new(1, 0.5), ORANGE, DARK, "Убрать")
 			putBtn.Activated:Connect(function()
 				kioskEvent:FireServer("putBack")
@@ -1868,7 +1806,7 @@ local function kioskBuildUI()
 				local rar = RAR[egg.rarity] or RAR.Common
 				local row = Instance.new("Frame")
 				row.Name = "BagEgg_" .. tostring(egg.id or i)
-				row.Size = UDim2.new(1, -8, 0, 54)
+				row.Size = UDim2.new(1, -8, 0, 68)
 				row.LayoutOrder = order
 				order += 1
 				row.BackgroundColor3 = ROW
@@ -1877,12 +1815,12 @@ local function kioskBuildUI()
 				row.Parent = bagScroll
 				addCorner(row, 10)
 				newStripe(row, egg.color)
-				makePreview("egg", egg.rarity, 46, row, UDim2.new(0, 16, 0, 4))
-				local nameLbl = newLabel(row, "Name", UDim2.new(0, 68, 0, 4), UDim2.new(1, -198, 0, 26), Enum.Font.FredokaOne, egg.color)
+				makePreview("egg", egg.rarity, 58, row, UDim2.new(0, 17, 0, 5))
+				local nameLbl = newLabel(row, "Name", UDim2.new(0, 86, 0, 8), UDim2.new(1, -240, 0, 30), Enum.Font.FredokaOne, egg.color)
 				nameLbl.Text = string.format("Яйцо «%s» ×%d", tostring(egg.name), count)
-				local subLbl = newLabel(row, "Sub", UDim2.new(0, 68, 0, 29), UDim2.new(1, -198, 0, 20), Enum.Font.Gotham, MUTED)
-				subLbl.Text = string.format("питомец ступени %s · «Взять» → ЛКМ", tostring(rar and egg.rarity or "?"))
-				local btn = newButton(row, "Take", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(112, 38),
+				local subLbl = newLabel(row, "Sub", UDim2.new(0, 86, 0, 39), UDim2.new(1, -240, 0, 22), Enum.Font.Gotham, MUTED)
+				subLbl.Text = string.format("ступень %s · «Взять» → ЛКМ", tostring(rar and egg.rarity or "?"))
+				local btn = newButton(row, "Take", UDim2.new(1, -12, 0.5, 0), UDim2.fromOffset(124, 46),
 					Vector2.new(1, 0.5), GREEN, DARK, "Взять")
 				local idx = i
 				btn.Activated:Connect(function()
@@ -1903,7 +1841,7 @@ local function kioskBuildUI()
 				local rar = RAR[p.r] or RAR.Common
 				local row = Instance.new("Frame")
 				row.Name = "BagPet_" .. tostring(p.id)
-				row.Size = UDim2.new(1, -8, 0, 58)
+				row.Size = UDim2.new(1, -8, 0, 76)
 				row.LayoutOrder = order2
 				order2 += 1
 				row.BackgroundColor3 = ROW
@@ -1918,21 +1856,21 @@ local function kioskBuildUI()
 					row.BackgroundColor3 = Color3.fromHex("#2B3A5E")
 					row.BackgroundTransparency = 0.05
 				end
-				makePreview("pet", p, 50, row, UDim2.new(0, 15, 0, 4))
-				local nameLbl = newLabel(row, "Name", UDim2.new(0, 72, 0, 4), UDim2.new(1, -290, 0, 24), Enum.Font.FredokaOne, rar.color)
-				nameLbl.Text = string.format("%s · Ур.%d%s", tostring(p.name), math.floor(tonumber(p.lvl) or 1), if p.season then " ★" else "")
-				local subLbl = newLabel(row, "Sub", UDim2.new(0, 72, 0, 28), UDim2.new(1, -290, 0, 24), Enum.Font.Gotham, if isCompanion then GREEN else MUTED)
-				subLbl.Text = if isCompanion then string.format("СПУТНИК · «%s» · %d%%", petTitle(p), math.floor(petPct(p, bonus, mult) + 0.5))
-					else string.format("«%s» · %s · %d%%", petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
+				makePreview("pet", p, 64, row, UDim2.new(0, 17, 0, 6))
+				local nameLbl = newLabel(row, "Name", UDim2.new(0, 90, 0, 8), UDim2.new(1, -364, 0, 30), Enum.Font.FredokaOne, rar.color)
+				nameLbl.Text = string.format("%s · Ур.%d%s", petTitle(p), math.floor(tonumber(p.lvl) or 1), if p.season then " ★" else "")
+				local subLbl = newLabel(row, "Sub", UDim2.new(0, 90, 0, 40), UDim2.new(1, -364, 0, 26), Enum.Font.Gotham, if isCompanion then GREEN else MUTED)
+				subLbl.Text = if isCompanion then string.format("СПУТНИК · %s · %d%%", tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
+					else string.format("%s · %d%%", tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 				-- v8.34: «Спутник» — питомец летает рядом и собирает пылинки (+монеты/ДНК)
-				local compBtn = newButton(row, "Companion", UDim2.new(1, -106, 0.5, 0), UDim2.fromOffset(98, 38),
+				local compBtn = newButton(row, "Companion", UDim2.new(1, -128, 0.5, 0), UDim2.fromOffset(114, 46),
 					Vector2.new(1, 0.5), if isCompanion then GOLD else Color3.fromHex("#5C7CFF"), if isCompanion then DARK else Color3.fromHex("#FFFFFF"),
 					if isCompanion then "Снять" else "Спутник")
 				local pid = p.id
 				compBtn.Activated:Connect(function()
 					kioskEvent:FireServer("setCompanion", if isCompanion then 0 else pid)
 				end)
-				local btn = newButton(row, "Take", UDim2.new(1, -8, 0.5, 0), UDim2.fromOffset(92, 38),
+				local btn = newButton(row, "Take", UDim2.new(1, -10, 0.5, 0), UDim2.fromOffset(108, 46),
 					Vector2.new(1, 0.5), GREEN, DARK, "Взять")
 				btn.Activated:Connect(function()
 					kioskEvent:FireServer("takePet", pid)
@@ -2047,40 +1985,76 @@ local function kioskBuildUI()
 	end
 
 	local hotbarList = {}
+	local hotbarOrder = {}       -- v8.41: стабильный порядок ключей предметов в слотах
 	local hotbarLastSig = ""
 
-	local function buildHotbarList(rosterTbl: any): { any }
-		local list = {}
+	-- Текущие предметы быстрого меню: яйца по ступеням, затем питомцы из сумки.
+	-- Выбранный предмет (в руках) НЕ переставляется — он просто подсвечивается на своём месте.
+	local function buildHotbarItems(rosterTbl: any): { any }
+		local items = {}
 		local held = rosterTbl.held
-		if type(held) == "table" and held.kind == "egg" then
-			local eggInfo = findEggByRarity(held.rarity)
-			table.insert(list, { kind = "egg", held = true, rarity = held.rarity, name = tostring(eggInfo and eggInfo.name or "?"), color = (eggInfo and eggInfo.color) or GOLD })
-		elseif type(held) == "table" and held.kind == "pet" and type(held.pet) == "table" then
-			local p = held.pet
-			local rar = RAR[p.r] or RAR.Common
-			table.insert(list, { kind = "pet", held = true, id = p.id, pet = p, color = rar.color })
-		end
+		local heldEggRarity = if type(held) == "table" and held.kind == "egg" then held.rarity else nil
+		local heldPetId = if type(held) == "table" and held.kind == "pet" and type(held.pet) == "table" then held.pet.id else nil
 		local eggs = type(rosterTbl.eggs) == "table" and rosterTbl.eggs or {}
 		for i, egg in ipairs(EGGS) do
 			local count = math.floor(tonumber(eggs[egg.rarity]) or 0)
+			local isHeld = heldEggRarity == egg.rarity
+			if isHeld then count += 1 end
 			if count > 0 then
-				table.insert(list, { kind = "egg", eggIndex = i, rarity = egg.rarity, name = tostring(egg.name), color = egg.color, count = count })
+				table.insert(items, {
+					key = "egg:" .. tostring(egg.rarity), kind = "egg", eggIndex = i, rarity = egg.rarity,
+					name = tostring(egg.name), color = egg.color, count = count, held = isHeld,
+				})
 			end
 		end
 		local bag = type(rosterTbl.bag) == "table" and rosterTbl.bag or {}
+		local seenHeld = heldPetId == nil
 		for _, p in ipairs(bag) do
 			if type(p) == "table" then
 				local rar = RAR[p.r] or RAR.Common
-				table.insert(list, { kind = "pet", id = p.id, pet = p, color = rar.color })
+				local isHeld = (p.id == heldPetId)
+				if isHeld then seenHeld = true end
+				table.insert(items, {
+					key = "pet:" .. tostring(p.id), kind = "pet", id = p.id, pet = p, color = rar.color, held = isHeld,
+				})
 			end
 		end
-		return list
+		-- питомец в руках, которого почему-то нет в сумке — отдельная ячейка (ключ тот же)
+		if not seenHeld and type(held) == "table" and held.kind == "pet" and type(held.pet) == "table" then
+			local p = held.pet
+			local rar = RAR[p.r] or RAR.Common
+			table.insert(items, {
+				key = "pet:" .. tostring(p.id), kind = "pet", id = p.id, pet = p, color = rar.color, held = true,
+			})
+		end
+		return items
 	end
 
 	local function refreshHotbar(rosterTbl: any, json: string)
-		hotbarList = buildHotbarList(rosterTbl)
 		if json == hotbarLastSig then return end
 		hotbarLastSig = json
+		local items = buildHotbarItems(rosterTbl)
+		local itemByKey = {}
+		for _, it in ipairs(items) do itemByKey[it.key] = it end
+		-- 1) сохраняем порядок уже показанных предметов (исчезнувшие убираем)
+		local newOrder = {}
+		local kept = {}
+		for _, k in ipairs(hotbarOrder) do
+			if itemByKey[k] and not kept[k] then
+				kept[k] = true
+				table.insert(newOrder, k)
+			end
+		end
+		-- 2) новые предметы добавляем в конец (яйца по ступеням, затем новые питомцы)
+		for _, it in ipairs(items) do
+			if not kept[it.key] then
+				kept[it.key] = true
+				table.insert(newOrder, it.key)
+			end
+		end
+		hotbarOrder = newOrder
+		hotbarList = {}
+		for i, k in ipairs(hotbarOrder) do hotbarList[i] = itemByKey[k] end
 		for i = 1, HOTBAR_N do
 			local slot = hotbarSlots[i]
 			local it = hotbarList[i]
@@ -2109,8 +2083,9 @@ local function kioskBuildUI()
 					caption = if it.held then "в руках" else it.name
 					countTxt = if (it.count or 0) > 1 then "×" .. tostring(it.count) else ""
 				else
-					letter = string.sub(tostring(it.pet.name or "П"), 1, 1)
-					caption = if it.held then "в руках" else string.sub(tostring(it.pet.name or "?"), 1, 7)
+					local ptitle = petTitle(it.pet)
+					letter = string.sub(ptitle, 1, 1)
+					caption = if it.held then "в руках" else clipUtf8(ptitle, 8)
 					countTxt = ""
 				end
 				slot.iconTxt.Text = letter
@@ -2286,8 +2261,8 @@ local function kioskBuildUI()
 		hatchHint.TextColor3 = eggLight
 		hatchHint.Text = string.format("Яйцо «%s» появляется…", tostring(payload.eggName or "Яйцо"))
 		hName.TextColor3 = rar.color
-		hName.Text = string.format("%s · Ур.%d%s", tostring(pet.name or "Питомец"), tonumber(pet.lvl) or 1, if pet.season then " ★" else "")
-		hSub.Text = string.format("«%s»", tostring(pet.title or ""))
+		hName.Text = string.format("%s · Ур.%d%s", tostring(pet.title or "Питомец"), tonumber(pet.lvl) or 1, if pet.season then " ★" else "")
+		hSub.Text = string.format("%s · яйцо «%s»", rarity, tostring(payload.eggName or "Яйцо"))
 		hInfo.Text = string.format("%s · %d%% производительности", rarity, math.floor((tonumber(pet.pct) or 0) + 0.5))
 		-- v8.32: внешний вид вылупившегося животного в окне карточки
 		local oldLook = hatchCard:FindFirstChild("HatchLook")
@@ -2399,7 +2374,10 @@ local function kioskBuildUI()
 
 		-- позиция ЦЕНТРА яйца перед камерой (чуть выше центра экрана)
 		local function baseCF(dist: number, yOff: number): CFrame
-			return cam.CFrame * CFrame.new(0, yOff, -dist) * CFrame.Angles(0, math.pi, 0)
+			-- v8.41: каждый кадр берём АКТУАЛЬНУЮ камеру — при вращении обзора
+			-- яйцо и эффекты остаются по центру экрана и не «улетают»
+			local c = workspace.CurrentCamera or cam
+			return c.CFrame * CFrame.new(0, yOff, -dist) * CFrame.Angles(0, math.pi, 0)
 		end
 		local function setShellAlpha(mul: number)
 			for _, p in ipairs(shellParts) do
@@ -2556,11 +2534,11 @@ local function kioskBuildUI()
 
 			-- ── ФАЗА 3 (1.25 с): РАСКОЛ — половинки разлетаются, ядро-свет, лучи,
 			--    ударная волна, 24 осколка, 14 цветных частиц узора, вспышка
-			local baseNow = baseCF(4.9, 0.42)
-			container:PivotTo(baseNow)
-			topHalf.WorldPivot = baseNow
-			bottomHalf.WorldPivot = baseNow
-			lightPart.CFrame = baseNow * CFrame.new(0, 0, -2.4)
+			local base0 = baseCF(4.9, 0.42)
+			container:PivotTo(base0)
+			topHalf.WorldPivot = base0
+			bottomHalf.WorldPivot = base0
+			lightPart.CFrame = base0 * CFrame.new(0, 0, -2.4)
 			local D3 = 1.25
 			local t3 = os.clock()
 			local emitted = false
@@ -2568,6 +2546,11 @@ local function kioskBuildUI()
 				local t = os.clock() - t3
 				local u = math.clamp(t / D3, 0, 1)
 				local e = 1 - (1 - u) ^ 3
+				-- v8.41: свой baseNow на каждый кадр — раскол, осколки, лучи, вспышка и
+				-- ударная волна следуют за камерой (не остаются позади при вращении экрана)
+				local baseNow = baseCF(4.9, 0.42)
+				heatRing.CFrame = baseNow * CFrame.new(0, -1.45, 0) * CFrame.Angles(0, 0, math.rad(90))
+				lightPart.CFrame = baseNow * CFrame.new(0, 0, -2.4)
 				-- половинки: верхняя вверх-назад с кувырком, нижняя вниз-в сторону
 				topHalf:PivotTo(baseNow * CFrame.new(-1.15 * e, 2.0 * e, 0.9 * e) * CFrame.Angles(math.rad(-24 * e), math.rad(38 * e), math.rad(-74 * e)))
 				bottomHalf:PivotTo(baseNow * CFrame.new(0.85 * e, -1.55 * e, 0.6 * e) * CFrame.Angles(math.rad(22 * e), math.rad(-28 * e), math.rad(44 * e)))
@@ -2732,7 +2715,7 @@ local function kioskBuildUI()
 		newStripe(row, it.rar.color)
 		local nameLbl = newLabel(row, "Name", UDim2.new(0, 22, 0, 5), UDim2.new(1, -200, 0, 26),
 			Enum.Font.FredokaOne, it.rar.color)
-		nameLbl.Text = string.format("%s · Ур.%d", tostring(it.pet.name), it.lvl)
+		nameLbl.Text = string.format("%s · Ур.%d", petTitle(it.pet), it.lvl)
 		local subLbl = newLabel(row, "Sub", UDim2.new(0, 22, 0, 31), UDim2.new(1, -200, 0, 21),
 			Enum.Font.Gotham, MUTED)
 		subLbl.Text = string.format("%s · %s · %d%% · %s, место %d", it.title, tostring(it.pet.r),
@@ -2892,9 +2875,9 @@ local function kioskBuildUI()
 			if type(pet) == "table" then
 				local bonusPct = PETCFG.DnaUpgradeBonusPct or 10
 				if (tonumber(pet.bonus) or 0) >= bonusPct then
-					return string.format("В руках: %s «%s» — улучшение уже есть (+%d%%)", tostring(pet.name), petTitle(pet), bonusPct), GREEN, "Уже улучшен", false
+					return string.format("В руках: %s — улучшение уже есть (+%d%%)", petTitle(pet), bonusPct), GREEN, "Уже улучшен", false
 				end
-				return string.format("В руках: %s «%s» [%s] %d%% → +%d%% навсегда", tostring(pet.name), petTitle(pet), tostring(pet.r),
+				return string.format("В руках: %s [%s] %d%% → +%d%% навсегда", petTitle(pet), tostring(pet.r),
 					math.floor(petPct(pet, 0, 1) + 0.5), bonusPct), Color3.fromHex("#FFE07A"),
 					string.format("Купить · %s $", fmtPrice(item.price)), coins >= (tonumber(item.price) or 0)
 			end
@@ -3013,11 +2996,11 @@ local function kioskBuildUI()
 				makePreview("pet", pet, 72, row, UDim2.new(0, 16, 0, 12))
 				-- текстовая колонка заканчивается ДО кнопок (три кнопки занимают ~536 px справа)
 				local nm = newLabel(row, "Name", UDim2.new(0, 98, 0, 8), UDim2.new(1, -646, 0, 28), Enum.Font.FredokaOne, rar.color)
-				nm.Text = string.format("%s · Ур.%d · %s", tostring(pet.name), lvl, if slot == 1 then "реактор" else ("место " .. slot))
+				nm.Text = string.format("%s · Ур.%d · %s", petTitle(pet), lvl, if slot == 1 then "реактор" else ("место " .. slot))
 				local ti = newLabel(row, "Title", UDim2.new(0, 98, 0, 36), UDim2.new(1, -646, 0, 24), Enum.Font.GothamBold, CREAM)
-				ti.Text = string.format("«%s» [%s]", petTitle(pet), tostring(pet.r))
+				ti.Text = string.format("%s · %d%%", tostring(pet.r), math.floor(petPct(pet, bonus, mult) + 0.5))
 				local inf = newLabel(row, "Info", UDim2.new(0, 98, 0, 62), UDim2.new(1, -646, 0, 26), Enum.Font.Gotham, MUTED)
-				inf.Text = string.format("%d%% · ур. %d/%d · ДНК-бонус +%d%%", math.floor(petPct(pet, bonus, mult) + 0.5), lvl, PETCFG.MaxLevel, math.floor(tonumber(pet.bonus) or 0))
+				inf.Text = string.format("ур. %d/%d · ДНК-бонус +%d%%", lvl, PETCFG.MaxLevel, math.floor(tonumber(pet.bonus) or 0))
 				local canLvl = lvlCost > 0 and dna >= lvlCost
 				local lvlBtn = newButton(row, "LevelUp", UDim2.new(1, -536, 0, 24), UDim2.fromOffset(170, 48), Vector2.new(0, 0),
 					if canLvl then GREEN else GREY, if canLvl then DARK else CREAM,
@@ -3377,6 +3360,7 @@ local function kioskBuildUI()
 		if not companionModel or companionSig ~= sig then
 			if companionModel then companionModel:Destroy() end
 			companionModel = buildPetLook(pet)
+			if companionModel then companionModel:ScaleTo(1.25) end   -- v8.41: питомцы крупнее
 			companionSig = sig
 			if companionModel then
 				companionModel.Name = "PetCompanion"
@@ -3509,7 +3493,7 @@ local function kioskBuildUI()
 			end
 			addPatronFeatures(model, body, patron)
 			model.PrimaryPart = body
-			model:ScaleTo(0.5)
+			model:ScaleTo(0.64)   -- v8.41: питомец в руках крупнее (было 0.5)
 			heldVisualIsEgg = false
 		else
 			model:Destroy()
@@ -3654,8 +3638,8 @@ local function kioskBuildUI()
 			local p = held.pet
 			local rar = RAR[p.r] or RAR.Common
 			heldHint.TextColor3 = rar.color
-			heldHint.Text = string.format("В руках: %s%s «%s» [%s] %d%% · подойдите к свободному месту и нажмите E",
-				tostring(p.name), if p.season then " ★" else "", petTitle(p), tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
+			heldHint.Text = string.format("В руках: %s%s [%s] %d%% · подойдите к свободному месту и нажмите E",
+				petTitle(p), if p.season then " ★" else "", tostring(p.r), math.floor(petPct(p, bonus, mult) + 0.5))
 			heldHint.Visible = true
 		else
 			heldHint.Visible = false

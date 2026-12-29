@@ -666,17 +666,44 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		if not inHalf(pos.Y) then return end
 		add(shape, name, pos, size, color, material, opts)
 	end
-	-- поверхность нижнего эллипсоида: lat — широта (°), lon — долгота от «лица»
-	-- яйца (0° — к покупателю, −Z), scale — доля радиуса
+	-- v8.41: гладкое РЕАЛИСТИЧНОЕ яйцо — овал (широкий низ, узкая макушка).
+	-- Радиус оболочки на высоте y: R(y) = R0·sin(u)·(1 + k·cos(u)), cos(u) = (yc − y)/ry.
+	-- Скорлупа собирается из 14 перекрывающихся эллипсоидов-срезов (EggSlice),
+	-- которые дают гладкий силуэт без «снеговика» из трёх шаров; те же срезы —
+	-- у половинок при расколе.
+	local EGG_YC, EGG_RY, EGG_R0, EGG_K = 1.5, 1.5, 0.939, 0.311
+	local EGG_N = 14
+	local function eggRAt(y: number): number
+		local c = (EGG_YC - y) / EGG_RY
+		if c <= -1 or c >= 1 then return 0 end
+		return EGG_R0 * math.sqrt(1 - c * c) * (1 + EGG_K * c)
+	end
+	local eggSlices = {}
+	for i = 1, EGG_N do
+		local u = (i - 0.5) * math.pi / EGG_N
+		local y = EGG_YC - EGG_RY * math.cos(u)
+		local r = EGG_R0 * math.sin(u) * (1 + EGG_K * math.cos(u))
+		local dy = EGG_RY * math.sin(u) * (math.pi / EGG_N)
+		local h = dy * (0.45 * math.min(1, math.sin(u) * 3) + 1.6 * math.sin(u) * math.sin(u))
+		eggSlices[i] = { y, r, h }
+	end
+	-- самая широкая доля называется EggBody (сервер переименует её в EggBuy_XX)
+	local eggBodyIdx = 1
+	for i, sl in ipairs(eggSlices) do
+		if sl[2] > eggSlices[eggBodyIdx][2] then eggBodyIdx = i end
+	end
+	-- поверхность яйца: lat — широта (°) на прежней разметке узоров, lon — долгота
+	-- от «лица» (0° — к покупателю, −Z), scale — доля радиуса
 	local function surf(latDeg: number, lonDeg: number, scale: number?): Vector3
 		local lat, lon = math.rad(latDeg), math.rad(lonDeg)
 		local sc = scale or 1
-		return Vector3.new(0.98 * sc * math.cos(lat) * math.sin(lon), 1.06 + 1.06 * sc * math.sin(lat), -0.98 * sc * math.cos(lat) * math.cos(lon))
+		local y = 1.06 + 1.06 * math.sin(lat)
+		local rr = eggRAt(y) * sc
+		return Vector3.new(rr * math.sin(lon), y, -rr * math.cos(lon))
 	end
 	local function frontZ(x: number, y: number): number
-		local nx, ny = x / 0.98, (y - 1.06) / 1.06
-		local d = 1 - nx * nx - ny * ny
-		return -0.98 * math.sqrt(math.max(0.05, d))
+		local rr = eggRAt(y)
+		return -math.sqrt(math.max(0.02, rr * rr - x * x))
 	end
 	local function gem(latDeg: number, lonDeg: number, size: number, color: Color3, material: any, name: string, scale: number?)
 		P("block", name, surf(latDeg, lonDeg, scale or 1.07), Vector3.new(size, size, 0.16), color, material,
@@ -703,34 +730,34 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		P("ball", "EggSpark", surf(latDeg, lonDeg, 1.12), Vector3.new(d, d, d), color, neon, {})
 	end
 	local function gloss(x: number, y: number, z: number, sx: number, sy: number, a: number)
-		P("ball", "EggGloss", Vector3.new(x, y, z), Vector3.new(sx, sy, 0.2), white, glass, { transparency = a })
+		-- v8.41: блик всегда на передней поверхности оболочки (z считается по R(y))
+		local rr = eggRAt(y)
+		local zz = -math.sqrt(math.max(0.01, rr * rr - x * x)) - 0.01
+		P("ball", "EggGloss", Vector3.new(x, y, zz), Vector3.new(sx, sy, 0.2), white, glass, { transparency = a })
 	end
 
-	-- 1) СКОРЛУПА: цельное яйцо — три эллипсоида + воротник; половинки —
-	--    срезы своей половины + зубчатая кромка раскола.
-	local profile = {
-		{ 0.12, 0.62, 0.34 }, { 0.42, 0.88, 0.46 }, { 0.82, 0.98, 0.52 }, { 1.22, 0.96, 0.52 },
-		{ 1.64, 0.87, 0.50 }, { 1.97, 0.78, 0.46 }, { 2.27, 0.67, 0.42 }, { 2.55, 0.55, 0.38 },
-		{ 2.78, 0.40, 0.34 }, { 2.95, 0.22, 0.26 },
-	}
+	-- 1) СКОРЛУПА v8.41: гладкий овал из 14 перекрывающихся срезов-эллипсоидов
+	--    (EggSlice1…14; самый широкий — EggBody). Целое яйцо — все срезы;
+	--    половинки — срезы своей половины + зубчатая кромка раскола.
 	if half == "full" then
-		P("ball", "EggBody", Vector3.new(0, 1.06, 0), Vector3.new(1.96, 2.12, 1.96), base, plastic, { shadow = true })
-		P("ball", "EggMid", Vector3.new(0, 1.94, 0), Vector3.new(1.56, 1.72, 1.56), light(0.06), plastic, { shadow = true })
-		P("ball", "EggTip", Vector3.new(0, 2.56, 0), Vector3.new(0.98, 1.08, 0.98), light(0.16), plastic, { shadow = true })
-		P("ball", "EggRib", Vector3.new(0, 0.4, 0), Vector3.new(1.82, 0.52, 1.82), light(0.03), plastic, {})
+		for i, sl in ipairs(eggSlices) do
+			local nm = if i == eggBodyIdx then "EggBody" else ("EggSlice" .. i)
+			P("ball", nm, Vector3.new(0, sl[1], 0), Vector3.new(2 * sl[2], 2 * sl[3], 2 * sl[2]), light(0.02 + 0.016 * i), plastic, { shadow = true })
+		end
 	else
-		for i, s in ipairs(profile) do
-			local y, r, h = s[1], s[2], s[3]
+		for i, sl in ipairs(eggSlices) do
+			local y, r, h = sl[1], sl[2], sl[3]
 			if (half == "top" and y >= SPLIT) or (half == "bottom" and y < SPLIT) then
-				P("ball", "EggSlice" .. i, Vector3.new(0, y, 0), Vector3.new(2 * r, 2 * h, 2 * r), light(0.02 + 0.018 * i), plastic, { shadow = true })
+				P("ball", "EggSlice" .. i, Vector3.new(0, y, 0), Vector3.new(2 * r, 2 * h, 2 * r), light(0.02 + 0.016 * i), plastic, { shadow = true })
 			end
 		end
-		local ty = if half == "top" then SPLIT + 0.04 else SPLIT - 0.08
+		local rSplit = eggRAt(SPLIT)
+		local ty = if half == "top" then SPLIT + 0.05 else SPLIT - 0.07
 		for i = 0, 6 do
 			local a = math.rad(i * 360 / 7 + (if half == "top" then 0 else 24))
-			P("ball", "EggTooth", Vector3.new(math.cos(a) * 0.8, ty, math.sin(a) * 0.8), Vector3.new(0.34, 0.32, 0.34), light(0.12), plastic, {})
+			P("ball", "EggTooth", Vector3.new(math.cos(a) * rSplit * 0.92, ty, math.sin(a) * rSplit * 0.92), Vector3.new(0.3, 0.3, 0.3), light(0.12), plastic, {})
 		end
-		P("ball", "EggTooth", Vector3.new(0, ty, 0), Vector3.new(0.5, 0.34, 0.5), light(0.1), plastic, {})
+		P("ball", "EggTooth", Vector3.new(0, ty, 0), Vector3.new(0.46, 0.32, 0.46), light(0.1), plastic, {})
 	end
 
 	-- 2) УЗОР И УКРАШЕНИЯ СВОЕГО ТИПА
@@ -746,8 +773,8 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 			P("ball", "EggSpot", surf(s[1], s[2], 0.965), Vector3.new(s[3] * 2, s[3] * 1.9, s[3] * 1.5), cols[(i - 1) % 4 + 1], plastic, {})
 		end
 		ring("EggBead", 0.56, 0.9, 14, 0.17, white, plastic, nil, 8)
-		ring("EggBead", 2.6, 0.36, 8, 0.11, white, plastic, {}, 20)
-		ring("EggScallop", 2.86, 0.2, 6, 0.1, light(0.5), plastic, {}, 10)
+		ring("EggBead", 2.6, 0.50, 8, 0.11, white, plastic, {}, 20)
+		ring("EggScallop", 2.72, 0.40, 6, 0.1, light(0.5), plastic, {}, 10)
 		gloss(-0.38, 2.08, -0.52, 0.34, 0.62, 0.45)
 		gloss(-0.52, 1.64, -0.6, 0.16, 0.28, 0.5)
 		for _, s in ipairs({ { -26, 30 }, { 28, -28 }, { 4, 112 }, { -30, -104 }, { 44, 70 } }) do spark(s[1], s[2], 0.13, white) end
@@ -806,7 +833,7 @@ function MapBuilder.EggRecipe(kind: string, half: string, add: (string, string, 
 		gem(44, 30, 0.22, pink, neon, "EggGem")
 		gem(44, -30, 0.22, cyan, neon, "EggGem")
 		P("ball", "EggTipGem", Vector3.new(0, 2.9, 0), Vector3.new(0.36, 0.34, 0.36), gold, neon, {})
-		ring("EggTipBead", 2.78, 0.26, 6, 0.12, pink, neon, nil, 30)
+		ring("EggTipBead", 2.72, 0.38, 6, 0.12, pink, neon, nil, 30)
 		gloss(-0.38, 2.14, -0.48, 0.3, 0.56, 0.5)
 		for _, s in ipairs({ { -30, 36 }, { 30, -30 }, { 4, 112 }, { -36, -108 }, { 52, 60 }, { -48, 116 } }) do spark(s[1], s[2], 0.15, lemon) end
 	elseif kind == "Legendary" then

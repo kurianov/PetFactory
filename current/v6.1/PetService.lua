@@ -48,13 +48,12 @@
 	• SlotService.buySlot      → SetOpenCount(player, factory, openCount)
 	                             (слот открывается ПУСТЫМ — без питомца)
 	• будущая покупка питомца  → CanPlacePet → PlacePet (только сервер)
-	• клиент (RemoteEvent)     → rerollName (только пресет, 1 раз/сек)
 
 	Безопасность
 	------------
 	Сервер — единственный источник правды: множители считаются только
 	здесь, клиенту и сейву не доверяются, все множители кепнуты.
-	Свободного текста нет (только пресеты имён) → текст-фильтр не нужен.
+	v8.41: имён у питомцев нет — в интерфейсе показывается только название вида/ступени.
 
 	Зависимости: ReplicatedStorage/Shared/MapConfig (и только он —
 	круговых require с SlotService/Vault/Research нет).
@@ -142,28 +141,6 @@ local function rollRarity(): string
 		if x <= 0 then return id end
 	end
 	return "Common"
-end
-
--- Уникальное имя в пределах РОСТЕРА игрока (все три цеха + инвентарь v8.28).
-local function uniqueName(pets: any): string
-	local used = {}
-	for _, f in ipairs(FACTORIES) do
-		for _, p in pairs(pets[f] or {}) do
-			if type(p.name) == "string" then used[p.name] = true end
-		end
-	end
-	for _, p in ipairs(pets.bag or {}) do
-		if type(p) == "table" and type(p.name) == "string" then used[p.name] = true end
-	end
-	if type(pets.held) == "table" and type(pets.held.pet) == "table" and type(pets.held.pet.name) == "string" then
-		used[pets.held.pet.name] = true
-	end
-	for _ = 1, 50 do
-		local n = CFG.Names[rng:NextInteger(1, #CFG.Names)]
-		if not used[n] then return n end
-	end
-	-- Все пресеты заняты (нестандартный сейв) — навешиваем номер.
-	return CFG.Names[rng:NextInteger(1, #CFG.Names)] .. " " .. tostring(rng:NextInteger(2, 99))
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -551,9 +528,9 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 					pet.lvl = 1
 					fixed += 1
 				end
-				local chars = if type(pet.name) == "string" and utf8 then utf8.len(pet.name) else nil
-				if chars == nil or chars < 1 or chars > CFG.NameMaxLen then
-					pet.name = uniqueName(pets)
+				if pet.name ~= nil then
+					-- v8.41: имена питомцев убраны — старые имена из сейва стираем
+					pet.name = nil
 					fixed += 1
 				end
 				if type(pet.born) ~= "number" then
@@ -669,9 +646,9 @@ function PetService.ValidateData(pets: any, openCounts: { [string]: number }): (
 			p.lvl = 1
 			fixed += 1
 		end
-		local chars = if type(p.name) == "string" and utf8 then utf8.len(p.name) else nil
-		if chars == nil or chars < 1 or chars > CFG.NameMaxLen then
-			p.name = uniqueName(pets)
+		if p.name ~= nil then
+			-- v8.41: имена питомцев убраны — старые имена из сейва стираем
+			p.name = nil
 			fixed += 1
 		end
 		if type(p.born) ~= "number" then
@@ -777,7 +754,6 @@ local function hatch(pets: any, factory: string, slot: number, opts: any?)
 		sp = sp.id,
 		r = rar,
 		lvl = lvl,
-		name = uniqueName(pets),
 		born = os.time(),
 	}
 	pets[factory][slot] = pet
@@ -886,7 +862,7 @@ function PetService.PlacePet(player: Player, factory: string, slot: number, opts
 	savePets(player.UserId)
 	PetService.Publish(player)
 	print(("[PetService] %s разместил питомца: %s [%s] «%s» · %.0f%% в %s, слот %d")
-		:format(player.Name, pet.name, pet.r, PetService.GetPetTitle(pet),
+		:format(player.Name, PetService.GetPetTitle(pet), pet.r, PetService.GetPetTitle(pet),
 			PetService.GetPetProductivity(pet, st.researchBonus or 0), factory, slot))
 	return pet
 end
@@ -1448,7 +1424,6 @@ local function addBagPet(st, player: Player, spId: string, rarity: string, lvl: 
 		sp = patron.id,
 		r = rarity,
 		lvl = math.clamp(math.floor(tonumber(lvl) or 1), 1, CFG.MaxLevel),
-		name = uniqueName(st.pets),
 		born = os.time(),
 		season = season, -- v8.34: номер сезона для лимитированного питомца (nil — обычный)
 	}
@@ -1640,23 +1615,11 @@ function PetService.isInitialized(player: Player): boolean
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  ДЕЙСТВИЯ ИГРОКА (переименование — только пресет)
+--  ДЕЙСТВИЯ ИГРОКА (v8.41: переименование питомцев убрано)
 -- ═══════════════════════════════════════════════════════════════
 
-local function onPetEvent(player: Player, action: any, factory: any, slot: any)
-	if action ~= "rerollName" then return end
-	local now = os.clock()
-	if lastAction[player.UserId] and now - lastAction[player.UserId] < 1 then return end
-	if factory ~= "Money" and factory ~= "Research" and factory ~= "Upgrade" then return end
-	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > S.Count then return end
-	local st = roster[player.UserId]
-	if not st then return end
-	local pet = st.pets[factory] and st.pets[factory][slot]
-	if not pet then return end
-	lastAction[player.UserId] = now
-	pet.name = uniqueName(st.pets)
-	savePets(player.UserId)
-	PetService.Publish(player)
+local function onPetEvent(_player: Player, _action: any, _factory: any, _slot: any)
+	-- v8.41: имён у питомцев нет — клиентские действия PetEvent не поддерживаются
 end
 
 -- ═══════════════════════════════════════════════════════════════
@@ -1726,8 +1689,8 @@ function PetService.start(_mapFolder: Instance?)
 	local speciesCount = #(CFG.Patrons or {})
 	local rarityCount = 0
 	for _ in CFG.Rarities do rarityCount += 1 end
-	print(("[PetService] %s: питомцев-покровителей %d · ступеней %d · имён %d · рендер %s — OK")
-		:format(CFG.Version, speciesCount, rarityCount, #CFG.Names, CFG.RenderMode))
+	print(("[PetService] v8.41: имена питомцев убраны · покровителей %d · ступеней %d · рендер %s — OK")
+		:format(speciesCount, rarityCount, CFG.RenderMode))
 	local seasonNo = tonumber(SEASON.Number) or 0
 	print(string.format("[PetService] фичи: сезон %d «%s» (до %s) · спутник %d $ + %d ДНК / %d с · скинов %d — OK",
 		seasonNo, tostring(SEASON.Name or "—"), os.date("!%d.%m.%Y", (tonumber(SEASON.Start) or 0) + (tonumber(SEASON.Days) or 0) * 86400),
