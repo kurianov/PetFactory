@@ -1510,7 +1510,7 @@ local function kioskBuildUI()
 		else
 			-- v8.34: сезонное яйцо (Season1) рисуем золотым яйцом ступени VIP
 			buildEggModel(if data == "Season1" then "Vip" else data, "full", false, world)
-			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.5, -6.2), Vector3.new(0, 1.35, 0))
+			cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.55, -6.4), Vector3.new(0, 1.4, 0))
 		end
 		return vp
 	end
@@ -2360,7 +2360,7 @@ local function kioskBuildUI()
 		local heatRing = mkFx(container, "HeatRing", Enum.PartType.Cylinder, Vector3.new(0.08, 2.3, 2.3), eggLight, Enum.Material.Neon, 0.4)
 		heatRing.CFrame = CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90))
 		-- неоновая оболочка-свечение (проявляется к трещинам)
-		local glowShell = mkFx(container, "GlowShell", Enum.PartType.Ball, Vector3.new(3.3, 3.4, 3.3), eggLight, Enum.Material.Neon, 1)
+		local glowShell = mkFx(container, "GlowShell", Enum.PartType.Ball, Vector3.new(3.4, 3.5, 3.4), eggLight, Enum.Material.Neon, 1)
 		glowShell.CFrame = CFrame.new(0, 1.5, 0)
 		-- вспышка в месте трещины
 		local crackGlow = mkFx(container, "CrackGlow", Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#FFF6D8"), Enum.Material.Neon, 1)
@@ -2381,9 +2381,9 @@ local function kioskBuildUI()
 		local shards = {}
 		for i = 1, 24 do
 			local a = i * 2.399963
-			local yy = ((i * 0.37) % 1.0) * 1.7 - 0.85
-			local rr = math.sqrt(math.max(0, 1 - (yy * yy) / 0.95))
-			local off = Vector3.new(math.cos(a) * rr * 0.97, 1.35 + yy, math.sin(a) * rr * 0.97)
+			local yy = ((i * 0.37) % 1.0) * 1.75 - 0.875
+			local rr = math.sqrt(math.max(0, 1 - (yy * yy) / 1.0))
+			local off = Vector3.new(math.cos(a) * rr * 0.98, 1.4 + yy, math.sin(a) * rr * 0.98)
 			local dir = Vector3.new(math.cos(a) * (0.6 + (i % 5) * 0.18), 0.35 + (i % 4) * 0.22, math.sin(a) * (0.6 + (i % 3) * 0.2)).Unit
 			local sh = mkFx(container, "Shard", Enum.PartType.Block,
 				Vector3.new(0.16 + (i % 3) * 0.08, 0.12 + (i % 2) * 0.07, 0.08 + (i % 4) * 0.02),
@@ -2395,10 +2395,10 @@ local function kioskBuildUI()
 		local gemCols = { gold, eggLight, white, eggColor:Lerp(gold, 0.5) }
 		for i = 1, 14 do
 			local a = i * 1.9
-			local yy = ((i * 0.53) % 1.0) * 1.4 - 0.7
+			local yy = ((i * 0.53) % 1.0) * 1.45 - 0.725
 			local dir = Vector3.new(math.cos(a), 0.55 + (i % 3) * 0.3, math.sin(a)).Unit
 			local gm = mkFx(container, "Gem", Enum.PartType.Ball, Vector3.new(0.16, 0.16, 0.16), gemCols[(i - 1) % #gemCols + 1], Enum.Material.Neon, 1)
-			gm.CFrame = CFrame.new(math.cos(a) * 0.6, 1.35 + yy, math.sin(a) * 0.6)
+			gm.CFrame = CFrame.new(math.cos(a) * 0.6, 1.4 + yy, math.sin(a) * 0.6)
 			table.insert(gems, { part = gm, off = Vector3.new(math.cos(a) * 0.6, yy, math.sin(a) * 0.6), dir = dir, dist = 3.2 + (i % 3) * 0.7 })
 		end
 		-- пыль из трещин
@@ -2487,9 +2487,9 @@ local function kioskBuildUI()
 			local CRACK_TIMES = { 0.25, 0.75, 1.25, 1.7 }
 			local CRACK_HINTS = { "Появилась первая трещина…", "Скорлупа трескается…", "Трещины всё шире!", "Сейчас лопнет!" }
 			-- позиции трещин относительно центра яйца (передняя грань, −Z)
-			-- v8.43: позиции трещин на передней грани куриного яйца (2.70×1.98, центр 1.35;
-			-- координаты — относительно pivot y = 1.5)
-			local CRACK_POS = { Vector3.new(-0.3, 0.35, -0.82), Vector3.new(0.32, 0.52, -0.70), Vector3.new(0.0, -0.4, -0.96), Vector3.new(-0.06, 0.84, -0.55) }
+			-- v8.44: позиции трещин на передней грани яйца с широким низом (2.80×1.98,
+			-- центр 1.40; координаты — относительно pivot y = 1.5)
+			local CRACK_POS = { Vector3.new(-0.3, 0.2, -0.73), Vector3.new(0.32, 0.52, -0.55), Vector3.new(0.0, -0.4, -0.95), Vector3.new(-0.06, 0.84, -0.45) }
 			local t2 = os.clock()
 			local D2 = 1.95
 			local shown = { false, false, false, false }
